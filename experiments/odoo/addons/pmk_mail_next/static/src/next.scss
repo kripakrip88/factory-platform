@@ -78,8 +78,11 @@ $pmk-next-r: 18px;
         border-radius: $pmk-next-r;
     }
 
+    // Справа — место под полосу прокрутки: аватар нашего пузыря у края
+    // срезался (осмотр 07.12).
     .pmk-next-conv {
-        padding-inline: 0;
+        padding-left: 0;
+        padding-right: .75rem;
     }
 }
 
