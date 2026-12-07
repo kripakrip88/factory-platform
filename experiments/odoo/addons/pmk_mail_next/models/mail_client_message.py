@@ -16,7 +16,7 @@
 """
 from odoo import _, api, models
 
-from ..tools import preview, quote_fold, signature_fold
+from ..tools import blank_lines, preview, quote_fold, signature_fold
 
 # Дополнение к оформлению листа pmk_mail_ui (_FRAME_HEAD): ставится перед
 # ним же, в начало документа рамки. Таблица шире листа — прокрутка у самой
@@ -142,7 +142,10 @@ class MailClientMessage(models.Model):
         shown = folded
         if self._is_outgoing():
             shown = signature_fold.fold_for_display(folded, _("Подпись"), outgoing=True)
-        if not rule and shown is folded:
+        # Пустые строки письма подряд — одна, перед «складкой» и в конце —
+        # ни одной (tools/blank_lines.py; осмотр 07.12).
+        shown = blank_lines.squeeze(shown)
+        if not rule and shown is folded and folded is body:
             return body
         if self.images_allowed:
             return self._pmk_block_assets(shown, allow_remote=True)

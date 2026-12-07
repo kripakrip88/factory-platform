@@ -3,6 +3,7 @@
 Запуск без Odoo-базы: python3 -m unittest (через odoo.addons, см. README)."""
 import unittest
 
+from odoo.addons.pmk_mail_next.tools.blank_lines import squeeze
 from odoo.addons.pmk_mail_next.tools.preview import clean_preview
 from odoo.addons.pmk_mail_next.tools.quote_fold import fold_quotes
 from odoo.addons.pmk_mail_next.tools.signature_fold import fold_for_display
@@ -72,3 +73,26 @@ class TestSignatureFold(unittest.TestCase):
     def test_unmarked_client_signature_is_kept(self):
         body = "<p>Добрый день</p><p>С уважением, Иван</p>"
         self.assertIs(fold_for_display(body, "Подпись"), body)
+
+
+class TestBlankLines(unittest.TestCase):
+
+    def test_run_of_blanks_becomes_one(self):
+        body = "<div>Текст</div><div><br></div><div><br></div><div><br></div><div>Ещё</div>"
+        self.assertEqual(squeeze(body), "<div>Текст</div><div><br></div><div>Ещё</div>")
+
+    def test_blanks_before_fold_and_at_end_go(self):
+        body = ('<div>Текст</div><div><br></div><p>&nbsp;</p>'
+                '<details class="pmk-signature"><summary>Подпись</summary>x</details>'
+                "<div><br></div>")
+        out = squeeze(body)
+        self.assertTrue(out.startswith("<div>Текст</div><details"))
+        self.assertTrue(out.endswith("</details>"))
+
+    def test_text_with_br_is_not_blank(self):
+        body = "<div>Строка<br></div><div><br></div><div>Конец</div>"
+        self.assertIs(squeeze(body), body)
+
+    def test_images_and_tables_are_kept(self):
+        body = '<div>Т</div><div><img src="data:x"></div><div><br></div><div>К</div>'
+        self.assertIs(squeeze(body), body)

@@ -6,8 +6,16 @@
 // --- лента переписки ---------------------------------------------------------
 // Лента — на сером фоне, письма — белые карточки (как в прототипе 07.12:
 // на белом фоне белые карточки сливались).
+// Цвет — как фон страницы прототипа: --mc-hover-bg (#f8f9fa) от белого на
+// глаз не отличался (сравнение с прототипом 07.12).
 .o_mail_client_reading_scroll:has(> .pmk-next-conv) {
-    background-color: var(--mc-hover-bg);
+    background-color: #f2f3ef;
+}
+
+@media screen {
+    body.o_nexus_dark .o_mail_client_reading_scroll:has(> .pmk-next-conv) {
+        background-color: #1f2125;
+    }
 }
 
 .pmk-next-conv {
