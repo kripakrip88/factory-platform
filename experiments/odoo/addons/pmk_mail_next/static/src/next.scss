@@ -1,3 +1,5 @@
+// Серый текст — var(--#{$prefix}secondary-color): «--bs-secondary-color» в
+// сборке Odoo пустая (префикс Bootstrap свой), текст выходил чёрным.
 // Новая почта (pmk_mail_next). Цвета — только токены почты --mc-* и
 // Bootstrap: тёмные значения --mc-* задаёт pmk_theme (dark.scss, раздел 13),
 // так что светлая и тёмная тема работают без своих правил. Классы — pmk-next-*,
@@ -112,7 +114,7 @@ $pmk-next-r: 18px;
 
         .text-muted,
         .small {
-            color: var(--bs-secondary-color) !important;
+            color: var(--#{$prefix}secondary-color) !important;
         }
     }
 
@@ -145,7 +147,7 @@ $pmk-next-r: 18px;
 }
 
 .pmk-next-r-to {
-    color: var(--bs-secondary-color);
+    color: var(--#{$prefix}secondary-color);
     font-weight: 400;
 }
 
@@ -153,13 +155,16 @@ $pmk-next-r: 18px;
     display: inline-flex;
     gap: .3rem;
     margin-left: auto;
-    color: var(--bs-secondary-color);
+    color: var(--#{$prefix}secondary-color);
     font-size: .75rem;
 }
 
-.pmk-next-r-date {
+.pmk-next-r-date.o_mail_client_date {
     flex-shrink: 0;
-    color: var(--bs-secondary-color);
+    // Вправо дату прижимает .pmk-next-r-marks (margin-left: auto); у модуля
+    // почты у даты свой auto — вдвоём они делили место пополам.
+    margin-left: 0;
+    color: var(--#{$prefix}secondary-color);
     font-size: .75rem;
 }
 
@@ -169,7 +174,7 @@ $pmk-next-r: 18px;
     gap: .5rem;
     min-width: 0;
     margin-top: .05rem;
-    color: var(--bs-secondary-color);
+    color: var(--#{$prefix}secondary-color);
     font-size: .75rem;
 }
 
@@ -192,7 +197,7 @@ $pmk-next-r: 18px;
     -webkit-line-clamp: 2;
     overflow: hidden;
     margin-top: .1rem;
-    color: var(--bs-secondary-color);
+    color: var(--#{$prefix}secondary-color);
     font-size: .75rem;
     line-height: 1.4;
     overflow-wrap: anywhere;
@@ -300,7 +305,7 @@ $pmk-next-r: 18px;
 
 .pmk-next-bubble-org,
 .pmk-next-bubble-date {
-    color: var(--bs-secondary-color);
+    color: var(--#{$prefix}secondary-color);
     font-weight: 400;
 }
 
@@ -379,19 +384,19 @@ $pmk-next-r: 18px;
 
 .pmk-next-head-addr {
     min-width: 0;
-    color: var(--bs-secondary-color);
+    color: var(--#{$prefix}secondary-color);
     font-size: .75rem;
 }
 
 .pmk-next-head-l2 {
-    color: var(--bs-secondary-color);
+    color: var(--#{$prefix}secondary-color);
     font-size: .75rem;
 }
 
 .pmk-next-head-date {
     flex-shrink: 0;
     padding-top: .15rem;
-    color: var(--bs-secondary-color);
+    color: var(--#{$prefix}secondary-color);
     font-size: .75rem;
     white-space: nowrap;
 }
@@ -411,7 +416,7 @@ $pmk-next-r: 18px;
     border: 1px solid var(--mc-border);
     border-radius: .375rem;
     background: transparent;
-    color: var(--bs-secondary-color);
+    color: var(--#{$prefix}secondary-color);
 
     &:hover,
     &:focus-visible {
@@ -454,7 +459,7 @@ $pmk-next-r: 18px;
 
 .pmk-next-more {
     align-self: center;
-    color: var(--bs-secondary-color);
+    color: var(--#{$prefix}secondary-color);
     text-decoration: none;
 
     &:hover,
@@ -513,7 +518,7 @@ $pmk-next-r: 18px;
 
     .fa {
         flex-shrink: 0;
-        color: var(--bs-secondary-color);
+        color: var(--#{$prefix}secondary-color);
     }
 
     // Вид файла — цветом значка, как в прототипе: PDF красный, Word синий,
@@ -535,7 +540,7 @@ $pmk-next-r: 18px;
 .pmk-next-chip-size,
 .pmk-next-chip-more {
     flex-shrink: 0;
-    color: var(--bs-secondary-color);
+    color: var(--#{$prefix}secondary-color);
     font-size: .75rem;
 }
 
@@ -547,7 +552,7 @@ $pmk-next-r: 18px;
     border: 0;
     border-left: 1px solid var(--mc-border);
     background: transparent;
-    color: var(--bs-secondary-color);
+    color: var(--#{$prefix}secondary-color);
 
     &:hover,
     &:focus-visible {
@@ -593,7 +598,7 @@ $pmk-next-r: 18px;
 
 .pmk-next-dealbar-stage {
     flex-shrink: 0;
-    color: var(--bs-secondary-color);
+    color: var(--#{$prefix}secondary-color);
 }
 
 // --- строка списка -----------------------------------------------------------
@@ -604,7 +609,7 @@ $pmk-next-r: 18px;
     &.is-archived {
         border-color: var(--mc-border);
         background-color: transparent;
-        color: var(--bs-secondary-color);
+        color: var(--#{$prefix}secondary-color);
     }
 }
 
@@ -613,7 +618,7 @@ $pmk-next-r: 18px;
     // Узкая строка (письмо рядом со списком): сжимается человек, а не
     // компания — basis 0, компания свою ширину держит (до 70 %).
     flex: 1 1 0;
-    color: var(--bs-secondary-color);
+    color: var(--#{$prefix}secondary-color);
     font-size: .75rem;
 
     &::before {
