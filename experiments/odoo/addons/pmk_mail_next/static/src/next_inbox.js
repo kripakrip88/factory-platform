@@ -34,6 +34,8 @@ import { Conversation, conversationItems, conversationLayout } from "@mail_clien
 import { MessageCard } from "@mail_client/panes/message_card";
 import { AttachmentPreviewDialog } from "@mail_client/attachments/attachment_preview_dialog";
 import { senderName } from "@mail_client/utils";
+import { avatarInitials, avatarTone } from "@mail_client/panes/avatar";
+import { deserializeDateTime } from "@web/core/l10n/dates";
 import { openFromMail } from "@pmk_mail_ui/js/mail_return";
 
 import { attachmentIcon, bubbleFiles, bubbleText, canPreview } from "./next_rules";
@@ -53,6 +55,16 @@ export function nextOrm(orm) {
     return wrapped;
 }
 
+/** Дата письма со временем: «22 окт., 11:12», другой год — «22 окт. 2025, 11:12». */
+function letterDateTime(value) {
+    const dt = value ? deserializeDateTime(value) : null;
+    if (!dt || !dt.isValid) {
+        return "";
+    }
+    const sameYear = dt.year === dt.constructor.now().year;
+    return dt.toFormat(sameYear ? "d MMM, HH:mm" : "d MMM yyyy, HH:mm");
+}
+
 /** Подпись сделки: «Сделка СД-00006» / «Лид». */
 function dealLabel(lead) {
     if (!lead) {
@@ -67,6 +79,31 @@ function dealLabel(lead) {
 // ---------------------------------------------------------------------------
 export class NextMessageCard extends MessageCard {
     static template = "pmk_mail_next.MessageCard";
+
+    /** Наше письмо: в ленте — props.ours, одиночное — по серверу (pmk_ours). */
+    get nextOurs() {
+        return Boolean(this.props.ours ?? this.props.detail.pmk_ours);
+    }
+
+    get avatarInitials() {
+        return avatarInitials(this.sender.name, this.sender.address);
+    }
+
+    get avatarTone() {
+        return `o_mc_av_${avatarTone(this.sender.address || this.sender.name)}`;
+    }
+
+    /** Под именем: «мы · ПМК Парк» или «Компания · Должность». */
+    get whoLine() {
+        if (this.nextOurs) {
+            return _t("мы · ПМК Парк");
+        }
+        return [this.props.detail.pmk_company, this.props.detail.pmk_function].filter(Boolean).join(" · ");
+    }
+
+    get dateTime() {
+        return letterDateTime(this.props.detail.date);
+    }
 
     attachmentIcon(attachment) {
         return attachmentIcon(attachment.name, attachment.content_type);

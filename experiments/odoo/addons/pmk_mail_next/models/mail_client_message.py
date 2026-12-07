@@ -27,6 +27,11 @@ _NEXT_HEAD = (
     "details.pmk-signature>summary{color:#4b535c;cursor:pointer;font-size:12px;"
     "font-weight:600;width:fit-content;user-select:none}"
     "details.pmk-signature[open]>summary{margin-bottom:6px}"
+    # «··· Показать цитату» вместо голого «···» (прототип 07.12): подпись —
+    # псевдоэлементом, свёртку и её правила (tools/quote_fold.py) не трогаем.
+    "details.pmk-quote>summary::after{content:'Показать цитату';margin-left:6px;"
+    "font-weight:500;letter-spacing:0}"
+    "details.pmk-quote[open]>summary::after{content:'Скрыть цитату'}"
     "table{max-width:100%}"
     "body>table,body>div>table,body>div>div>table{display:block;overflow-x:auto}"
     "</style>"
@@ -73,10 +78,42 @@ class MailClientMessage(models.Model):
             return result
         # Доступ проверил super(). Сделка — та же, что у строки списка:
         # сделка письма или самая новая сделка его переписки.
-        result["pmk_lead"] = self.browse(message_id)._pmk_thread_leads().get(message_id, False)
+        message = self.browse(message_id)
+        result["pmk_lead"] = message._pmk_thread_leads().get(message_id, False)
+        result.update(message._pmk_next_head())
         if result.get("body"):
             result["body"] = "%s%s" % (_NEXT_HEAD, result["body"])
         return result
+
+    def _pmk_next_head(self):
+        """Шапка письма в стиле прототипа (согласован 07.12.2026):
+        наше ли письмо, компания и должность отправителя, кто кому должен
+        ответить в переписке (то же правило, что у плашки строки списка —
+        _awaiting_by_thread модуля почты). Должность — только если она есть
+        в карточке контакта (на 07.12 заполнена у 3 из 1281)."""
+        self.ensure_one()
+        ours = self._is_outgoing()
+        company = function = ""
+        partner = self.partner_id._filtered_access("read")
+        if partner and not ours:
+            commercial = partner.commercial_partner_id._filtered_access("read")
+            if commercial.is_company:
+                company = commercial.name or ""
+            if partner != commercial:
+                function = partner.function or ""
+        awaiting = False
+        if self.thread_key:
+            members = self.search([
+                ("account_id", "=", self.account_id.id),
+                ("thread_key", "=", self.thread_key),
+            ])
+            awaiting = members._awaiting_by_thread().get(self.thread_key, False)
+        return {
+            "pmk_ours": ours,
+            "pmk_company": company,
+            "pmk_function": function,
+            "pmk_awaiting": awaiting,
+        }
 
     def _pmk_fold_quotes(self, body):
         """Новая почта: правила Кодекса поверх правил pmk_mail_ui.

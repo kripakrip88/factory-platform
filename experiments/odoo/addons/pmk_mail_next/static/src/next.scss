@@ -27,6 +27,7 @@
 
     &.is-ours {
         align-self: flex-end;
+        border-color: var(--mc-chip-active-border);
         background-color: var(--mc-ours-bg);
     }
 
@@ -80,14 +81,128 @@
     overflow-wrap: anywhere;
 }
 
-// Развёрнутое письмо — во всю ширину ленты, своей карточкой.
+// Развёрнутое письмо — почти во всю ширину ленты, своей карточкой. Отступ
+// как в мессенджере (прототип 07.12): письмо клиента левее, наше правее, с
+// лаймовой рамкой; таблицам ширины хватает.
 .pmk-next-card.o_mail_client_conv_card {
+    margin-right: 2.5rem;
     border: 1px solid var(--mc-border);
     border-radius: .75rem;
     background-color: var(--mc-panel-bg);
 
     &.is-ours {
+        margin-right: 0;
+        margin-left: 2.5rem;
+        border-color: var(--mc-chip-active-border);
         background-color: var(--mc-ours-bg);
+    }
+}
+
+// --- шапка письма -------------------------------------------------------------
+.pmk-next-head.o_mail_client_reading_header {
+    display: flex;
+    align-items: flex-start;
+    gap: .625rem;
+    padding: .75rem 1rem .25rem 1rem;
+}
+
+.pmk-next-ava.o_mail_client_initials {
+    flex-shrink: 0;
+    margin-top: .1rem;
+
+    &.is-ours {
+        background-color: var(--mc-chip-active-bg);
+        color: var(--mc-chip-active-color);
+    }
+}
+
+.pmk-next-head-main {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.pmk-next-head-l1 {
+    display: flex;
+    align-items: baseline;
+    gap: .375rem;
+    min-width: 0;
+}
+
+.pmk-next-head-name {
+    min-width: 0;
+    font-size: .875rem;
+}
+
+.pmk-next-head-addr {
+    min-width: 0;
+    color: var(--bs-secondary-color);
+    font-size: .75rem;
+}
+
+.pmk-next-head-l2 {
+    color: var(--bs-secondary-color);
+    font-size: .75rem;
+}
+
+.pmk-next-head-date {
+    flex-shrink: 0;
+    padding-top: .15rem;
+    color: var(--bs-secondary-color);
+    font-size: .75rem;
+    white-space: nowrap;
+}
+
+.pmk-next-head-acts {
+    display: inline-flex;
+    flex-shrink: 0;
+    gap: .25rem;
+}
+
+.pmk-next-mini {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.625rem;
+    border: 1px solid var(--mc-border);
+    border-radius: .375rem;
+    background: transparent;
+    color: var(--bs-secondary-color);
+
+    &:hover,
+    &:focus-visible {
+        background-color: var(--mc-hover-bg);
+        color: inherit;
+    }
+}
+
+// Текст и файлы — под именем, а не под аватаром: аватар 2rem + зазор.
+.pmk-next-head ~ .o_mail_client_frame_wrap {
+    padding-left: calc(1rem + 2rem + .625rem) !important;
+    padding-right: 1rem !important;
+}
+
+.pmk-next-files-under {
+    margin: 0 1rem .75rem calc(1rem + 2rem + .625rem);
+    padding-top: .5rem;
+    border-top: 1px solid var(--mc-border);
+}
+
+// --- кто кому должен ответить -------------------------------------------------
+.pmk-next-await {
+    flex-shrink: 0;
+    margin-left: auto;
+    padding: 0 .4rem;
+    border-radius: .375rem;
+    background-color: var(--mc-await-client-bg);
+    color: var(--mc-await-client-color);
+    font-size: .6875rem;
+    font-weight: 600;
+    white-space: nowrap;
+
+    &.is-us {
+        background-color: var(--mc-await-us-bg);
+        color: var(--mc-await-us-color);
     }
 }
 

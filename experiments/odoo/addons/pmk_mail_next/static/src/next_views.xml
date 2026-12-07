@@ -44,27 +44,81 @@
        t-inherit="mail_client.ReadingPane"
        t-inherit-mode="primary">
         <xpath expr="//div[hasclass('o_mail_client_reading_scroll')]" position="before">
-            <div t-if="pmkNextDeal" class="pmk-next-dealbar">
-                <button type="button" class="pmk-next-dealbar-link"
-                        t-att-title="'Открыть: ' + (pmkNextDeal.name or pmkNextDealLabel(pmkNextDeal))"
-                        t-on-click="() => this.pmkNextOpenDeal()">
-                    <i class="fa fa-link" aria-hidden="true"/>
-                    <span t-esc="pmkNextDealLabel(pmkNextDeal)"/>
-                </button>
-                <span class="pmk-next-dealbar-name text-truncate" t-esc="pmkNextDeal.name"/>
-                <span t-if="pmkNextDeal.stage" class="pmk-next-dealbar-stage" t-esc="pmkNextDeal.stage"/>
+            <!-- Сделка переписки и кто кому должен ответить (жёлтое — наш
+                 ход, серое — ждём клиента; правило — как у плашки строки). -->
+            <div t-if="pmkNextDeal or props.detail.pmk_awaiting" class="pmk-next-dealbar">
+                <t t-if="pmkNextDeal">
+                    <button type="button" class="pmk-next-dealbar-link"
+                            t-att-title="'Открыть: ' + (pmkNextDeal.name or pmkNextDealLabel(pmkNextDeal))"
+                            t-on-click="() => this.pmkNextOpenDeal()">
+                        <i class="fa fa-link" aria-hidden="true"/>
+                        <span t-esc="pmkNextDealLabel(pmkNextDeal)"/>
+                    </button>
+                    <span class="pmk-next-dealbar-name text-truncate" t-esc="pmkNextDeal.name"/>
+                    <span t-if="pmkNextDeal.stage" class="pmk-next-dealbar-stage" t-esc="'· ' + pmkNextDeal.stage"/>
+                </t>
+                <span t-if="props.detail.pmk_awaiting === 'us'" class="pmk-next-await is-us">ждёт нашего ответа</span>
+                <span t-elif="props.detail.pmk_awaiting === 'client'" class="pmk-next-await">ждём клиента</span>
             </div>
         </xpath>
     </t>
 
-    <!-- Письмо: файл — одна плашка. Щелчок по плашке — просмотр (или сразу
-         скачать, если просмотра у этого вида файлов нет), стрелка справа —
-         скачать. Было: «файл» + «Посмотреть» + «Скачать» — три кнопки. -->
+    <!-- Письмо (вид согласован прототипом 07.12.2026, по мотивам Гемини):
+         - шапка: аватар с инициалами, имя жирным и адрес светлым, ниже —
+           компания и должность клиента или «мы · ПМК Парк», справа дата со
+           временем и кнопки; щелчок по пустому месту шапки сворачивает (как
+           было — onHeaderClick);
+         - файлы — ПОД текстом за тонкой линией, одной плашкой: щелчок —
+           просмотр (или сразу скачать, если просмотра у вида файлов нет),
+           стрелка — скачать. Было: «файл» + «Посмотреть» + «Скачать». -->
     <t t-name="pmk_mail_next.MessageCard"
        t-inherit="mail_client.MessageCard"
        t-inherit-mode="primary">
-        <xpath expr="//div[@t-if='props.detail.attachments.length']" position="replace">
-            <div class="pmk-next-files px-4 pb-2" t-if="props.detail.attachments.length">
+        <xpath expr="//div[hasclass('o_mail_client_reading_header')]" position="replace">
+            <div class="o_mail_client_reading_header pmk-next-head" t-on-click="onHeaderClick">
+                <span class="o_mail_client_initials pmk-next-ava" aria-hidden="true"
+                      t-att-class="nextOurs ? 'is-ours' : avatarTone" t-esc="avatarInitials"/>
+                <div class="pmk-next-head-main">
+                    <div class="pmk-next-head-l1">
+                        <strong class="pmk-next-head-name text-truncate" t-att-title="props.detail.email_from"
+                                t-esc="sender.name or sender.address"/>
+                        <span t-if="sender.name" class="pmk-next-head-addr text-truncate"
+                              t-esc="'&lt;' + sender.address + '&gt;'"/>
+                        <button class="o_mail_client_details_toggle btn btn-link btn-sm p-0 flex-shrink-0"
+                                t-if="hasRecipients"
+                                t-att-aria-expanded="showRecipients ? 'true' : 'false'"
+                                t-on-click="() => this.toggleRecipients()">подробнее</button>
+                    </div>
+                    <div t-if="whoLine" class="pmk-next-head-l2 text-truncate" t-esc="whoLine"/>
+                    <div class="o_mail_client_recipients small text-muted mt-1" t-if="showRecipients">
+                        <div t-if="props.detail.email_to"><strong>Кому:</strong> <t t-esc="props.detail.email_to"/></div>
+                        <div t-if="props.detail.email_cc"><strong>Копия:</strong> <t t-esc="props.detail.email_cc"/></div>
+                    </div>
+                </div>
+                <span class="pmk-next-head-date" t-esc="dateTime"/>
+                <span class="pmk-next-head-acts" t-if="props.onReply or props.onCollapse">
+                    <t t-if="props.onReply">
+                        <button class="pmk-next-mini" t-if="props.canReply"
+                                title="Ответить" aria-label="Ответить"
+                                t-on-click="() => props.onReply('reply')">
+                            <i class="fa fa-reply" aria-hidden="true"/>
+                        </button>
+                        <button class="pmk-next-mini" title="Переслать" aria-label="Переслать"
+                                t-on-click="() => props.onReply('forward')">
+                            <i class="fa fa-share" aria-hidden="true"/>
+                        </button>
+                    </t>
+                    <button class="pmk-next-mini" t-if="props.onCollapse" aria-expanded="true"
+                            title="Свернуть" aria-label="Свернуть"
+                            t-on-click="() => props.onCollapse()">
+                        <i class="fa fa-chevron-up" aria-hidden="true"/>
+                    </button>
+                </span>
+            </div>
+        </xpath>
+        <xpath expr="//div[@t-if='props.detail.attachments.length']" position="replace"/>
+        <xpath expr="//div[hasclass('o_mail_client_frame_wrap')]" position="after">
+            <div class="pmk-next-files pmk-next-files-under" t-if="props.detail.attachments.length">
                 <span class="pmk-next-file" t-foreach="props.detail.attachments" t-as="attachment"
                       t-key="attachment.id">
                     <button type="button" class="pmk-next-chip"
