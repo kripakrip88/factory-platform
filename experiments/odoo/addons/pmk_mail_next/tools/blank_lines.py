@@ -34,6 +34,50 @@ def _is_fold(node):
     return isinstance(node.tag, str) and node.tag == "details"
 
 
+_BLOCKS = frozenset({
+    "div", "p", "details", "table", "blockquote", "ul", "ol", "pre",
+    "h1", "h2", "h3", "h4", "h5", "h6", "hr", "section",
+})
+
+
+def _blank_tail(node):
+    return not (node.tail or "").strip(_SPACE)
+
+
+def _squeeze_br(parent):
+    """Голые <br> подряд (Mail.ru: «текст<br><br><br><div>подпись»).
+    Перед блоком и в конце родителя — все лишние: новую строку блок начинает
+    сам. Посреди текста — не больше двух (одна пустая строка)."""
+    removed = False
+    children = list(parent)
+    index = 0
+    while index < len(children):
+        node = children[index]
+        if not (isinstance(node.tag, str) and node.tag == "br"):
+            index += 1
+            continue
+        run = [node]
+        while (_blank_tail(run[-1]) and index + len(run) < len(children)
+               and children[index + len(run)].tag == "br"):
+            run.append(children[index + len(run)])
+        after = children[index + len(run)] if index + len(run) < len(children) else None
+        # Только перед блоком. В конце родителя <br> не трогаем: в
+        # <div><br></div> он и есть пустая строка (её судьбу решает правило
+        # пустых блоков ниже), а «текст<br></div>» на экране ничего не даёт.
+        before_block = _blank_tail(run[-1]) and (
+            after is not None and isinstance(after.tag, str) and after.tag in _BLOCKS)
+        # Посреди текста оставляем первый и последний (у последнего за ним
+        # текст — его хвост терять нельзя).
+        drop = run if before_block else run[1:-1]
+        for br in drop:
+            if not _blank_tail(br):
+                continue
+            parent.remove(br)
+            removed = True
+        index += len(run)
+    return removed
+
+
 def squeeze(html_text):
     """-> разметка без лишних пустых строк (или та же строка)."""
     if not html_text or len(html_text) > MAX_CHARS:
@@ -41,6 +85,9 @@ def squeeze(html_text):
     try:
         root = lxml_html.fragment_fromstring(html_text, create_parent="div")
         removed = False
+        for parent in [root, *root.iterdescendants()]:
+            if isinstance(parent.tag, str) and parent.tag not in ("pre", "textarea"):
+                removed = _squeeze_br(parent) or removed
         for parent in [root, *root.iterdescendants()]:
             if not isinstance(parent.tag, str):
                 continue

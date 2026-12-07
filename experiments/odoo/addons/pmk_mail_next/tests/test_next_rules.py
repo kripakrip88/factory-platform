@@ -96,3 +96,19 @@ class TestBlankLines(unittest.TestCase):
     def test_images_and_tables_are_kept(self):
         body = '<div>Т</div><div><img src="data:x"></div><div><br></div><div>К</div>'
         self.assertIs(squeeze(body), body)
+
+    def test_bare_br_before_block_go(self):
+        body = ('<div>Александр, счёт во вложении<br><br><br>'
+                '<div><details class="pmk-signature"><summary>Подпись</summary>x</details></div>'
+                '<br><details class="pmk-quote"><summary>···</summary>q</details></div>')
+        out = squeeze(body)
+        self.assertNotIn("<br>", out)
+        self.assertIn("во вложении<div>", out)
+
+    def test_bare_br_in_text_keeps_one_blank_line(self):
+        body = "<div>Строка 1<br><br><br><br>Строка 2</div>"
+        self.assertEqual(squeeze(body), "<div>Строка 1<br><br>Строка 2</div>")
+
+    def test_single_br_in_text_kept(self):
+        body = "<div>Строка 1<br>Строка 2</div>"
+        self.assertIs(squeeze(body), body)
