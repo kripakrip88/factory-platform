@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Прототип 2: «Почта (новая)» в рамках, как «Заказы в работе»</title>
+<!--
+  Прототип для согласования с Антоном (07.12.2026). Не код модуля: одна
+  страница без внешних библиотек. Цвета и шрифт — из pmk_theme и токенов
+  почты (--mc-*), тёмная тема — кнопкой справа сверху.
+  Что взято у Гемини: шапка письма (аватар, имя + адрес, компания, дата),
+  наша рамка лаймом и отступы мессенджера, «Показать цитату», файлы под
+  текстом за линией, цвет только со смыслом (сделка, «ждёт ответа»).
+-->
+<style>
+:root{
+  --ink:#16171b;--muted:#4b4f58;--faint:#8a8f98;--border:#e6e6e6;--line:#efefef;
+  --bg:#f4f4f2;--panel:#ffffff;--surface:#f9f9f9;--hover:#f1f2ee;
+  --paper:#ffffff;
+  --lime-bg:#eef5c8;--lime-border:#c9da7c;--lime-ink:#3b4a0b;--olive:#768e00;
+  --amber-bg:#fff1c7;--amber-ink:#6b4d00;
+  --ours-bg:#fbfcf6;--avatar:#eceef1;--avatar-ink:#4b4f58;
+  --btn:#16191c;--btn-ink:#ffffff;
+}
+body.dark{
+  --ink:#e4e1da;--muted:#a9adb5;--faint:#7d828b;--border:#3d414a;--line:#33363d;
+  --bg:#1c1e22;--panel:#272a30;--surface:#22252a;--hover:rgba(255,255,255,.06);
+  --paper:#ffffff;
+  --lime-bg:#3d451e;--lime-border:#5d6a2c;--lime-ink:#e6efb8;--olive:#b5c94a;
+  --amber-bg:#473b26;--amber-ink:#f0d49c;
+  --ours-bg:#2b2f27;--avatar:#3a3e46;--avatar-ink:#d4d6da;
+  --btn:#c8f000;--btn-ink:#16191c;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:13px/1.45 "Inter",-apple-system,system-ui,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column;min-width:1200px}
+button{font:inherit;color:inherit;cursor:pointer}
+.top{display:flex;align-items:center;gap:6px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--border)}
+.tab{padding:5px 12px;border-radius:8px;color:var(--muted);font-weight:500}
+.tab.on{background:var(--lime-bg);color:var(--lime-ink)}
+.theme{margin-left:auto;border:1px solid var(--border);background:var(--panel);border-radius:8px;padding:4px 10px}
+.bar{display:flex;align-items:center;gap:8px;padding:8px 16px;background:var(--bg)}
+.write{background:var(--btn);color:var(--btn-ink);border:0;border-radius:8px;padding:6px 12px;font-weight:600}
+.search{flex:0 0 360px;border:1px solid var(--border);background:var(--panel);border-radius:8px;padding:6px 10px;color:var(--faint)}
+.pill{border:1px solid var(--border);background:var(--panel);border-radius:999px;padding:4px 10px;color:var(--muted)}
+.main{flex:1;display:flex;min-height:0;border-top:1px solid var(--border)}
+.folders{flex:0 0 220px;background:var(--surface);border-right:1px solid var(--border);padding:8px}
+.fo{display:flex;justify-content:space-between;padding:6px 10px;border-radius:8px;color:var(--muted)}
+.fo.on{background:var(--lime-bg);color:var(--lime-ink);font-weight:600}
+.cnt{font-size:11px;background:var(--ink);color:var(--panel);border-radius:999px;padding:0 7px}
+.list{flex:0 0 380px;background:var(--panel);border-right:1px solid var(--border);overflow:auto}
+.row{display:flex;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line)}
+.row.on{background:var(--hover);box-shadow:inset 3px 0 var(--olive)}
+.ava{flex:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;background:var(--avatar);color:var(--avatar-ink)}
+.ava.us{background:var(--lime-bg);color:var(--lime-ink)}
+.rm{min-width:0;flex:1}
+.l1{display:flex;align-items:center;gap:6px;min-width:0}
+.who{font-weight:600;white-space:nowrap}
+.per{color:var(--faint);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.date{color:var(--faint);font-size:12px;white-space:nowrap;margin-left:auto}
+.l2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.l2 b{color:var(--ink);font-weight:500}
+.deal{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;background:var(--lime-bg);color:var(--lime-ink);border:1px solid var(--lime-border);border-radius:6px;padding:0 6px;white-space:nowrap}
+.wait{font-size:11px;font-weight:600;background:var(--amber-bg);color:var(--amber-ink);border-radius:6px;padding:0 6px;white-space:nowrap}
+.read{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+.rh{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--border)}
+.subj{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.n{font-size:11px;border:1px solid var(--border);border-radius:999px;padding:0 8px;color:var(--muted);white-space:nowrap}
+.inwork{margin-left:auto;background:var(--btn);color:var(--btn-ink);border:0;border-radius:8px;padding:5px 12px;font-weight:600;white-space:nowrap}
+.ib{border:1px solid var(--border);background:var(--panel);border-radius:8px;width:30px;height:30px}
+.dealbar{display:flex;align-items:center;gap:10px;padding:6px 16px;background:var(--panel);border-bottom:1px solid var(--border);font-size:12px;color:var(--muted)}
+.feed{flex:1;overflow:auto;padding:14px 18px;display:flex;flex-direction:column;gap:10px}
+.bub{align-self:flex-start;max-width:70%;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:7px 12px;cursor:pointer}
+.bub:hover{background:var(--hover)}
+.bub.us{align-self:flex-end;background:var(--ours-bg);border-color:var(--lime-border)}
+.bh{display:flex;gap:8px;align-items:baseline;font-size:12px}
+.bh b{font-weight:600;font-size:13px}
+.bt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--ink)}
+.more{align-self:center;border:0;background:none;color:var(--faint);font-size:12px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 14px 12px;margin-right:40px}
+.card.us{margin-right:0;margin-left:40px;border-color:var(--lime-border)}
+.ch{display:flex;gap:10px;align-items:flex-start}
+.ch .nm{font-weight:600;font-size:13.5px}
+.ch .em{color:var(--faint);font-size:12px;margin-left:4px}
+.ch .sub{font-size:12px;color:var(--muted)}
+.ch .acts{margin-left:auto;display:flex;align-items:center;gap:6px;white-space:nowrap;color:var(--faint);font-size:12px}
+.mini{border:1px solid var(--border);background:var(--panel);border-radius:6px;width:26px;height:24px;color:var(--muted)}
+.paper{background:var(--paper);color:#16191c;border-radius:8px;margin:10px 0 0 40px;padding:2px 0 4px;font-size:14px;line-height:1.55}
+body.dark .paper{padding:10px 14px}
+.paper p{margin:6px 0}
+.tbl{border-collapse:collapse;font-size:12.5px;margin:8px 0}
+.tbl td{border:1px solid #c9c9c9;padding:2px 8px}
+.q,.sig{display:inline-block;margin-top:6px;font-size:12px;border-radius:6px;padding:1px 8px;cursor:pointer;user-select:none}
+.q{background:#eef0f2;color:#5f6368;font-weight:500}
+.sig{color:#4b535c;font-weight:600;padding-left:0}
+.hid{display:none;margin:6px 0 0;padding-left:10px;border-left:2px solid #d6d9dd;color:#5f6368;font-size:12.5px;white-space:pre-line}
+.files{margin:10px 0 0 40px;padding-top:9px;border-top:1px solid var(--line);display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:stretch;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--panel);font-size:12px}
+.chip .o{display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer}
+.chip .o:hover,.chip .d:hover{background:var(--hover)}
+.chip .s{color:var(--faint)}
+.chip .d{display:flex;align-items:center;justify-content:center;width:26px;border-left:1px solid var(--border);color:var(--muted);cursor:pointer}
+.ic{display:inline-block;width:14px;text-align:center;font-weight:700;font-size:10px;border-radius:2px;color:#fff;line-height:14px}
+.pdf{background:#d0453a}.xls{background:#1f7a47}.doc{background:#2b5fb4}
+.reply{display:flex;gap:10px;align-items:center;padding:10px 16px;background:var(--panel);border-top:1px solid var(--border)}
+.stub{flex:1;border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--faint)}
+.side{flex:0 0 34px;background:var(--panel);border-left:1px solid var(--border);writing-mode:vertical-rl;padding:12px 8px;color:var(--muted);font-size:12px}
+.note{position:fixed;left:16px;bottom:12px;background:var(--ink);color:var(--panel);font-size:12px;border-radius:8px;padding:6px 10px;opacity:.85}
+</style>
+<style>
+/* Прототип 2 (07.12.2026): почта в рамках, как «Заказы в работе» и счёт:
+   фон страницы #f3f3f3, каждая панель — белая рамка r18 с границей #e6e6e6,
+   зазор 8px. Колонка письма — без общей рамки: сверху рамка «тема + сделка»,
+   письма — карточками прямо на фоне, внизу рамка ответа. */
+:root{--bg:#f3f3f3;--border:#e6e6e6}
+body.dark{--bg:#1c1e22}
+.main{border-top:0;gap:8px;padding:0 8px 8px;background:var(--bg)}
+.bar{background:var(--bg)}
+.folders,.list{border:1px solid var(--border);border-radius:18px;background:var(--panel)}
+.folders{flex-basis:220px;padding:10px}
+.list{overflow:hidden}
+.list .row:first-child{border-top-left-radius:18px;border-top-right-radius:18px}
+.read{background:transparent;gap:8px}
+.rh{border:1px solid var(--border);border-radius:18px 18px 0 0;border-bottom:1px solid var(--line)}
+.dealbar{border:1px solid var(--border);border-top:0;border-radius:0 0 18px 18px;margin-top:-8px}
+.feed{padding:4px 2px}
+.card,.bub{border-radius:18px}
+.reply{border:1px solid var(--border);border-radius:18px}
+.side{border:1px solid var(--border);border-radius:18px}
+.list .who{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+.list .per{min-width:0;flex:1 1 0}
+.list .deal,.list .wait,.list .date{flex:none}
+.list .row{margin:4px;border:0;border-radius:12px}
+.list .row.on{box-shadow:none;background:var(--lime-bg)}
+</style>
+</head>
+<body>
+<div class="top">
+  <span class="tab on">Продажи</span><span class="tab">Закупки</span><span class="tab">Производство</span><span class="tab">Сотрудники</span>
+  <button class="theme" onclick="document.body.classList.toggle('dark')">Светлая / тёмная</button>
+</div>
+<div class="bar">
+  <button class="write">✎ Написать</button>
+  <span class="search">Поиск по теме, отправителю, получателю…</span>
+  <span class="pill">Фильтр ▾</span><span class="pill">Непрочитанные</span><span class="pill">Ждут ответа</span>
+</div>
+<div class="main">
+  <nav class="folders">
+    <div class="fo">Все входящие <span class="cnt">381</span></div>
+    <div class="fo on">Входящие <span class="cnt">381</span></div>
+    <div class="fo">Отправленные</div><div class="fo">Черновики</div><div class="fo">Документы</div><div class="fo">Спам</div><div class="fo">Корзина</div>
+  </nav>
+  <section class="list">
+    <div class="row"><span class="ava">ОП</span><div class="rm"><div class="l1"><span class="who">Отдел продаж МИ Хабаровск</span><span class="per"></span><span class="date">22 окт.</span></div><div class="l2"><b>RE: Подписать, пожалуйста</b> — Спасибо. Оригинал отправьте на почтовый адрес</div></div></div>
+    <div class="row on"><span class="ava">ГА</span><div class="rm"><div class="l1"><span class="who">УК БСМ</span><span class="per">· Гуль Александр Геннадьевич</span><span class="wait">ждёт ответа</span><span class="deal">🔗 СД-00006</span><span class="date">22 окт.</span></div><div class="l2"><b>RE: КП на поставку материалов</b> — Пластина 8×135×145 09Г2С-15 — добавить 2 шт, итого 174</div></div></div>
+    <div class="row"><span class="ava">ГП</span><div class="rm"><div class="l1"><span class="who">Транснефть-Дальний Восток</span><span class="per">· Глущенко П. Ю.</span><span class="deal">🔗 СД-00026</span><span class="date">21 окт.</span></div><div class="l2"><b>Re: Запрос коммерческого предложения</b> — Телефон для связи +7-912-966-35-58</div></div></div>
+    <div class="row"><span class="ava">ZN</span><div class="rm"><div class="l1"><span class="who">Zayats, Natalia</span><span class="per"></span><span class="deal">🔗 СД-00033</span><span class="date">22 окт.</span></div><div class="l2"><b>Заказ ДМ00-004485</b> — Добрый день! Прошу направить коммерческое предложение</div></div></div>
+    <div class="row"><span class="ava">А</span><div class="rm"><div class="l1"><span class="who">АмурТара</span><span class="per"></span><span class="date">22 окт.</span></div><div class="l2"><b>Счёт на оплату № 3875</b> — Здравствуйте</div></div></div>
+  </section>
+  <section class="read">
+    <div class="rh">
+      <button class="ib">←</button>
+      <span class="subj">RE: КП на поставку материалов для охранных приспособлений мостов</span><span class="n">12 писем</span>
+      <button class="inwork">В работу ▾</button><button class="ib">☆</button><button class="ib">⋯</button>
+    </div>
+    <div class="dealbar"><span class="deal">🔗 Сделка СД-00006</span><span>КП на поставку материалов для охранных приспособлений мостов</span><span>· Расчёт</span><span class="wait" style="margin-left:auto">ждёт нашего ответа</span></div>
+    <div class="feed">
+      <div class="bub" onclick="this.outerHTML=document.getElementById('first').innerHTML"><div class="bh"><b>Гуль Александр Геннадьевич</b><span style="color:var(--faint)">· УК БСМ · 02 окт.</span></div><div class="bt">Добрый день! 1 Прокат Лист 15ХСНД ГОСТ 19903-2015 -8×135×145 мм 172 шт 0,217 т; 9 Прокат Лист 15ХСНД-2 -10×50×330 мм 12 шт; сердечник башмака…</div><div class="files" style="margin:6px 0 0;border:0;padding:0"><span class="chip"><span class="o"><span class="ic pdf">P</span>Сердечник башмака.pdf</span></span></div></div>
+      <button class="more">⋮ ещё 7 писем</button>
+      <div class="bub us"><div class="bh"><b>Антон Карнеев</b><span style="color:var(--faint)">· мы · 19 окт.</span></div><div class="bt">Александр, добрый день, спецификация на согласование во вложении</div><div class="files" style="margin:6px 0 0;border:0;padding:0"><span class="chip"><span class="o"><span class="ic doc">W</span>Спецификации №83 ООО «УК БСМ».docx</span></span></div></div>
+      <div class="bub"><div class="bh"><b>Гуль Александр Геннадьевич</b><span style="color:var(--faint)">· УК БСМ · 20 окт.</span></div><div class="files" style="margin:2px 0 0;border:0;padding:0"><span class="chip"><span class="o"><span class="ic pdf">P</span>Гарантийное ИЧ Чулков.pdf</span></span></div></div>
+
+      <div class="card us">
+        <div class="ch"><span class="ava us">АК</span><div><div><span class="nm">Антон Карнеев</span><span class="em">&lt;pmkpark@mail.ru&gt;</span></div><div class="sub">мы · ПМК Парк</div></div>
+          <div class="acts">21 окт., 09:40 <button class="mini" title="Переслать">↪</button><button class="mini" title="Свернуть">⌃</button></div></div>
+        <div class="paper"><p>Александр, добрый день! Направляю счёт с учётом исправлений. Срок изготовления — 7 рабочих дней.</p>
+          <span class="sig" onclick="t(this)">▸ Подпись</span><div class="hid">С уважением,
+Руководитель проектов Антон Карнеев
+тел.: +7-914-169-99-23 · pmkpark.ru
+г. Хабаровск, Строительная 24</div><br>
+          <span class="q" onclick="t(this)">··· Показать цитату</span><div class="hid">From: Гуль Александр Геннадьевич
+Sent: Tuesday, October 20, 2026 15:02
+Прилагаю гарантийное письмо.</div></div>
+        <div class="files"><span class="chip"><span class="o" title="Посмотреть"><span class="ic pdf">P</span>Счёт №-01142.pdf <span class="s">395 КБ</span></span><span class="d" title="Скачать">⤓</span></span></div>
+      </div>
+
+      <div class="card">
+        <div class="ch"><span class="ava">ГА</span><div><div><span class="nm">Гуль Александр Геннадьевич</span><span class="em">&lt;a.gul@bsmuk.ru&gt;</span></div><div class="sub">УК БСМ · Главный инженер</div></div>
+          <div class="acts">22 окт., 11:12 <button class="mini" title="Ответить">↩</button><button class="mini" title="Переслать">↪</button><button class="mini" title="Свернуть">⌃</button></div></div>
+        <div class="paper"><p>Пластина 8×135×145 мм 09Г2С-15 — количество прошу скорректировать и добавить 2 шт. Итого 174 шт.</p>
+          <table class="tbl"><tr><td>1</td><td>Прокат</td><td>Лист</td><td>15ХСНД</td><td>ГОСТ 19903-2015</td><td>8×135×145</td><td>174 шт</td><td>0,219 т</td></tr></table>
+          <span class="q" onclick="t(this)">··· Показать цитату</span><div class="hid">From: Антон Карнеев
+Sent: Wednesday, October 21, 2026 09:40
+Александр, добрый день! Направляю счёт с учётом исправлений…</div></div>
+        <div class="files"><span class="chip"><span class="o" title="Скачать — просмотра для .docx нет"><span class="ic doc">W</span>Спецификации №83 ООО «УК БСМ».docx <span class="s">28,6 КБ</span> ⤓</span></span></div>
+      </div>
+    </div>
+    <div class="reply"><span class="stub">↩ Ответить: Гуль Александр Геннадьевич…</span><span style="color:var(--muted)">↩↩ Всем</span><span style="color:var(--muted)">↪ Переслать</span></div>
+  </section>
+  <aside class="side">Контрагент ›</aside>
+</div>
+<template id="first"><div class="card"><div class="ch"><span class="ava">ГА</span><div><div><span class="nm">Гуль Александр Геннадьевич</span><span class="em">&lt;a.gul@bsmuk.ru&gt;</span></div><div class="sub">УК БСМ · Главный инженер</div></div><div class="acts">02 окт., 10:05 <button class="mini">↩</button><button class="mini">↪</button><button class="mini">⌃</button></div></div><div class="paper"><p>Добрый день!</p><table class="tbl"><tr><td>1</td><td>Прокат</td><td>Лист</td><td>15ХСНД</td><td>8×135×145</td><td>172 шт</td><td>0,217 т</td></tr><tr><td>9</td><td>Прокат</td><td>Лист</td><td>15ХСНД-2</td><td>10×50×330</td><td>12 шт</td><td>0,016 т</td></tr></table><p>Позиции 9 и 10 — единая конструкция, изготовить в сборе. Чертёж сердечника во вложении.</p></div><div class="files"><span class="chip"><span class="o"><span class="ic pdf">P</span>Сердечник башмака.pdf <span class="s">68 КБ</span></span><span class="d">⤓</span></span></div></div></template>
+<div class="note">Прототип 2 (в рамках): щёлкните пузырь 02 окт., «Показать цитату», «▸ Подпись», тему справа сверху</div>
+<script>
+function t(el){const n=el.nextElementSibling;const open=n.style.display==='block';n.style.display=open?'none':'block';if(el.classList.contains('sig'))el.textContent=(open?'▸':'▾')+' Подпись';else el.textContent=open?'··· Показать цитату':'··· Скрыть цитату';}
+</script>
+</body>
+</html>
