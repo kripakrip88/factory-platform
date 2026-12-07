@@ -1,0 +1,102 @@
+"""Сервер новой почты (pmk_mail_next).
+
+Всё здесь работает ТОЛЬКО для экрана «Почта (новая)»: его запросы несут в
+контексте pmk_mail_next=True (static/src/next_inbox.js, nextOrm). Старая
+«Почта» (mail_client + pmk_mail_ui) получает ровно то же, что до модуля, —
+лишних запросов и полей у неё нет. Когда новая станет основной, флаг уйдёт,
+а правила переедут в основной модуль.
+
+Что добавляем новому экрану:
+  - строка списка и переписки: компания отправителя (pmk_company), чистое
+    превью без цитаты и подписи (pmk_preview), номер и этап сделки у
+    значка лида (pmk_lead.number / .stage);
+  - письмо: сделка переписки (pmk_lead) для ссылки над письмом; подпись
+    под «▸ Подпись»; повтор цитаты Outlook в ответе с файлом свёрнут;
+    широкие таблицы письма прокручиваются вбок, а не обрезаются.
+"""
+from odoo import _, api, models
+
+from ..tools import preview, quote_fold, signature_fold
+
+# Дополнение к оформлению листа pmk_mail_ui (_FRAME_HEAD): ставится перед
+# ним же, в начало документа рамки. Таблица шире листа — прокрутка у самой
+# таблицы (display:block), а не обрезка: рамку по ширине не растянуть.
+_NEXT_HEAD = (
+    "<style>"
+    "details.pmk-signature{margin:8px 0}"
+    "details.pmk-signature>summary{color:#4b535c;cursor:pointer;font-size:12px;"
+    "font-weight:600;width:fit-content;user-select:none}"
+    "details.pmk-signature[open]>summary{margin-bottom:6px}"
+    "table{max-width:100%}"
+    "body>table,body>div>table,body>div>div>table{display:block;overflow-x:auto}"
+    "</style>"
+)
+
+
+class MailClientMessage(models.Model):
+    _inherit = "mail.client.message"
+
+    def _pmk_next(self):
+        return bool(self.env.context.get("pmk_mail_next"))
+
+    # ------------------------------------------------------------------
+    # строки списка и переписки
+    # ------------------------------------------------------------------
+    def _to_list_payload(self):
+        rows = super()._to_list_payload()
+        if not self._pmk_next() or not self:
+            return rows
+        # Одним запросом на страницу: компании видимых строк (Кодекс).
+        companies = self.partner_id.commercial_partner_id._filtered_access("read")
+        names = {company.id: company.name for company in companies if company.is_company}
+        for message, row in zip(self, rows):
+            row["pmk_company"] = "" if row.get("is_outgoing") else names.get(
+                message.partner_id.commercial_partner_id.id, "")
+            row["pmk_preview"] = preview.clean_preview(row.get("preview"))
+        return rows
+
+    @api.model
+    def _pmk_lead_badge(self, lead):
+        badge = super()._pmk_lead_badge(lead)
+        if self._pmk_next():
+            badge["number"] = lead.pmk_number if "pmk_number" in lead._fields else False
+            badge["stage"] = lead.stage_id.name or ""
+        return badge
+
+    # ------------------------------------------------------------------
+    # письмо
+    # ------------------------------------------------------------------
+    @api.model
+    def get_message_detail(self, message_id):
+        result = super().get_message_detail(message_id)
+        if not self._pmk_next():
+            return result
+        # Доступ проверил super(). Сделка — та же, что у строки списка:
+        # сделка письма или самая новая сделка его переписки.
+        result["pmk_lead"] = self.browse(message_id)._pmk_thread_leads().get(message_id, False)
+        if result.get("body"):
+            result["body"] = "%s%s" % (_NEXT_HEAD, result["body"])
+        return result
+
+    def _pmk_fold_quotes(self, body):
+        """Новая почта: правила Кодекса поверх правил pmk_mail_ui.
+
+        - ответ Outlook с приложенным документом: цитата свёрнута, даже если
+          своего текста в письме нет (письмо = «файл + старая переписка»);
+        - подпись — под «▸ Подпись».
+        Глушилка картинок — как у pmk_mail_ui: после пересборки разметки ещё
+        раз (см. pmk_mail_ui._pmk_fold_quotes)."""
+        if not self._pmk_next():
+            return super()._pmk_fold_quotes(body)
+        self.ensure_one()
+        has_document = any(
+            not (part.content_type or "").lower().startswith("image/") and not part.pmk_inline
+            for part in self.client_attachment_ids
+        )
+        folded, rule = quote_fold.fold_quotes(body, self.subject, has_document=has_document)
+        shown = signature_fold.fold_for_display(folded, _("Подпись"), outgoing=self._is_outgoing())
+        if not rule and shown is folded:
+            return body
+        if self.images_allowed:
+            return self._pmk_block_assets(shown, allow_remote=True)
+        return self._block_remote_assets(shown)

@@ -1,0 +1,259 @@
+/**
+ * «Почта (новая)» — pmk_mail_next.
+ *
+ * Отдельный экран рядом со старой «Почтой»: наследники компонентов почтового
+ * модуля со своими шаблонами. Старые компоненты и шаблоны не меняются, а всё,
+ * что pmk_mail_ui добавил старой почте (патчи прототипов, «В работу ▾»,
+ * карточка контрагента, «прочитано» переписки), новая получает по
+ * наследованию.
+ *
+ * Сервер отдаёт новые данные (компания, чистое превью, номер сделки,
+ * свёрнутая подпись) только запросам с pmk_mail_next в контексте — их
+ * ставит nextOrm.
+ *
+ * Переписка — «гибрид» (согласовано с Антоном 07.12.2026, прототип в чате):
+ *   - свёрнутые письма — пузыри, как в мессенджере: наши справа, клиента
+ *     слева; имя, дата, две строки своего текста (без цитаты и подписи),
+ *     файлы плашками;
+ *   - развёрнутое письмо — во всю ширину ленты (таблицы, вложения);
+ *   - порядок как в мессенджере: старые сверху, новые снизу, у строки ответа;
+ *   - развёрнуто только письмо, по которому щёлкнули (задача №267); текст
+ *     остальных — по щелчку, а не при прокрутке (правило 11: у боевого Odoo
+ *     два рабочих процесса, а тело письма может идти с mail.ru);
+ *   - файл — одна плашка: щелчок — просмотр, стрелка — скачать; файл, который
+ *     просмотр не показывает, плашка сразу скачивает.
+ */
+import { registry } from "@web/core/registry";
+import { _t } from "@web/core/l10n/translation";
+import { useEffect } from "@odoo/owl";
+
+import { MailClientInbox } from "@mail_client/mail_client_action";
+import { MessageList } from "@mail_client/panes/message_list";
+import { ReadingPane } from "@mail_client/panes/reading_pane";
+import { Conversation, conversationItems, conversationLayout } from "@mail_client/panes/conversation";
+import { MessageCard } from "@mail_client/panes/message_card";
+import { AttachmentPreviewDialog } from "@mail_client/attachments/attachment_preview_dialog";
+import { senderName } from "@mail_client/utils";
+import { openFromMail } from "@pmk_mail_ui/js/mail_return";
+
+import { attachmentIcon, bubbleFiles, bubbleText, canPreview } from "./next_rules";
+
+/** ORM, чьи вызовы почты несут флаг новой почты. Прочие модели — как есть. */
+export function nextOrm(orm) {
+    const wrapped = Object.create(orm);
+    wrapped.call = (model, method, args = [], kwargs = {}) => {
+        if (model !== "mail.client.message") {
+            return orm.call(model, method, args, kwargs);
+        }
+        const context = { ...(kwargs.context || {}), pmk_mail_next: true };
+        return orm.call(model, method, args, { ...kwargs, context });
+    };
+    return wrapped;
+}
+
+/** Подпись сделки: «Сделка СД-00006» / «Лид». */
+function dealLabel(lead) {
+    if (!lead) {
+        return "";
+    }
+    const kind = lead.type === "opportunity" ? _t("Сделка") : _t("Лид");
+    return lead.number ? `${kind} ${lead.number}` : kind;
+}
+
+// ---------------------------------------------------------------------------
+// Письмо: плашки файлов вместо «файл + Посмотреть + Скачать»
+// ---------------------------------------------------------------------------
+export class NextMessageCard extends MessageCard {
+    static template = "pmk_mail_next.MessageCard";
+
+    attachmentIcon(attachment) {
+        return attachmentIcon(attachment.name, attachment.content_type);
+    }
+
+    canPreview(attachment) {
+        return canPreview(attachment.name);
+    }
+
+    /** Щелчок по плашке: просмотр, если его умеют, иначе — скачать. */
+    onChip(attachment) {
+        return this.canPreview(attachment) ? this.onPreview(attachment) : this.onDownload(attachment);
+    }
+
+    chipTitle(attachment) {
+        return this.canPreview(attachment) ? _t("Посмотреть") : _t("Скачать");
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Переписка: пузыри + развёрнутое письмо, старые сверху
+// ---------------------------------------------------------------------------
+export class NextConversation extends Conversation {
+    static template = "pmk_mail_next.Conversation";
+    static components = { ...Conversation.components, MessageCard: NextMessageCard };
+
+    setup() {
+        super.setup();
+        this.orm = nextOrm(this.orm);
+    }
+
+    /** Как у старой ленты, но шире порог (пузыри короче строк-писем) и
+     *  порядок мессенджера: старые сверху. «ещё N» остаётся в середине. */
+    get layout() {
+        return conversationLayout(conversationItems(this.props.detail, this.props.thread), {
+            expanded: Object.keys(this.state.expanded).map(Number),
+            shown: Object.keys(this.state.shown).map(Number),
+            threshold: 8,
+            head: 4,
+            tail: 1,
+        }).reverse();
+    }
+
+    whoName(item) {
+        return senderName(item.email_from);
+    }
+
+    bubbleText(item) {
+        return bubbleText(item);
+    }
+
+    bubbleFiles(item) {
+        return bubbleFiles(item);
+    }
+
+    fileIcon(name) {
+        return attachmentIcon(name);
+    }
+
+    fileTitle(name) {
+        return canPreview(name) ? _t("Посмотреть: %s", name) : _t("Скачать: %s", name);
+    }
+
+    dealLabel(lead) {
+        return dealLabel(lead);
+    }
+
+    onBubbleKey(ev, item) {
+        if (ev.key === "Enter" || ev.key === " ") {
+            ev.preventDefault();
+            this.expand(item);
+        }
+    }
+
+    /**
+     * Плашка файла в свёрнутом пузыре. У строки переписки только имена
+     * файлов — номер вложения приходит с письмом. Один запрос за этим
+     * письмом (тот же, что при развороте), письмо при этом не разворачиваем
+     * и прочитанным не отмечаем.
+     */
+    async onBubbleFile(item, name) {
+        if (!this.state.details[item.id]) {
+            await this.load(item.id);
+        }
+        const detail = this.cardDetail(item);
+        const attachment = detail?.attachments?.find((part) => part.name === name);
+        if (!attachment) {
+            // Письмо не пришло или вложение названо иначе — разворачиваем:
+            // там список вложений целиком.
+            this.expand(item);
+            return;
+        }
+        const download = async () => {
+            const result = await this.props.onDownloadAttachment(attachment.id);
+            if (result && result.url) {
+                window.open(result.url, "_blank");
+            }
+        };
+        if (!canPreview(name)) {
+            return download();
+        }
+        this.env.services.dialog.add(AttachmentPreviewDialog, {
+            attachmentId: attachment.id,
+            name: attachment.name,
+            onDownload: download,
+        });
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Окно письма: своя лента, сделка над письмом, лента открывается на письме
+// ---------------------------------------------------------------------------
+export class NextReadingPane extends ReadingPane {
+    static template = "pmk_mail_next.ReadingPane";
+    static components = {
+        ...ReadingPane.components,
+        Conversation: NextConversation,
+        MessageCard: NextMessageCard,
+    };
+
+    setup() {
+        super.setup();
+        // Старые сверху: письмо, по которому щёлкнули, может быть внизу
+        // длинной ленты — показываем его, а не начало переписки. Эффект
+        // после эффекта родителя (тот ставит прокрутку в 0).
+        // Переписка может прийти позже письма — ждём её карточку, но
+        // прокручиваем один раз на письмо: дальше человек листает сам.
+        let placedFor = null;
+        useEffect(
+            () => {
+                const scroller = this.scrollerRef.el;
+                const id = this.props.detail?.id;
+                if (!scroller || !id || placedFor === id) {
+                    return;
+                }
+                const card = scroller.querySelector(`.o_mail_client_conv_card[data-message-id="${id}"]`);
+                if (card) {
+                    placedFor = id;
+                    const top = card.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+                    scroller.scrollTop = Math.max(0, scroller.scrollTop + top - 8);
+                } else if (!this.props.thread?.length) {
+                    placedFor = id;
+                }
+            },
+            () => [this.props.detail?.id, this.props.thread?.length]
+        );
+    }
+
+    get pmkNextDeal() {
+        return this.props.detail?.pmk_lead || null;
+    }
+
+    pmkNextDealLabel(lead) {
+        return dealLabel(lead);
+    }
+
+    pmkNextOpenDeal() {
+        const lead = this.pmkNextDeal;
+        if (lead) {
+            openFromMail(this.env, "crm.lead", lead.id, this.props.detail.id);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Список: компания крупно, человек рядом, номер сделки вместо значка
+// ---------------------------------------------------------------------------
+export class NextMessageList extends MessageList {
+    static template = "pmk_mail_next.MessageList";
+
+    nextDealLabel(lead) {
+        return lead?.number || dealLabel(lead);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Корень
+// ---------------------------------------------------------------------------
+export class NextMailInbox extends MailClientInbox {
+    static components = {
+        ...MailClientInbox.components,
+        MessageList: NextMessageList,
+        ReadingPane: NextReadingPane,
+    };
+
+    setup() {
+        super.setup();
+        this.orm = nextOrm(this.orm);
+    }
+}
+
+registry.category("actions").add("pmk_mail_next.inbox", NextMailInbox);

@@ -1,0 +1,245 @@
+// Новая почта (pmk_mail_next). Цвета — только токены почты --mc-* и
+// Bootstrap: тёмные значения --mc-* задаёт pmk_theme (dark.scss, раздел 13),
+// так что светлая и тёмная тема работают без своих правил. Классы — pmk-next-*,
+// старую почту не задевают.
+
+// --- лента переписки ---------------------------------------------------------
+.pmk-next-conv {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    padding: .75rem 1rem 1rem;
+}
+
+// Пузырь свёрнутого письма: клиента слева, наш справа, до 80 % ширины.
+.pmk-next-bubble {
+    align-self: flex-start;
+    // Не min(): libsass Odoo роняет на нём сборку ассетов (грабля v1.73).
+    max-width: 80%;
+    min-width: 12rem;
+    padding: .45rem .75rem .55rem;
+    border: 1px solid var(--mc-border);
+    border-radius: .75rem;
+    background-color: var(--mc-panel-bg);
+    font-size: .8125rem;
+    line-height: 1.4;
+    cursor: pointer;
+
+    &.is-ours {
+        align-self: flex-end;
+        background-color: var(--mc-ours-bg);
+    }
+
+    &:hover {
+        border-color: var(--bs-secondary-color);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--mc-unread-dot);
+        outline-offset: 2px;
+    }
+
+    &.is-unread .pmk-next-bubble-who {
+        font-weight: 700;
+    }
+}
+
+.pmk-next-bubble-head {
+    display: flex;
+    align-items: baseline;
+    gap: .5rem;
+    min-width: 0;
+    margin-bottom: .15rem;
+}
+
+.pmk-next-bubble-who {
+    min-width: 0;
+    font-weight: 600;
+}
+
+.pmk-next-bubble-org,
+.pmk-next-bubble-date {
+    color: var(--bs-secondary-color);
+    font-weight: 400;
+}
+
+.pmk-next-bubble-date {
+    flex-shrink: 0;
+    margin-left: auto;
+    font-size: .75rem;
+}
+
+// Две строки своего текста письма.
+.pmk-next-bubble-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+// Развёрнутое письмо — во всю ширину ленты, своей карточкой.
+.pmk-next-card.o_mail_client_conv_card {
+    border: 1px solid var(--mc-border);
+    border-radius: .75rem;
+    background-color: var(--mc-panel-bg);
+
+    &.is-ours {
+        background-color: var(--mc-ours-bg);
+    }
+}
+
+.pmk-next-more {
+    align-self: center;
+    color: var(--bs-secondary-color);
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+        color: inherit;
+    }
+}
+
+// --- плашки файлов (пузырь и письмо) ----------------------------------------
+.pmk-next-files {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .375rem;
+}
+
+.pmk-next-bubble .pmk-next-files {
+    margin-top: .375rem;
+}
+
+// Файл в письме: плашка + стрелка «скачать» одним блоком.
+.pmk-next-file {
+    display: inline-flex;
+    align-items: stretch;
+    max-width: 22rem;
+    border: 1px solid var(--mc-border);
+    border-radius: .375rem;
+    background-color: var(--mc-panel-bg);
+    overflow: hidden;
+
+    .pmk-next-chip {
+        border: 0;
+        border-radius: 0;
+    }
+}
+
+.pmk-next-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    min-width: 0;
+    max-width: 22rem;
+    min-height: 1.75rem;
+    padding: .125rem .5rem;
+    border: 1px solid var(--mc-border);
+    border-radius: .375rem;
+    background-color: var(--mc-panel-bg);
+    color: inherit;
+    font-size: .75rem;
+    line-height: 1.2;
+
+    &:hover,
+    &:focus-visible {
+        background-color: var(--mc-hover-bg);
+    }
+
+    .fa {
+        flex-shrink: 0;
+        color: var(--bs-secondary-color);
+    }
+}
+
+.pmk-next-chip-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pmk-next-chip-size,
+.pmk-next-chip-more {
+    flex-shrink: 0;
+    color: var(--bs-secondary-color);
+    font-size: .75rem;
+}
+
+.pmk-next-chip-dl {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    border: 0;
+    border-left: 1px solid var(--mc-border);
+    background: transparent;
+    color: var(--bs-secondary-color);
+
+    &:hover,
+    &:focus-visible {
+        background-color: var(--mc-hover-bg);
+        color: inherit;
+    }
+}
+
+// --- сделка над письмом ------------------------------------------------------
+.pmk-next-dealbar {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-width: 0;
+    padding: .25rem 1rem;
+    border-bottom: 1px solid var(--mc-border);
+    font-size: .8125rem;
+}
+
+.pmk-next-dealbar-link,
+.pmk-next-deal {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    flex-shrink: 0;
+    padding: .0625rem .4rem;
+    border: 1px solid var(--mc-chip-active-border);
+    border-radius: .375rem;
+    background-color: var(--mc-chip-active-bg);
+    color: var(--mc-chip-active-color);
+    font-weight: 600;
+    white-space: nowrap;
+
+    &:hover,
+    &:focus-visible {
+        filter: brightness(.96);
+    }
+}
+
+.pmk-next-dealbar-name {
+    min-width: 0;
+}
+
+.pmk-next-dealbar-stage {
+    flex-shrink: 0;
+    color: var(--bs-secondary-color);
+}
+
+// --- строка списка -----------------------------------------------------------
+.pmk-next-deal {
+    font-size: .6875rem;
+    line-height: 1.3;
+
+    &.is-archived {
+        border-color: var(--mc-border);
+        background-color: transparent;
+        color: var(--bs-secondary-color);
+    }
+}
+
+.pmk-next-person {
+    min-width: 0;
+    flex: 0 1 auto;
+    color: var(--bs-secondary-color);
+    font-size: .75rem;
+}

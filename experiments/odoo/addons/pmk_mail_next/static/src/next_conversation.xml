@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- Лента переписки новой почты (next_inbox.js, NextConversation).
+         Свой шаблон целиком, не наследник mail_client.Conversation: подписи
+         по-русски прямо здесь (перевод вставленного узла ищется в контексте
+         этого модуля), а старая лента остаётся как была.
+
+         Порядок — старые сверху (layout уже перевёрнут). Свёрнутое письмо —
+         пузырь (div role=button: внутри него кнопки файлов, а кнопка в
+         кнопке недопустима). Наш — справа (is-ours), клиента — слева.
+         Развёрнутое — карточка во всю ширину, как в старой ленте. -->
+    <t t-name="pmk_mail_next.Conversation">
+        <div class="o_mail_client_conv pmk-next-conv">
+            <t t-foreach="layout" t-as="entry" t-key="entry.key">
+                <button type="button" t-if="entry.type === 'more'"
+                        class="pmk-next-more btn btn-link btn-sm"
+                        t-on-click="() => this.reveal(entry.ids)">
+                    <i class="fa fa-ellipsis-v me-2" aria-hidden="true"/>
+                    <t t-esc="moreLabel(entry.count)"/>
+                </button>
+
+                <div t-elif="entry.expanded" class="o_mail_client_conv_card pmk-next-card"
+                     t-att-class="{'is-ours': entry.item.is_outgoing}"
+                     t-att-data-message-id="entry.item.id">
+                    <t t-set="card" t-value="cardDetail(entry.item)"/>
+                    <MessageCard t-if="card"
+                                 detail="card"
+                                 getScroller="props.getScroller"
+                                 ours="!!entry.item.is_outgoing"
+                                 canReply="!entry.item.is_outgoing"
+                                 onReply="entry.item.id === props.detail.id ? undefined : ((mode) => this.reply(mode, entry.item))"
+                                 onCollapse="() => this.collapse(entry.item)"
+                                 onAllowImages="() => this.allowImages(entry.item)"
+                                 onDownloadAttachment="props.onDownloadAttachment"/>
+                    <t t-else="">
+                        <div class="o_mail_client_reading_header px-4 py-2">
+                            <div class="o_mail_client_from d-flex align-items-baseline gap-2 small">
+                                <strong class="o_mail_client_from_text text-truncate" t-esc="whoName(entry.item)"/>
+                                <span class="text-muted ms-auto flex-shrink-0" t-esc="formatDate(entry.item.date)"/>
+                                <button class="btn btn-sm btn-link align-self-center"
+                                        aria-expanded="true" title="Свернуть" aria-label="Свернуть"
+                                        t-on-click="() => this.collapse(entry.item)">
+                                    <i class="fa fa-chevron-up" aria-hidden="true"/>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="px-4 pb-3 small text-muted">
+                            <t t-if="state.failed[entry.item.id]">
+                                <i class="fa fa-exclamation-triangle me-1" aria-hidden="true"/>
+                                <span>Письмо не открылось.</span>
+                                <button type="button" class="btn btn-link btn-sm p-0 ms-2 align-baseline"
+                                        t-on-click="() => this.load(entry.item.id)">Повторить</button>
+                            </t>
+                            <t t-else="">
+                                <i class="fa fa-circle-o-notch fa-spin me-1" aria-hidden="true"/>
+                                <span>Загружаю письмо…</span>
+                            </t>
+                        </div>
+                    </t>
+                </div>
+
+                <div t-else="" class="pmk-next-bubble"
+                     role="button" tabindex="0" aria-expanded="false"
+                     t-att-class="{'is-ours': entry.item.is_outgoing, 'is-unread': !entry.item.flag_seen}"
+                     t-att-data-message-id="entry.item.id"
+                     t-att-aria-label="'Развернуть письмо: ' + whoName(entry.item)"
+                     t-on-click="() => this.expand(entry.item)"
+                     t-on-keydown="(ev) => this.onBubbleKey(ev, entry.item)">
+                    <div class="pmk-next-bubble-head">
+                        <span class="pmk-next-bubble-who text-truncate">
+                            <t t-esc="whoName(entry.item)"/>
+                            <span t-if="entry.item.pmk_company" class="pmk-next-bubble-org"> · <t t-esc="entry.item.pmk_company"/></span>
+                        </span>
+                        <span class="o_mail_client_ours badge rounded-pill flex-shrink-0"
+                              t-if="entry.item.is_outgoing" title="Наше письмо">мы</span>
+                        <span class="pmk-next-bubble-date" t-esc="formatDate(entry.item.date)"/>
+                    </div>
+                    <t t-set="text" t-value="bubbleText(entry.item)"/>
+                    <div t-if="text" class="pmk-next-bubble-text" t-esc="text"/>
+                    <t t-set="files" t-value="bubbleFiles(entry.item)"/>
+                    <div t-if="files.shown.length" class="pmk-next-files">
+                        <button type="button" class="pmk-next-chip"
+                                t-foreach="files.shown" t-as="name" t-key="name_index"
+                                t-att-title="fileTitle(name)" t-att-aria-label="fileTitle(name)"
+                                t-on-click.stop="() => this.onBubbleFile(entry.item, name)">
+                            <i class="fa" t-att-class="fileIcon(name)" aria-hidden="true"/>
+                            <span class="pmk-next-chip-name" t-esc="name"/>
+                        </button>
+                        <span t-if="files.more" class="pmk-next-chip-more">ещё <t t-esc="files.more"/></span>
+                    </div>
+                </div>
+            </t>
+        </div>
+    </t>
+
+</templates>

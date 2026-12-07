@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- Шаблоны новой почты — наследники ПЕРВИЧНЫЕ (t-inherit-mode="primary"):
+         копия родителя вместе со всеми правками pmk_mail_ui (Odoo 19 собирает
+         родителя с его расширениями, web/core/templates.js), плюс наши
+         xpath. Старые шаблоны не меняются. Подписи — по-русски прямо здесь. -->
+
+    <!-- Список: компания крупно, человек рядом; номер сделки вместо значка
+         рукопожатия; превью без цитаты и подписи. Строки остаются в две
+         линии (решение «строки одной высоты», редизайн почты, шаг 3). -->
+    <t t-name="pmk_mail_next.MessageList"
+       t-inherit="mail_client.MessageList"
+       t-inherit-mode="primary">
+        <xpath expr="//span[hasclass('o_mail_client_who')][@t-else]" position="attributes">
+            <attribute name="t-esc">message.pmk_company or sender(message)</attribute>
+        </xpath>
+        <xpath expr="//span[hasclass('o_mail_client_who')][@t-else]" position="after">
+            <span t-if="!message.is_outgoing and message.pmk_company and message.pmk_company !== sender(message)"
+                  class="pmk-next-person text-truncate" t-esc="sender(message)"/>
+        </xpath>
+        <xpath expr="//button[hasclass('pmk-mail-deal')]" position="replace">
+            <button type="button" t-if="message.pmk_lead"
+                    class="pmk-next-deal o_mail_client_no_open"
+                    t-att-class="{ 'is-archived': !message.pmk_lead.active }"
+                    t-att-title="pmkDealTitle(message.pmk_lead)"
+                    t-att-aria-label="pmkDealTitle(message.pmk_lead)"
+                    t-on-click.stop="() => this.pmkOpenLead(message)">
+                <i class="fa fa-link" aria-hidden="true"/>
+                <t t-esc="nextDealLabel(message.pmk_lead)"/>
+            </button>
+        </xpath>
+        <xpath expr="//span[hasclass('o_mail_client_preview')]" position="replace">
+            <t t-set="rowPreview" t-value="message.pmk_preview !== undefined ? message.pmk_preview : message.preview"/>
+            <span class="o_mail_client_preview text-muted" t-if="rowPreview">
+                — <t t-esc="rowPreview"/>
+            </span>
+        </xpath>
+    </t>
+
+    <!-- Окно письма: сделка переписки над письмом (номер и этап, щелчок —
+         карточка сделки). Сделку отдаёт сервер с письмом (pmk_lead). -->
+    <t t-name="pmk_mail_next.ReadingPane"
+       t-inherit="mail_client.ReadingPane"
+       t-inherit-mode="primary">
+        <xpath expr="//div[hasclass('o_mail_client_reading_scroll')]" position="before">
+            <div t-if="pmkNextDeal" class="pmk-next-dealbar">
+                <button type="button" class="pmk-next-dealbar-link"
+                        t-att-title="'Открыть: ' + (pmkNextDeal.name or pmkNextDealLabel(pmkNextDeal))"
+                        t-on-click="() => this.pmkNextOpenDeal()">
+                    <i class="fa fa-link" aria-hidden="true"/>
+                    <span t-esc="pmkNextDealLabel(pmkNextDeal)"/>
+                </button>
+                <span class="pmk-next-dealbar-name text-truncate" t-esc="pmkNextDeal.name"/>
+                <span t-if="pmkNextDeal.stage" class="pmk-next-dealbar-stage" t-esc="pmkNextDeal.stage"/>
+            </div>
+        </xpath>
+    </t>
+
+    <!-- Письмо: файл — одна плашка. Щелчок по плашке — просмотр (или сразу
+         скачать, если просмотра у этого вида файлов нет), стрелка справа —
+         скачать. Было: «файл» + «Посмотреть» + «Скачать» — три кнопки. -->
+    <t t-name="pmk_mail_next.MessageCard"
+       t-inherit="mail_client.MessageCard"
+       t-inherit-mode="primary">
+        <xpath expr="//div[@t-if='props.detail.attachments.length']" position="replace">
+            <div class="pmk-next-files px-4 pb-2" t-if="props.detail.attachments.length">
+                <span class="pmk-next-file" t-foreach="props.detail.attachments" t-as="attachment"
+                      t-key="attachment.id">
+                    <button type="button" class="pmk-next-chip"
+                            t-att-title="chipTitle(attachment) + ': ' + attachment.name"
+                            t-att-aria-label="chipTitle(attachment) + ': ' + attachment.name"
+                            t-on-click="() => this.onChip(attachment)">
+                        <i class="fa" t-att-class="state.downloading === attachment.id ? 'fa-circle-o-notch fa-spin' : attachmentIcon(attachment)"
+                           aria-hidden="true"/>
+                        <span class="pmk-next-chip-name" t-esc="attachment.name"/>
+                        <span class="pmk-next-chip-size" t-esc="formatSize(attachment.size)"/>
+                    </button>
+                    <button type="button" class="pmk-next-chip-dl" t-if="canPreview(attachment)"
+                            t-att-title="'Скачать: ' + attachment.name"
+                            t-att-aria-label="'Скачать: ' + attachment.name"
+                            t-att-disabled="state.downloading === attachment.id"
+                            t-on-click="() => this.onDownload(attachment)">
+                        <i class="fa fa-download" aria-hidden="true"/>
+                    </button>
+                </span>
+            </div>
+        </xpath>
+    </t>
+
+</templates>
