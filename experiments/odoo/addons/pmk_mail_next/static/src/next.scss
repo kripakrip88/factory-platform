@@ -177,8 +177,10 @@
 }
 
 // Текст и файлы — под именем, а не под аватаром: аватар 2rem + зазор.
+// У листа письма своё поле слева 16px (pmk_mail_ui, _FRAME_HEAD: body margin)
+// — его вычитаем, иначе текст правее имени (осмотр 07.12).
 .pmk-next-head ~ .o_mail_client_frame_wrap {
-    padding-left: calc(1rem + 2rem + .625rem) !important;
+    padding-left: calc(1rem + 2rem + .625rem - 16px) !important;
     padding-right: 1rem !important;
 }
 
