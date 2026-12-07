@@ -4,6 +4,12 @@
 // старую почту не задевают.
 
 // --- лента переписки ---------------------------------------------------------
+// Лента — на сером фоне, письма — белые карточки (как в прототипе 07.12:
+// на белом фоне белые карточки сливались).
+.o_mail_client_reading_scroll:has(> .pmk-next-conv) {
+    background-color: var(--mc-hover-bg);
+}
+
 .pmk-next-conv {
     display: flex;
     flex-direction: column;
@@ -28,7 +34,6 @@
     &.is-ours {
         align-self: flex-end;
         border-color: var(--mc-chip-active-border);
-        background-color: var(--mc-ours-bg);
     }
 
     // Наведение — подложкой, как у строки списка: тёмная рамка спорила
@@ -90,11 +95,17 @@
     border-radius: .75rem;
     background-color: var(--mc-panel-bg);
 
+    // Наше — та же белая карточка, отличие только рамкой: серая подложка
+    // вокруг белого листа письма давала «карточку в карточке» (осмотр 07.12).
     &.is-ours {
         margin-right: 0;
         margin-left: 2.5rem;
         border-color: var(--mc-chip-active-border);
-        background-color: var(--mc-ours-bg);
+    }
+
+    // Лист письма — без своего поля снизу: поля даёт карточка.
+    .o_mail_client_frame_wrap {
+        padding-bottom: .25rem !important;
     }
 }
 
@@ -271,6 +282,14 @@
         flex-shrink: 0;
         color: var(--bs-secondary-color);
     }
+
+    // Вид файла — цветом значка, как в прототипе: PDF красный, Word синий,
+    // Excel зелёный, картинка лиловая, архив охра. Только значок, не плашка.
+    .fa-file-pdf-o { color: #d0453a; }
+    .fa-file-word-o { color: #2b5fb4; }
+    .fa-file-excel-o { color: #1f7a47; }
+    .fa-file-image-o { color: #9b59b6; }
+    .fa-file-archive-o { color: #b07800; }
 }
 
 .pmk-next-chip-name {

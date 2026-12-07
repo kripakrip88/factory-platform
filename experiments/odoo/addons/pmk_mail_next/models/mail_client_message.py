@@ -32,6 +32,10 @@ _NEXT_HEAD = (
     "details.pmk-quote>summary::after{content:'Показать цитату';margin-left:6px;"
     "font-weight:500;letter-spacing:0}"
     "details.pmk-quote[open]>summary::after{content:'Скрыть цитату'}"
+    # Поля листа сверху и снизу — тоньше: поля даёт карточка письма (осмотр
+    # 07.12). Пустые строки самого письма не трогаем: CSS не отличит
+    # <div><br></div> от <div>текст<br></div> — сжали бы и строки с текстом.
+    "body{margin-top:4px!important;margin-bottom:4px!important}"
     "table{max-width:100%}"
     "body>table,body>div>table,body>div>div>table{display:block;overflow-x:auto}"
     "</style>"
