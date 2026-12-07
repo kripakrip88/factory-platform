@@ -241,7 +241,9 @@
 
 .pmk-next-person {
     min-width: 0;
-    flex: 1 1 auto;
+    // Узкая строка (письмо рядом со списком): сжимается человек, а не
+    // компания — basis 0, компания свою ширину держит (до 70 %).
+    flex: 1 1 0;
     color: var(--bs-secondary-color);
     font-size: .75rem;
 
@@ -253,7 +255,8 @@
 // Компания не тянется на всю строку — человек стоит сразу за ней
 // (у модуля почты имя в строке растягивается до счётчика и даты).
 .o_mail_client_list:not(.o_compact) .o_mail_client_line1 .o_mail_client_who:has(+ .pmk-next-person) {
-    flex: 0 1 auto;
+    flex: 0 0 auto;
+    max-width: 70%;
 }
 
 // Список в одну строку (o_compact, широкий экран): у имени своя колонка
