@@ -60,19 +60,21 @@
                     </t>
                 </div>
 
-                <!-- Пузырь с аватаром снаружи, как в мессенджере: у клиента
-                     слева, у нас справа (прототип 3, 07.12.2026). -->
-                <div t-else="" class="pmk-next-brow" t-att-class="{'is-ours': entry.item.is_outgoing}">
-                <t t-set="bav" t-value="bubbleAvatar(entry.item)"/>
-                <span class="o_mail_client_initials pmk-next-bav" aria-hidden="true"
-                      t-att-class="bav.tone" t-esc="bav.initials"/>
-                <div class="pmk-next-bubble"
+                <!-- Аватар — ВНУТРИ рамки, слева от имени, как у раскрытого
+                     письма: у свёрнутых и раскрытых писем один вид и одна
+                     левая линия (Антон, 07.12: «разный формат, где-то аватар
+                     за рамкой, где-то в рамке»). -->
+                <div t-else="" class="pmk-next-bubble"
                      role="button" tabindex="0" aria-expanded="false"
                      t-att-class="{'is-ours': entry.item.is_outgoing, 'is-unread': !entry.item.flag_seen}"
                      t-att-data-message-id="entry.item.id"
                      t-att-aria-label="'Развернуть письмо: ' + whoName(entry.item)"
                      t-on-click="() => this.expand(entry.item)"
                      t-on-keydown="(ev) => this.onBubbleKey(ev, entry.item)">
+                    <t t-set="bav" t-value="bubbleAvatar(entry.item)"/>
+                    <span class="o_mail_client_initials pmk-next-bav" aria-hidden="true"
+                          t-att-class="bav.tone" t-esc="bav.initials"/>
+                    <div class="pmk-next-bubble-body">
                     <div class="pmk-next-bubble-head">
                         <span class="pmk-next-bubble-who text-truncate">
                             <t t-esc="whoName(entry.item)"/>
@@ -95,7 +97,7 @@
                         </button>
                         <span t-if="files.more" class="pmk-next-chip-more">ещё <t t-esc="files.more"/></span>
                     </div>
-                </div>
+                    </div>
                 </div>
             </t>
         </div>

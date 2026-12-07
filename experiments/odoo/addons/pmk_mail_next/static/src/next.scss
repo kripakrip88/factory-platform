@@ -94,17 +94,11 @@ $pmk-next-r: 18px;
 
 // --- строка списка-карточка (прототип 3) --------------------------------------
 .o_mail_client.pmk-next .o_mail_client_list {
+    // Между письмами — тонкая линия, как в списке «Заказов»: без неё строки
+    // сливались в один текст (замечание 07.12).
     .o_mail_client_row:not(.o_mail_client_digest) {
-        margin: 4px;
-        padding: .6rem .75rem .65rem .25rem;
-        border-bottom: 0;
-        border-radius: 12px;
-    }
-
-    .o_mail_client_digest {
-        margin: 4px;
-        border-bottom: 0;
-        border-radius: 12px;
+        padding: .65rem .9rem .7rem .35rem;
+        border-bottom: 1px solid var(--mc-border);
     }
 
     // Выбранное — тихо: серая подложка и оливковая полоса слева (Антон:
@@ -218,32 +212,23 @@ $pmk-next-r: 18px;
     }
 }
 
-// --- аватар у пузыря (прототип 3) ----------------------------------------------
-.pmk-next-brow {
+// --- аватар у пузыря: внутри рамки, как у раскрытого письма -------------------
+// Отступы и аватар 2rem — те же, что в шапке раскрытого письма
+// (.pmk-next-head): у всех писем одна левая линия (замечание 07.12).
+.pmk-next-bubble {
     display: flex;
-    align-items: flex-end;
-    gap: .5rem;
-    align-self: flex-start;
-    max-width: 80%;
+    align-items: flex-start;
+    gap: .625rem;
+    padding: .6rem 1rem .65rem;
+}
+
+.pmk-next-bubble-body {
+    flex: 1 1 auto;
     min-width: 0;
-
-    &.is-ours {
-        align-self: flex-end;
-        flex-direction: row-reverse;
-    }
-
-    > .pmk-next-bubble {
-        align-self: auto;
-        max-width: none;
-        min-width: 0;
-    }
 }
 
 .pmk-next-bav.o_mail_client_initials {
     flex-shrink: 0;
-    width: 1.75rem;
-    height: 1.75rem;
-    font-size: .6875rem;
 
     &.is-ours {
         background-color: var(--mc-chip-active-bg);
