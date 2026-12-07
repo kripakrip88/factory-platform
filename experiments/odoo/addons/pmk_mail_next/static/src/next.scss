@@ -6,15 +6,240 @@
 // --- лента переписки ---------------------------------------------------------
 // Лента — на сером фоне, письма — белые карточки (как в прототипе 07.12:
 // на белом фоне белые карточки сливались).
-// Цвет — как фон страницы прототипа: --mc-hover-bg (#f8f9fa) от белого на
-// глаз не отличался (сравнение с прототипом 07.12).
-.o_mail_client_reading_scroll:has(> .pmk-next-conv) {
-    background-color: #f2f3ef;
+// --- рамки (прототип 2–3, 07.12.2026): как «Заказы в работе» и счёт ---------
+// Фон страницы — серый #f3f3f3 (у pmk_theme это фон .o_content), каждая
+// панель — белая рамка r18 с тонкой границей, зазор 8px. Колонка письма без
+// общей рамки: сверху рамка «панель + сделка», письма — карточками прямо на
+// фоне, внизу рамка ответа.
+$pmk-next-r: 18px;
+
+.o_mail_client.pmk-next {
+    --pmk-next-page: #f3f3f3;
+    background-color: var(--pmk-next-page);
+
+    > .o_mail_client_topbar {
+        background-color: transparent;
+    }
+
+    .o_mail_client_body {
+        gap: 8px;
+        padding: 0 8px 8px;
+    }
+
+    .o_mail_client_folders,
+    .o_mail_client_list,
+    .pmk-pcard {
+        border: 1px solid var(--mc-border);
+        border-radius: $pmk-next-r;
+        background-color: var(--mc-panel-bg);
+        overflow: hidden;
+    }
+
+    .o_mail_client_reading {
+        min-width: 0;
+        background-color: transparent;
+    }
+
+    .o_mail_client_toolbar {
+        border: 1px solid var(--mc-border);
+        border-radius: $pmk-next-r;
+        background-color: var(--mc-panel-bg);
+    }
+
+    // Есть строка сделки — она продолжает рамку панели.
+    .o_mail_client_toolbar:has(+ .pmk-next-dealbar) {
+        border-bottom-color: transparent;
+        border-radius: $pmk-next-r $pmk-next-r 0 0;
+    }
+
+    .pmk-next-dealbar {
+        border: 1px solid var(--mc-border);
+        border-top: 0;
+        border-radius: 0 0 $pmk-next-r $pmk-next-r;
+        background-color: var(--mc-panel-bg);
+    }
+
+    .o_mail_client_reading_scroll {
+        background-color: transparent;
+    }
+
+    .o_mail_client_reply_dock {
+        margin-top: 8px;
+        border: 1px solid var(--mc-border);
+        border-radius: $pmk-next-r;
+        background-color: var(--mc-panel-bg);
+    }
+
+    // Пустое окно чтения («выберите письмо») — тоже рамкой.
+    .o_mail_client_reading_empty {
+        border: 1px dashed var(--mc-border);
+        border-radius: $pmk-next-r;
+    }
+
+    .pmk-next-conv {
+        padding-inline: 0;
+    }
 }
 
 @media screen {
-    body.o_nexus_dark .o_mail_client_reading_scroll:has(> .pmk-next-conv) {
-        background-color: #1f2125;
+    body.o_nexus_dark .o_mail_client.pmk-next {
+        --pmk-next-page: #1c1e22;
+    }
+}
+
+// --- строка списка-карточка (прототип 3) --------------------------------------
+.o_mail_client.pmk-next .o_mail_client_list {
+    .o_mail_client_row:not(.o_mail_client_digest) {
+        margin: 4px;
+        padding: .6rem .75rem .65rem .25rem;
+        border-bottom: 0;
+        border-radius: 12px;
+    }
+
+    .o_mail_client_digest {
+        margin: 4px;
+        border-bottom: 0;
+        border-radius: 12px;
+    }
+
+    // Выбранное — тихо: серая подложка и оливковая полоса слева (Антон:
+    // лайм заливкой «тяжёлый, отвлекает»).
+    .o_mail_client_row.active,
+    .o_mail_client_row.active.o_ticked {
+        background-color: var(--mc-hover-bg);
+        color: inherit;
+        box-shadow: inset 3px 0 0 #768e00;
+
+        .text-muted,
+        .small {
+            color: var(--bs-secondary-color) !important;
+        }
+    }
+
+    .pmk-next-lead.o_mail_client_lead {
+        flex-basis: 1.25rem;
+        align-self: flex-start;
+        height: 1.4em;
+    }
+}
+
+.pmk-next-rowmain {
+    min-width: 0;
+}
+
+.pmk-next-r1 {
+    display: flex;
+    align-items: center;
+    gap: .375rem;
+    min-width: 0;
+}
+
+.pmk-next-r-co {
+    min-width: 0;
+    font-weight: 600;
+}
+
+.o_unread .pmk-next-r-co,
+.o_unread .pmk-next-r3 {
+    font-weight: 700;
+}
+
+.pmk-next-r-to {
+    color: var(--bs-secondary-color);
+    font-weight: 400;
+}
+
+.pmk-next-r-marks {
+    display: inline-flex;
+    gap: .3rem;
+    margin-left: auto;
+    color: var(--bs-secondary-color);
+    font-size: .75rem;
+}
+
+.pmk-next-r-date {
+    flex-shrink: 0;
+    color: var(--bs-secondary-color);
+    font-size: .75rem;
+}
+
+.pmk-next-r2 {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-width: 0;
+    margin-top: .05rem;
+    color: var(--bs-secondary-color);
+    font-size: .75rem;
+}
+
+.pmk-next-r-count {
+    flex-shrink: 0;
+    padding: 0 .4rem;
+    border: 1px solid var(--mc-border);
+    border-radius: 999px;
+    font-size: .6875rem;
+}
+
+.pmk-next-r3 {
+    margin-top: .2rem;
+    font-weight: 500;
+}
+
+.pmk-next-r4 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    margin-top: .1rem;
+    color: var(--bs-secondary-color);
+    font-size: .75rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.pmk-next-r5 {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .375rem;
+    margin-top: .45rem;
+
+    // В строке сделки «ждёт ответа» прижата вправо, в строке списка — нет.
+    .pmk-next-await {
+        margin-left: 0;
+    }
+}
+
+// --- аватар у пузыря (прототип 3) ----------------------------------------------
+.pmk-next-brow {
+    display: flex;
+    align-items: flex-end;
+    gap: .5rem;
+    align-self: flex-start;
+    max-width: 80%;
+    min-width: 0;
+
+    &.is-ours {
+        align-self: flex-end;
+        flex-direction: row-reverse;
+    }
+
+    > .pmk-next-bubble {
+        align-self: auto;
+        max-width: none;
+        min-width: 0;
+    }
+}
+
+.pmk-next-bav.o_mail_client_initials {
+    flex-shrink: 0;
+    width: 1.75rem;
+    height: 1.75rem;
+    font-size: .6875rem;
+
+    &.is-ours {
+        background-color: var(--mc-chip-active-bg);
+        color: var(--mc-chip-active-color);
     }
 }
 

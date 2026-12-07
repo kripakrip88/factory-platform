@@ -33,7 +33,7 @@ import { ReadingPane } from "@mail_client/panes/reading_pane";
 import { Conversation, conversationItems, conversationLayout } from "@mail_client/panes/conversation";
 import { MessageCard } from "@mail_client/panes/message_card";
 import { AttachmentPreviewDialog } from "@mail_client/attachments/attachment_preview_dialog";
-import { senderName } from "@mail_client/utils";
+import { senderName, splitAddress } from "@mail_client/utils";
 import { avatarInitials, avatarTone } from "@mail_client/panes/avatar";
 import { deserializeDateTime } from "@web/core/l10n/dates";
 import { openFromMail } from "@pmk_mail_ui/js/mail_return";
@@ -149,6 +149,15 @@ export class NextConversation extends Conversation {
 
     whoName(item) {
         return senderName(item.email_from);
+    }
+
+    /** Аватар пузыря — те же инициалы и тон, что у раскрытого письма. */
+    bubbleAvatar(item) {
+        const { name, address } = splitAddress(item.email_from);
+        return {
+            initials: avatarInitials(name, address),
+            tone: item.is_outgoing ? "is-ours" : `o_mc_av_${avatarTone(address || name)}`,
+        };
     }
 
     bubbleText(item) {
@@ -274,8 +283,24 @@ export class NextReadingPane extends ReadingPane {
 export class NextMessageList extends MessageList {
     static template = "pmk_mail_next.MessageList";
 
+    setup() {
+        super.setup();
+        // Строка-карточка — только «удобный» вид; выбор вида у старой почты
+        // (mail_client.list_view) не трогаем, переключателя здесь нет.
+        this.state.view = "comfortable";
+    }
+
     nextDealLabel(lead) {
-        return lead?.number || dealLabel(lead);
+        return lead?.number ? `Сделка ${lead.number}` : dealLabel(lead);
+    }
+
+    /** «2 письма», «5 писем», «21 письмо». */
+    nextLetters(count) {
+        const mod10 = count % 10;
+        const mod100 = count % 100;
+        const word = mod10 === 1 && mod100 !== 11 ? "письмо"
+            : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? "письма" : "писем";
+        return `${count} ${word}`;
     }
 }
 
@@ -283,6 +308,7 @@ export class NextMessageList extends MessageList {
 // Корень
 // ---------------------------------------------------------------------------
 export class NextMailInbox extends MailClientInbox {
+    static template = "pmk_mail_next.Inbox";
     static components = {
         ...MailClientInbox.components,
         MessageList: NextMessageList,
