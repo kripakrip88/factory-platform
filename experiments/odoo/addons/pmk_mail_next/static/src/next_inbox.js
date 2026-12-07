@@ -38,11 +38,13 @@ import { openFromMail } from "@pmk_mail_ui/js/mail_return";
 
 import { attachmentIcon, bubbleFiles, bubbleText, canPreview } from "./next_rules";
 
-/** ORM, чьи вызовы почты несут флаг новой почты. Прочие модели — как есть. */
+/** ORM, чьи вызовы почты (mail.client.*: список идёт через папку —
+ *  mail.client.folder.get_messages) несут флаг новой почты. Прочие модели —
+ *  как есть. */
 export function nextOrm(orm) {
     const wrapped = Object.create(orm);
     wrapped.call = (model, method, args = [], kwargs = {}) => {
-        if (model !== "mail.client.message") {
+        if (!String(model).startsWith("mail.client.")) {
             return orm.call(model, method, args, kwargs);
         }
         const context = { ...(kwargs.context || {}), pmk_mail_next: true };
