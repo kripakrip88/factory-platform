@@ -30,8 +30,10 @@
         background-color: var(--mc-ours-bg);
     }
 
+    // Наведение — подложкой, как у строки списка: тёмная рамка спорила
+    // с раскрытым письмом (осмотр 07.12).
     &:hover {
-        border-color: var(--bs-secondary-color);
+        background-color: var(--mc-hover-bg);
     }
 
     &:focus-visible {
@@ -239,7 +241,23 @@
 
 .pmk-next-person {
     min-width: 0;
-    flex: 0 1 auto;
+    flex: 1 1 auto;
     color: var(--bs-secondary-color);
     font-size: .75rem;
+
+    &::before {
+        content: "· ";
+    }
+}
+
+// Компания не тянется на всю строку — человек стоит сразу за ней
+// (у модуля почты имя в строке растягивается до счётчика и даты).
+.o_mail_client_list:not(.o_compact) .o_mail_client_line1 .o_mail_client_who:has(+ .pmk-next-person) {
+    flex: 0 1 auto;
+}
+
+// Список в одну строку (o_compact, широкий экран): у имени своя колонка
+// 11rem (mail_client.scss) — человек туда не помещается, остаётся компания.
+.o_mail_client_list.o_compact .pmk-next-person {
+    display: none;
 }
