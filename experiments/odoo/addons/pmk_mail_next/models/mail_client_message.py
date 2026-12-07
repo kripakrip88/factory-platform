@@ -10,8 +10,8 @@
   - строка списка и переписки: компания отправителя (pmk_company), чистое
     превью без цитаты и подписи (pmk_preview), номер и этап сделки у
     значка лида (pmk_lead.number / .stage);
-  - письмо: сделка переписки (pmk_lead) для ссылки над письмом; подпись
-    под «▸ Подпись»; повтор цитаты Outlook в ответе с файлом свёрнут;
+  - письмо: сделка переписки (pmk_lead) для ссылки над письмом; НАША
+    подпись под «▸ Подпись» (клиента — всегда на виду); повтор цитаты Outlook в ответе с файлом свёрнут;
     широкие таблицы письма прокручиваются вбок, а не обрезаются.
 """
 from odoo import _, api, models
@@ -83,7 +83,7 @@ class MailClientMessage(models.Model):
 
         - ответ Outlook с приложенным документом: цитата свёрнута, даже если
           своего текста в письме нет (письмо = «файл + старая переписка»);
-        - подпись — под «▸ Подпись».
+        - наша подпись — под «▸ Подпись», подпись клиента не трогаем.
         Глушилка картинок — как у pmk_mail_ui: после пересборки разметки ещё
         раз (см. pmk_mail_ui._pmk_fold_quotes)."""
         if not self._pmk_next():
@@ -94,7 +94,13 @@ class MailClientMessage(models.Model):
             for part in self.client_attachment_ids
         )
         folded, rule = quote_fold.fold_quotes(body, self.subject, has_document=has_document)
-        shown = signature_fold.fold_for_display(folded, _("Подпись"), outgoing=self._is_outgoing())
+        # Сворачиваем только НАШУ подпись. Подпись клиента — его телефон и
+        # должность, менеджеру они нужны на виду (Антон, 07.12.2026: «у
+        # клиента не видно» — у Кодекса сворачивались и помеченные Gmail /
+        # Outlook подписи клиентов, 97 писем на копии).
+        shown = folded
+        if self._is_outgoing():
+            shown = signature_fold.fold_for_display(folded, _("Подпись"), outgoing=True)
         if not rule and shown is folded:
             return body
         if self.images_allowed:
