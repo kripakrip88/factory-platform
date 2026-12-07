@@ -111,8 +111,8 @@ body.dark .paper{padding:10px 14px}
    фон страницы #f3f3f3, каждая панель — белая рамка r18 с границей #e6e6e6,
    зазор 8px. Колонка письма — без общей рамки: сверху рамка «тема + сделка»,
    письма — карточками прямо на фоне, внизу рамка ответа. */
-:root{--bg:#f3f3f3;--border:#e6e6e6}
-body.dark{--bg:#1c1e22}
+:root{--bg:#f3f3f3;--border:#e6e6e6;--sel:#f3f4f6}
+body.dark{--bg:#1c1e22;--sel:rgba(255,255,255,.06)}
 .main{border-top:0;gap:8px;padding:0 8px 8px;background:var(--bg)}
 .bar{background:var(--bg)}
 .folders,.list{border:1px solid var(--border);border-radius:18px;background:var(--panel)}
@@ -138,7 +138,9 @@ body.dark{--bg:#1c1e22}
 .list{flex-basis:400px}
 .lr{margin:4px;padding:10px 12px;border-radius:12px;cursor:pointer;border-left:3px solid transparent}
 .lr:hover{background:var(--hover)}
-.lr.on{background:var(--lime-bg);border-left-color:var(--olive)}
+/* Выбранное — тихо: светло-серый фон и оливковая полоса слева (Антон: лайм
+   заливкой «тяжёлый, отвлекает»). */
+.lr.on{background:var(--sel);border-left-color:var(--olive)}
 .lr1{display:flex;align-items:center;gap:6px}
 .lr1 .co{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .lr.un .co{font-weight:700}
