@@ -34,6 +34,7 @@ const GRAB = 14;        // радиус захвата вершины, px
 const MIN_BOX = 40;
 const FOLD_GAP = 8;     // условный зазор между слоями эскиза
 const HEM_RADIUS = 4.5; // условный радиус завальцовки на эскизе
+const PAINT_GAP = 3.5;  // меньше внутреннего радиуса любого подгиба
 // Прилипание углов при рисовании, градусы (задача 258, 12.10.2026). Угол между
 // соседними полками в пределах SNAP_DEG от кратного 45° становится ровно им,
 // почти сложенные полки (больше 170°, как в isFold) — ровно подгибом 180°.
@@ -48,8 +49,7 @@ const SNAP_DEG = 5;
 //   2) угол вокруг центра ручки у самого центра считается неустойчиво: на
 //      8 px от центра сдвиг на один пиксель — это уже ~7°, планку швыряет.
 //      На 24 px тот же пиксель даёт ~2.4° — так ей можно управлять.
-// Сама ручка 42 px в поперечнике (scss .pmk-dobor__rot), её радиус 21, то есть
-// порог — это «палец ушёл с ручки». Внутри порога вращение не применяется.
+// Внутри порога перетаскивание не вращает профиль.
 const ROT_FREE_R = 24;
 const VIEW_W = 760;
 const DIMENSION_FORMAT = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
@@ -71,27 +71,15 @@ const LABEL_OFFSETS = [
 // Шаг ручки вращения, в градусах dir. Минус здесь не опечатка: в verts()
 // y = cur.y - len*sin(dir), то есть с ростом dir точка уходит ВВЕРХ по экрану
 // (ось Y в SVG направлена вниз). Значит рост dir — это поворот ПРОТИВ часовой
-// стрелки, а глиф ⟳ на ручке обещает ПО часовой — отсюда отрицательный шаг.
+// стрелки, а стрелка на ручке показывает поворот по часовой.
 // В построителе ERPNext та же ручка делала ровно это же (s.dir -= 5).
 const ROT_STEP = -5;
-// Полоса внизу холста под знак замка. Отдавать её знаку обязательно: без
-// резерва контур вписывается во всю высоту, и нижняя полка вместе с подписью
-// размера ложится прямо на плашку. Серверный генератор эскиза резервирует
-// такую же полосу (dobor_report.LOCK_BAND) — само ПРАВИЛО обязано совпадать,
-// иначе на экране и в печати профиль вписан по-разному. Числа при этом разные
-// и совпадать не могут: холсты разного размера (здесь 760x440, там 470x300).
-// 100 = 68 (от низа холста до центра знака) + 22 (полвысоты плашки) + 10 воздуха.
-const LOCK_BAND = 100;
 // Цвет слоя краски, когда покрытие у позиции не выбрано. Служебный, а не
 // «какой-нибудь металлический»: по нему сразу видно, что цвет НЕ выбран, и
 // никто не примет его за покрытие. В серверном эскизе для того же случая свой
 // цвет (dobor_report.NO_COATING_STROKE) — совпадать они не обязаны, совпадать
 // должны настоящие цвета покрытий.
 const PAINT_NO_COATING = "#f08fb0";
-// Ниже этой яркости (0-255) цвет на тёмном холсте не читается — см.
-// liftForDarkCanvas.
-const PAINT_MIN_LUMA = 110;
-
 /**
  * Разбор цвета покрытия. Зеркало серверного normalize_hex.
  *
@@ -117,28 +105,66 @@ function normalizeHex(value) {
     return /^#[0-9a-f]{6}$/i.test(text) ? text : null;
 }
 
-/**
- * Поднять тёмный цвет покрытия до различимого на тёмном холсте.
- *
- * Холст построителя тёмный, и тёмные покрытия на нём пропадают: у RAL 8017
- * «Шоколад» это #3a2419, яркость 40 из 255 — тонкий пунктир сливается с фоном.
- * Тон сохраняем, подмешивая белый ровно до порога; светлые покрытия (Цинк
- * #b9c2cc, RAL 9003 #f1f0ea) не трогаем вовсе.
- *
- * В печати задача обратная — там лист белый, и цвет наоборот притушается
- * (dobor_report._darken, множитель из ERPNext). Один и тот же цвет, разные
- * фоны: подгонять их под одно число нельзя, иначе одна из сторон ослепнет.
- */
-function liftForDarkCanvas(hex) {
-    const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-    const luma = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
-    if (luma >= PAINT_MIN_LUMA) {
-        return hex;
+function unitBetween(a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const length = Math.hypot(dx, dy) || 1;
+    return { x: dx / length, y: dy / length };
+}
+
+function midpoint(a, b) {
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
+function offsetCoating(outline, gap) {
+    const offset = (p, u) => ({ x: p.x - u.y * gap, y: p.y + u.x * gap });
+    const parts = outline.map(({ a, b, arc }) => {
+        if (arc) {
+            const center = midpoint(a, b);
+            // Сторона внутри дуги уменьшает радиус, снаружи увеличивает.
+            const radius = arc.radius + (arc.sweep ? -gap : gap);
+            const radial = (p) => ({
+                x: center.x + (p.x - center.x) * radius / arc.radius,
+                y: center.y + (p.y - center.y) * radius / arc.radius,
+            });
+            return { a: radial(a), b: radial(b), arc: { ...arc, radius } };
+        }
+        const u = unitBetween(a, b);
+        return { a: offset(a, u), b: offset(b, u), u };
+    });
+    for (let i = 1; i < parts.length; i++) {
+        const prev = parts[i - 1], next = parts[i];
+        if (!prev.u || !next.u) {
+            continue;
+        }
+        const turn = 1 + prev.u.x * next.u.x + prev.u.y * next.u.y;
+        if (turn >= 0.25) {
+            const joint = outline[i].a;
+            const miter = offset(joint, { x: (prev.u.x + next.u.x) / turn, y: (prev.u.y + next.u.y) / turn });
+            prev.b = next.a = miter;
+        } else {
+            // На очень остром внутреннем углу пересечение далеко от вершины,
+            // а короткий соединительный отрезок пересёк бы сам профиль.
+            const cross = prev.u.x * next.u.y - prev.u.y * next.u.x;
+            next.breakBefore = cross * gap > 0;
+        }
     }
-    const t = (PAINT_MIN_LUMA - luma) / (255 - luma);
-    return "#" + rgb
-        .map((c) => Math.round(c + (255 - c) * t).toString(16).padStart(2, "0"))
-        .join("");
+    return parts;
+}
+
+function outlinePath(parts) {
+    let path = "", last;
+    for (const { a, b, arc, breakBefore } of parts) {
+        if (!last || breakBefore) {
+            path += `M ${a.x} ${a.y}`;
+        } else if (Math.hypot(a.x - last.x, a.y - last.y) > 0.01) {
+            path += ` L ${a.x} ${a.y}`;
+        }
+        path += arc
+            ? ` A ${arc.radius} ${arc.radius} 0 0 ${arc.sweep} ${b.x} ${b.y}`
+            : ` L ${b.x} ${b.y}`;
+        last = b;
+    }
+    return path;
 }
 
 function segmentHitsBox(a, b, box) {
@@ -375,11 +401,7 @@ export class DoborBuilder extends Component {
             minx = Math.min(minx, p.x); maxx = Math.max(maxx, p.x);
             miny = Math.min(miny, p.y); maxy = Math.max(maxy, p.y);
         }
-        // При включённом замке низ холста занят знаком, и вписывать контур
-        // нужно в высоту НАД ним. Условие ровно то же, что на сервере
-        // (dobor_report: band = LOCK_BAND if lock else 0) — иначе экран и
-        // печать расходятся по вписыванию, как расходились до этой правки.
-        const areaH = VIEW_H - (this.state.lock ? LOCK_BAND : 0);
+        const areaH = VIEW_H;
         const bw = Math.max(MIN_BOX, maxx - minx), bh = Math.max(MIN_BOX, maxy - miny), pad = 100;
         let k = Math.min((VIEW_W - pad) / bw, (areaH - pad) / bh);
         // Масштаб ограничен ТОЛЬКО снизу. Раньше здесь стоял ещё и потолок
@@ -497,11 +519,7 @@ export class DoborBuilder extends Component {
      * или отвергнуть значение холст и печать обязаны ОДИНАКОВО.
      */
     paintStroke() {
-        const hex = normalizeHex(this.props.record.data.coating_hex);
-        if (!hex) {
-            return PAINT_NO_COATING;
-        }
-        return liftForDarkCanvas(hex);
+        return normalizeHex(this.props.record.data.coating_hex) || PAINT_NO_COATING;
     }
 
     mk(tag, attrs) {
@@ -618,47 +636,29 @@ export class DoborBuilder extends Component {
         const drawn = [];
         const grips = [v[0]];
         if (v.length >= 2) {
-            const unitv = (a, b) => {
-                const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
-                return { x: dx / l, y: dy / l };
+            const geometry = this.mk("g", {});
+            svg.appendChild(geometry);
+            const outline = [];
+            const reserveArc = ({ a, b, arc }) => {
+                const center = midpoint(a, b), side = arc.sweep ? 1 : -1;
+                reserveBox([a, b, {
+                    x: center.x + (b.y - a.y) / 2 * side,
+                    y: center.y - (b.x - a.x) / 2 * side,
+                }], 2);
             };
-
-            // Слой краски: пунктир, отведённый по нормали в сторону покрытия.
-            // Рисуем ДО контура, чтобы линия профиля осталась главной.
-            if (this.state.paintOn) {
-                const off = v.map((p, i) => {
-                    let nx = 0, ny = 0;
-                    if (i < v.length - 1) {
-                        const d = unitv(p, v[i + 1]); nx += -d.y; ny += d.x;
-                    }
-                    if (i > 0) {
-                        const d = unitv(v[i - 1], p); nx += -d.y; ny += d.x;
-                    }
-                    const l = Math.hypot(nx, ny) || 1;
-                    return { x: p.x + (nx / l) * 6 * this.geom.paintSide, y: p.y + (ny / l) * 6 * this.geom.paintSide };
-                });
-                for (let i = 1; i < off.length; i++) {
-                    strokes.push([off[i - 1], off[i]]);
-                }
-                svg.appendChild(this.mk("polyline", {
-                    points: off.map(({ x, y }) => `${x},${y}`).join(" "), fill: "none", stroke: paint,
-                    "stroke-width": "1.8", "stroke-dasharray": "4 3", "stroke-linejoin": "round",
-                }));
-            }
 
             // Контур. У подгиба 180° рисуется параллельная линия с разворотом,
             // а смещение НАКОПИТЕЛЬНОЕ — иначе при нескольких подгибах подряд
             // полки накладываются друг на друга и пропадают.
             let shift = { x: 0, y: 0 };
             let selectedLine = null;
-            let d = `M ${v[0].x} ${v[0].y}`;
             for (let s = 0; s < segs.length; s++) {
                 if (this.isFold(s)) {
                     const a = { x: v[s].x + shift.x, y: v[s].y + shift.y };
                     // Слой — влево/вправо от входящей полки (ось Y вниз: «влево» =
                     // (u.y, -u.x)). До задачи 258 знак был перевёрнут: при повороте
                     // против часовой слой уходил внутрь профиля через стенку.
-                    const uin = unitv(v[s - 1], v[s]);
+                    const uin = unitBetween(v[s - 1], v[s]);
                     const rot = this.foldRot(s);
                     // Если крайняя полка подогнута, её завальцовке может
                     // понадобиться место между слоями. Разводим линии только на эскизе.
@@ -669,40 +669,26 @@ export class DoborBuilder extends Component {
                     const aOff = { x: v[s].x + shift.x, y: v[s].y + shift.y };
                     const cross = (aOff.x - a.x) * uin.y - (aOff.y - a.y) * uin.x;
                     const sweep = cross > 0 ? 0 : 1;
-                    d += ` A ${gap / 2} ${gap / 2} 0 0 ${sweep} ${aOff.x} ${aOff.y}`;
-                    reserveBox([a, aOff, {
-                        x: (a.x + aOff.x + uin.x * gap) / 2,
-                        y: (a.y + aOff.y + uin.y * gap) / 2,
-                    }], 2);
+                    const arc = { a, b: aOff, arc: { radius: gap / 2, sweep } };
+                    outline.push(arc);
+                    reserveArc(arc);
                 }
                 const a = { x: v[s].x + shift.x, y: v[s].y + shift.y };
                 const b = { x: v[s + 1].x + shift.x, y: v[s + 1].y + shift.y };
                 drawn.push([a, b]);
                 strokes.push([a, b]);
                 grips.push(b);
-                d += ` L ${b.x} ${b.y}`;
+                outline.push({ a, b });
                 if (this.state.selected === `len-${s}`) {
                     selectedLine = { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
                 }
             }
-            svg.appendChild(this.mk("path", {
-                d, fill: "none", stroke: INK, "stroke-width": "3.2",
-                "stroke-linejoin": "round", "stroke-linecap": "round",
-            }));
-
-            if (selectedLine) {
-                svg.appendChild(this.mk("line", {
-                    ...selectedLine, stroke: ACCENT, "stroke-width": "5", "stroke-linecap": "round",
-                    "pointer-events": "none",
-                }));
-            }
-
             // Значок у каждого подгиба 180°: щелчок кладёт слой на другую
             // сторону (foldFlip). Сторону построитель выводит сам (foldRot), но
             // бывает и иначе — S-образный кант вместо возврата слоя.
             for (let s = 1; s < segs.length; s++) {
                 if (!this.isFold(s)) { continue; }
-                const uin = unitv(v[s - 1], v[s]);
+                const uin = unitBetween(v[s - 1], v[s]);
                 const cx = grips[s].x + uin.x * 20, cy = grips[s].y + uin.y * 20;
                 reserveBox([{ x: cx, y: cy }], 10);
                 const g = this.mk("g", { class: "pmk-dobor-fold", "data-idx": s, cursor: "pointer" });
@@ -721,61 +707,62 @@ export class DoborBuilder extends Component {
 
             // Край и направление берём с одной нарисованной полки.
             // Номинальные координаты не учитывают зазоры подогнутых слоёв.
-            const drawHem = (edge, inner, flip) => {
-                const u = unitv(edge, inner);
+            const drawHem = (edge, inner, flip, atStart) => {
+                const u = unitBetween(edge, inner);
                 const nx = -u.y * flip, ny = u.x * flip;
                 const length = Math.min(16, Math.hypot(inner.x - edge.x, inner.y - edge.y) * 0.65);
-                const sx = edge.x, sy = edge.y;
-                const bx = sx + nx * 2 * HEM_RADIUS, by = sy + ny * 2 * HEM_RADIUS;
-                const ex = bx + u.x * length, ey = by + u.y * length, k = (HEM_RADIUS * 4) / 3;
-                const startControl = { x: sx - u.x * k, y: sy - u.y * k };
-                const endControl = { x: bx - u.x * k, y: by - u.y * k };
-                reserveBox([edge, startControl, endControl, { x: bx, y: by }], 2);
-                strokes.push([{ x: bx, y: by }, { x: ex, y: ey }]);
-                svg.appendChild(this.mk("path", {
-                    d: `M ${sx} ${sy} C ${startControl.x} ${startControl.y} ${endControl.x} ${endControl.y} ${bx} ${by} L ${ex} ${ey}`,
-                    fill: "none", stroke: INK, "stroke-width": "3.2",
-                    "stroke-linecap": "round", "stroke-linejoin": "round",
-                }));
+                const back = { x: edge.x + nx * 2 * HEM_RADIUS, y: edge.y + ny * 2 * HEM_RADIUS };
+                const end = { x: back.x + u.x * length, y: back.y + u.y * length };
+                const arc = {
+                    a: atStart ? back : edge, b: atStart ? edge : back,
+                    arc: { radius: HEM_RADIUS, sweep: Number(atStart ? flip > 0 : flip < 0) },
+                };
+                reserveArc(arc);
+                strokes.push([back, end]);
+                if (atStart) {
+                    outline.unshift({ a: end, b: back }, arc);
+                } else {
+                    outline.push(arc, { a: back, b: end });
+                }
                 hemLabels.push(label(`завальц. ${DIMENSION_FORMAT.format(this.state.hemLen)} мм`, {
                     "font-size": "10", fill: "var(--pmk-dobor-muted)", class: "pmk-dobor-hem-label",
-                }, { x: (bx + ex) / 2, y: (by + ey) / 2 }, { x: nx, y: ny }));
+                }, midpoint(back, end), { x: nx, y: ny }));
             };
             if (this.state.hemLeft) {
                 const [edge, inner] = drawn[0];
-                drawHem(edge, inner, this.geom.hemLeftDir);
+                drawHem(edge, inner, this.geom.hemLeftDir, true);
             }
             if (this.state.hemRight) {
                 const [inner, edge] = drawn[drawn.length - 1];
-                drawHem(edge, inner, this.geom.hemRightDir);
+                drawHem(edge, inner, this.geom.hemRightDir, false);
             }
 
-            // Замок — знак в фиксированной зоне снизу по центру, как в ERPNext:
-            // на самом контуре его не нарисовать, это способ соединения планок,
-            // а не элемент сечения.
-            if (this.state.lock && segs.length >= 1) {
-                const cx = VIEW_W / 2, cy = VIEW_H - 68;
-                svg.appendChild(this.mk("rect", {
-                    x: cx - 26, y: cy - 22, width: 52, height: 44, rx: 9,
-                    fill: "#ffffff", stroke: "#1a1f29", "stroke-width": "1.4",
-                }));
-                const g = this.mk("g", {
-                    transform: `translate(${cx},${cy}) scale(0.95)`,
-                    stroke: "#111", "stroke-width": "2.4",
-                    "stroke-linecap": "round", "stroke-linejoin": "round", fill: "none",
-                });
-                for (const d of ["M -20 7 L -8 -3", "M 20 7 L 8 -3",
-                                 "M -3 0 l 3 5", "M 1 -1 l 3 5", "M 5 -2 l 2 5"]) {
-                    g.appendChild(this.mk("path", { d }));
+            if (this.state.paintOn) {
+                const side = this.geom.paintSide < 0 ? -1 : 1;
+                const coating = offsetCoating(outline, PAINT_GAP * side);
+                for (const part of coating) {
+                    if (part.arc) {
+                        reserveArc(part);
+                    } else {
+                        strokes.push([part.a, part.b]);
+                    }
                 }
-                g.appendChild(this.mk("path", { d: "M -8 -3 Q -1 2 3 -1 Q 7 -4 9 -2", "stroke-width": "2.8" }));
-                svg.appendChild(g);
-                const lt = this.mk("text", {
-                    x: cx, y: cy + 34, "text-anchor": "middle",
-                    "font-size": "9", "font-weight": "700", fill: "#e6ebf2",
-                });
-                lt.textContent = "ЗАМОК";
-                svg.appendChild(lt);
+                geometry.appendChild(this.mk("path", {
+                    d: outlinePath(coating), class: "pmk-dobor-coating",
+                    style: `--pmk-dobor-coating-color: ${paint}`,
+                    fill: "none", "stroke-width": "2.3", "stroke-dasharray": "5 4",
+                    "stroke-linecap": "round", "stroke-linejoin": "round", "pointer-events": "none",
+                }));
+            }
+            geometry.appendChild(this.mk("path", {
+                d: outlinePath(outline), fill: "none", stroke: INK, "stroke-width": "3.2",
+                "stroke-linejoin": "round", "stroke-linecap": "round",
+            }));
+            if (selectedLine) {
+                geometry.appendChild(this.mk("line", {
+                    ...selectedLine, stroke: ACCENT, "stroke-width": "5", "stroke-linecap": "round",
+                    "pointer-events": "none",
+                }));
             }
         }
 

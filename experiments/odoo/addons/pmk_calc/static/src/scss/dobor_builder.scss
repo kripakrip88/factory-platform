@@ -192,6 +192,19 @@ body.o_nexus_dark .pmk-dobor-grid {
   &:active { cursor: grabbing; }
 }
 
+.pmk-dobor__rot-icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+  color: var(--pmk-dobor-ink);
+  pointer-events: none;
+}
+
+.pmk-dobor-coating {
+  stroke: var(--pmk-dobor-muted);
+  stroke: color-mix(in srgb, var(--pmk-dobor-coating-color) 42%, var(--pmk-dobor-ink));
+}
+
 .pmk-dobor__num {
   // 48 px: длина завальцовки — две-три цифры («15», «999»), при кегле 12 это
   // ≤ 22 px текста плюс отступы; 56 было запасом без надобности, а в панели
@@ -279,6 +292,11 @@ body.o_nexus_dark .pmk-dobor-grid {
 
 .pmk-dobor__hint {
   margin-left: auto;
+}
+
+.pmk-dobor__lock-note {
+  color: var(--pmk-dobor-ink);
+  font-weight: 600;
 }
 
 .pmk-dobor__work {

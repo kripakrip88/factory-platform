@@ -39,7 +39,12 @@
                     t-on-pointerdown="startRotate" t-on-pointermove="onRotateMove"
                     t-on-pointerup="endRotate" t-on-pointercancel="cancelRotate"
                     t-on-click="onRotateClick" aria-label="Повернуть профиль"
-                    title="Клик — поворот на 5°, зажать и вести — на любой угол">⟳</button>
+                    title="Клик — поворот на 5°, зажать и вести — на любой угол">
+              <svg class="pmk-dobor__rot-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 11a8 8 0 1 0-2.34 5.66M20 5v6h-6"/>
+              </svg>
+            </button>
           </div>
         </div>
 
@@ -93,19 +98,19 @@
 
         <span class="pmk-dobor__sep"/>
 
-        <label class="pmk-dobor__check">
+        <label class="pmk-dobor__check" title="Соединение профилей замком">
           <input type="checkbox" t-att-checked="state.lock" t-on-change="() => this.toggle('lock')"/>
           Замок
         </label>
         <span class="pmk-dobor__unit">
-          <label class="pmk-dobor__check">
+          <label class="pmk-dobor__check" title="Показать сторону покрытия на эскизе">
             <input type="checkbox" t-att-checked="state.paintOn" t-on-change="() => this.toggle('paintOn')"/>
-            Показать сторону покрытия
+            Сторона покрытия
           </label>
           <button type="button" class="btn btn-sm btn-secondary pmk-dobor__flip"
                   t-att-class="{ 'pmk-dobor__flip--off': !state.paintOn }"
                   t-att-tabindex="state.paintOn ? 0 : -1"
-                  t-on-click="flipPaint" title="Сторона покрытия">↔</button>
+                  t-on-click="flipPaint" title="Сменить сторону покрытия" aria-label="Сменить сторону покрытия">↔</button>
         </span>
 
       </div>
@@ -122,6 +127,7 @@
         <span>Полок: <b t-esc="state.flanges"/></span>
         <span>Гибов: <b t-esc="state.bends"/></span>
         <span>Развёртка: <b t-esc="state.developed"/> мм</span>
+        <span class="pmk-dobor__lock-note" t-if="state.lock">Стыковка: замок</span>
         <span class="pmk-dobor__hint">Размер можно изменить на эскизе или в полях справа</span>
       </div>
     </div>
