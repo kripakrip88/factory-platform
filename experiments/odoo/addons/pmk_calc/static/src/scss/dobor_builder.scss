@@ -239,6 +239,11 @@ body.o_nexus_dark .pmk-dobor-grid {
   .pmk-dobor-len,
   .pmk-dobor-bend {
     cursor: text;
+  }
+
+  .pmk-dobor-len,
+  .pmk-dobor-bend,
+  .pmk-dobor-hem-label {
     paint-order: stroke;
     stroke: var(--pmk-dobor-paper);
     stroke-linejoin: round;
@@ -365,6 +370,12 @@ body.o_nexus_dark .pmk-dobor-grid {
 .pmk-dobor__edges {
   margin: 8px 0 0;
   gap: 8px;
+}
+
+.pmk-dobor__hem-warning {
+  margin: 6px 0 0;
+  color: var(--pmk-dobor-angle);
+  font-size: 12px;
 }
 
 .pmk-dobor-result-note {

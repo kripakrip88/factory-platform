@@ -32,7 +32,8 @@ const GRAB = 14;        // радиус захвата вершины, px
 // 40 мм по обеим сторонам — их вписывание не меняется. То же число в
 // models/dobor_report.py (sketch_svg): экран и печать вписывают одинаково.
 const MIN_BOX = 40;
-const FOLD_GAP = 8;     // зазор подгиба 180°, имитирует толщину металла
+const FOLD_GAP = 8;     // условный зазор между слоями эскиза
+const HEM_RADIUS = 4.5; // условный радиус завальцовки на эскизе
 // Прилипание углов при рисовании, градусы (задача 258, 12.10.2026). Угол между
 // соседними полками в пределах SNAP_DEG от кратного 45° становится ровно им,
 // почти сложенные полки (больше 170°, как в isFold) — ровно подгибом 180°.
@@ -434,6 +435,21 @@ export class DoborBuilder extends Component {
         }
     }
 
+    get hemWarning() {
+        const rows = this.state.dimensions;
+        if (!rows.length) {
+            return "";
+        }
+        const edges = [
+            [this.state.hemLeft, "слева", rows[0].value],
+            [this.state.hemRight, "справа", rows[rows.length - 1].value],
+        ];
+        return edges.filter(([enabled, , length]) => enabled && this.state.hemLen > length)
+            .map(([, side, length]) =>
+                `${side} ${DIMENSION_FORMAT.format(this.state.hemLen)} мм при полке ${DIMENSION_FORMAT.format(length)} мм`)
+            .join("; ");
+    }
+
     // ── рисование ──────────────────────────────────────────────────────────
 
     /**
@@ -487,6 +503,25 @@ export class DoborBuilder extends Component {
         const paint = this.paintStroke();
         this.paintDrawn = paint;
 
+        // Места поставленных подписей: у мелкого профиля (стенки 9 мм, ДОБ-18)
+        // подписи соседних полок и углов ложатся друг на друга — следующая
+        // ищет свободное место (правило то же, что dobor_report._place_label).
+        const placed = [];
+        const place = (spots, text, charW, lineH, optional) => {
+            const w = charW * text.length + 4;
+            const hits = ([x, y]) => placed.filter(
+                ([px, py, pw]) => Math.abs(x - px) * 2 < w + pw && Math.abs(y - py) < lineH).length;
+            let spot = spots.find((xy) => !hits(xy));
+            if (!spot) {
+                if (optional) { return null; }
+                spot = spots.reduce((best, xy) => (hits(xy) < hits(best) ? xy : best));
+            }
+            placed.push([spot[0], spot[1], w]);
+            return spot;
+        };
+
+        const drawn = [];
+        const grips = [v[0]];
         if (v.length >= 2) {
             const unitv = (a, b) => {
                 const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
@@ -527,16 +562,24 @@ export class DoborBuilder extends Component {
                     // против часовой слой уходил внутрь профиля через стенку.
                     const uin = unitv(v[s - 1], v[s]);
                     const rot = this.foldRot(s);
-                    shift = { x: shift.x + uin.y * rot * FOLD_GAP, y: shift.y - uin.x * rot * FOLD_GAP };
+                    // Если крайняя полка подогнута, её завальцовке может
+                    // понадобиться место между слоями. Разводим линии только на эскизе.
+                    const edges = Number(s === 1 && this.state.hemLeft)
+                        + Number(s === segs.length - 1 && this.state.hemRight);
+                    const gap = FOLD_GAP + edges * 2 * HEM_RADIUS;
+                    shift = { x: shift.x + uin.y * rot * gap, y: shift.y - uin.x * rot * gap };
                     const aOff = { x: v[s].x + shift.x, y: v[s].y + shift.y };
                     const cross = (aOff.x - a.x) * uin.y - (aOff.y - a.y) * uin.x;
                     const sweep = cross > 0 ? 0 : 1;
-                    d += ` A ${FOLD_GAP / 2} ${FOLD_GAP / 2} 0 0 ${sweep} ${aOff.x} ${aOff.y}`;
+                    d += ` A ${gap / 2} ${gap / 2} 0 0 ${sweep} ${aOff.x} ${aOff.y}`;
                 }
+                const a = { x: v[s].x + shift.x, y: v[s].y + shift.y };
                 const b = { x: v[s + 1].x + shift.x, y: v[s + 1].y + shift.y };
+                drawn.push([a, b]);
+                grips.push(b);
                 d += ` L ${b.x} ${b.y}`;
                 if (this.state.selected === `len-${s}`) {
-                    selectedLine = { x1: v[s].x + shift.x, y1: v[s].y + shift.y, x2: b.x, y2: b.y };
+                    selectedLine = { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
                 }
             }
             svg.appendChild(this.mk("path", {
@@ -557,7 +600,7 @@ export class DoborBuilder extends Component {
             for (let s = 1; s < segs.length; s++) {
                 if (!this.isFold(s)) { continue; }
                 const uin = unitv(v[s - 1], v[s]);
-                const cx = v[s].x + uin.x * 20, cy = v[s].y + uin.y * 20;
+                const cx = grips[s].x + uin.x * 20, cy = grips[s].y + uin.y * 20;
                 const g = this.mk("g", { class: "pmk-dobor-fold", "data-idx": s, cursor: "pointer" });
                 const title = this.mk("title", {});
                 title.textContent = "Подгиб на другую сторону";
@@ -572,30 +615,38 @@ export class DoborBuilder extends Component {
                 svg.appendChild(g);
             }
 
-            // Завальцовка — полукруг на краю полки.
-            const drawHem = (edge, u, flip) => {
-                const nx = -u.y * flip, ny = u.x * flip, r = 4.5, L = 16;
+            // Край и направление берём с одной нарисованной полки.
+            // Номинальные координаты не учитывают зазоры подогнутых слоёв.
+            const drawHem = (edge, inner, flip) => {
+                const u = unitv(edge, inner);
+                const nx = -u.y * flip, ny = u.x * flip;
+                const length = Math.min(16, Math.hypot(inner.x - edge.x, inner.y - edge.y) * 0.65);
                 const sx = edge.x, sy = edge.y;
-                const bx = sx + nx * 2 * r, by = sy + ny * 2 * r;
-                const ex = bx + u.x * L, ey = by + u.y * L, k = (r * 4) / 3;
+                const bx = sx + nx * 2 * HEM_RADIUS, by = sy + ny * 2 * HEM_RADIUS;
+                const ex = bx + u.x * length, ey = by + u.y * length, k = (HEM_RADIUS * 4) / 3;
                 svg.appendChild(this.mk("path", {
                     d: `M ${sx} ${sy} C ${sx - u.x * k} ${sy - u.y * k} ${bx - u.x * k} ${by - u.y * k} ${bx} ${by} L ${ex} ${ey}`,
                     fill: "none", stroke: INK, "stroke-width": "3.2",
                     "stroke-linecap": "round", "stroke-linejoin": "round",
                 }));
+                const label = `завальц. ${DIMENSION_FORMAT.format(this.state.hemLen)} мм`;
+                const mx = (bx + ex) / 2, my = (by + ey) / 2;
+                const spots = [14, 26, 38].map((r) => [mx + nx * r, my + ny * r + 3]);
+                const [x, y] = place(spots, label, 6, 16, false);
                 const t = this.mk("text", {
-                    x: (bx + ex) / 2 + nx * 12, y: (by + ey) / 2 + ny * 12 + 3,
-                    "text-anchor": "middle", "font-size": "9.5", "font-weight": "700",
-                    fill: "#9fb0c4",
+                    x, y, "text-anchor": "middle", "font-size": "10",
+                    "font-weight": "700", fill: "var(--pmk-dobor-muted)", class: "pmk-dobor-hem-label",
                 });
-                t.textContent = "завальц. " + this.state.hemLen;
+                t.textContent = label;
                 svg.appendChild(t);
             };
-            if (this.state.hemLeft && segs.length >= 1) {
-                drawHem(v[0], unitv(v[0], v[1]), this.geom.hemLeftDir);
+            if (this.state.hemLeft) {
+                const [edge, inner] = drawn[0];
+                drawHem(edge, inner, this.geom.hemLeftDir);
             }
-            if (this.state.hemRight && segs.length >= 1) {
-                drawHem(v[v.length - 1], unitv(v[v.length - 1], v[v.length - 2]), this.geom.hemRightDir);
+            if (this.state.hemRight) {
+                const [inner, edge] = drawn[drawn.length - 1];
+                drawHem(edge, inner, this.geom.hemRightDir);
             }
 
             // Замок — знак в фиксированной зоне снизу по центру, как в ERPNext:
@@ -627,30 +678,13 @@ export class DoborBuilder extends Component {
             }
         }
 
-        // Места поставленных подписей: у мелкого профиля (стенки 9 мм, ДОБ-18)
-        // подписи соседних полок и углов ложатся друг на друга — следующая
-        // ищет свободное место (правило то же, что dobor_report._place_label).
-        const placed = [];
-        const place = (spots, text, charW, lineH, optional) => {
-            const w = charW * text.length + 4;
-            const hits = ([x, y]) => placed.filter(
-                ([px, py, pw]) => Math.abs(x - px) * 2 < w + pw && Math.abs(y - py) < lineH).length;
-            let spot = spots.find((xy) => !hits(xy));
-            if (!spot) {
-                if (optional) { return null; }
-                spot = spots.reduce((best, xy) => (hits(xy) < hits(best) ? xy : best));
-            }
-            placed.push([spot[0], spot[1], w]);
-            return spot;
-        };
-
         // Подписи длин — по ним же и правят размер.
         const center = v.reduce((sum, point) => ({
             x: sum.x + point.x / v.length,
             y: sum.y + point.y / v.length,
         }), { x: 0, y: 0 });
         for (let i = 0; i < segs.length; i++) {
-            const a = v[i], b = v[i + 1];
+            const [a, b] = drawn[i];
             const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
             let nx = -(b.y - a.y), ny = b.x - a.x;
             const nl = Math.hypot(nx, ny) || 1;
@@ -722,8 +756,9 @@ export class DoborBuilder extends Component {
             svg.appendChild(t);
         }
 
-        // Вершины: за них тянут.
-        v.forEach((p, i) => {
+        // Показываем ручку на линии, а сдвиг эскиза сохраняем отдельно от размеров.
+        this.grips = grips;
+        grips.forEach((p, i) => {
             svg.appendChild(this.mk("circle", {
                 cx: p.x, cy: p.y, r: 5, fill: "var(--pmk-dobor-paper)", stroke: ACCENT,
                 "stroke-width": "2", class: "pmk-dobor-vert", "data-idx": i,
@@ -736,9 +771,8 @@ export class DoborBuilder extends Component {
     // ── взаимодействие ─────────────────────────────────────────────────────
 
     nearestVertex(pv) {
-        const dv = this.verts().map((p) => this.D(p));
         let best = -1, bd = GRAB;
-        dv.forEach((q, i) => {
+        this.grips.forEach((q, i) => {
             const dist = Math.hypot(q.x - pv.x, q.y - pv.y);
             if (dist < bd) { bd = dist; best = i; }
         });
@@ -771,6 +805,8 @@ export class DoborBuilder extends Component {
         const idx = this.nearestVertex(p);
         if (idx >= 0) {
             this.dragIdx = idx;
+            const nominal = this.D(this.verts()[idx]);
+            this.dragOffset = { x: this.grips[idx].x - nominal.x, y: this.grips[idx].y - nominal.y };
             // Захват ставим на САМ ХОЛСТ, а не на кружок вершины (ev.target).
             // Кружок живёт до первого же движения: redraw() стирает всё
             // содержимое svg и рисует заново, элемент с захватом исчезает, и
@@ -802,7 +838,8 @@ export class DoborBuilder extends Component {
             this.onCanvasPointerUp();
             return;
         }
-        const w = this.W(this.svgPoint(ev));
+        const point = this.svgPoint(ev);
+        const w = this.W({ x: point.x - this.dragOffset.x, y: point.y - this.dragOffset.y });
         const segs = this.geom.segs;
         const i = this.dragIdx;
 

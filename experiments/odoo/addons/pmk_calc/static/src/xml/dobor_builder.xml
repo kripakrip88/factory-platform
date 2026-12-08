@@ -110,6 +110,10 @@
 
       </div>
 
+      <p class="pmk-dobor__hem-warning" t-if="hemWarning" role="status">
+        Проверьте длину завальцовки: <t t-esc="hemWarning"/>.
+      </p>
+
       <!-- Правка размера по месту: клик по числу на чертеже. -->
       <input type="number" t-ref="edit" class="pmk-dobor__edit" step="any" aria-label="Размер на эскизе"
              t-on-keydown="onEditKeydown" t-on-blur="flushEdit"/>
