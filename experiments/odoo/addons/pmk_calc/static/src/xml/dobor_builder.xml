@@ -46,6 +46,10 @@
               </svg>
             </button>
           </div>
+          <span t-if="state.lock" class="pmk-dobor__lock-note" role="img"
+                aria-label="Стыковка: замок" title="Стыковка: замок">
+            <i class="fa fa-link" aria-hidden="true"/>
+          </span>
         </div>
 
         <aside class="pmk-dobor__dimensions" aria-label="Полки и гибы">
@@ -127,7 +131,6 @@
         <span>Полок: <b t-esc="state.flanges"/></span>
         <span>Гибов: <b t-esc="state.bends"/></span>
         <span>Развёртка: <b t-esc="state.developed"/> мм</span>
-        <span class="pmk-dobor__lock-note" t-if="state.lock">Стыковка: замок</span>
         <span class="pmk-dobor__hint">Размер можно изменить на эскизе или в полях справа</span>
       </div>
     </div>

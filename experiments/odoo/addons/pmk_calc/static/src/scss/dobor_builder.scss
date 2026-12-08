@@ -294,11 +294,6 @@ body.o_nexus_dark .pmk-dobor-grid {
   margin-left: auto;
 }
 
-.pmk-dobor__lock-note {
-  color: var(--pmk-dobor-ink);
-  font-weight: 600;
-}
-
 .pmk-dobor__work {
   flex: 1 1 auto;
   min-height: 0;
@@ -318,6 +313,19 @@ body.o_nexus_dark .pmk-dobor-grid {
 .pmk-dobor__stage {
   background-image: radial-gradient(var(--pmk-dobor-border) 1px, transparent 1px);
   background-size: 20px 20px;
+}
+
+.pmk-dobor__lock-note {
+  display: grid;
+  place-items: center;
+  align-self: flex-end;
+  flex: 0 0 26px;
+  width: 26px;
+  margin: 0 8px 8px 0;
+  border-radius: 6px;
+  background: var(--pmk-dobor-selected);
+  color: var(--pmk-dobor-accent);
+  font-size: 14px;
 }
 
 .pmk-dobor__zoom {
