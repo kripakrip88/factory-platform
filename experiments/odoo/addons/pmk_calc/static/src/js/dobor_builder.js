@@ -645,6 +645,10 @@ export class DoborBuilder extends Component {
         };
 
         // Подписи длин — по ним же и правят размер.
+        const center = v.reduce((sum, point) => ({
+            x: sum.x + point.x / v.length,
+            y: sum.y + point.y / v.length,
+        }), { x: 0, y: 0 });
         for (let i = 0; i < segs.length; i++) {
             const a = v[i], b = v[i + 1];
             const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
@@ -652,8 +656,11 @@ export class DoborBuilder extends Component {
             const nl = Math.hypot(nx, ny) || 1;
             nx /= nl; ny /= nl;
             const label = DIMENSION_FORMAT.format(segs[i].len) + " мм";
-            // По нормали, с другой стороны полки, дальше.
-            const [lx, ly] = place([16, -16, 30, -30].map((r) => [mx + nx * r, my + ny * r + 4]), label, 8, 16, false);
+            // Сначала наружу от центра профиля, чтобы метки острого гиба
+            // не попадали между близкими полками.
+            const side = (center.x - mx) * nx + (center.y - my) * ny > 0 ? -1 : 1;
+            const spots = [16, -16, 30, -30].map((r) => [mx + nx * r * side, my + ny * r * side + 4]);
+            const [lx, ly] = place(spots, label, 8, 16, false);
             const t = this.mk("text", {
                 x: lx, y: ly, "text-anchor": "middle",
                 "font-size": "13", "font-weight": "700", fill: ACCENT,
@@ -940,7 +947,10 @@ export class DoborBuilder extends Component {
     }
 
     onEditKeydown(ev) {
-        if (ev.key === "Enter") { this.flushEdit(); }
+        if (ev.key === "Enter") {
+            ev.preventDefault();
+            this.flushEdit();
+        }
         if (ev.key === "Escape") {
             this.editRef.el.style.display = "none";
             this.editKind = null;
