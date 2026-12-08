@@ -16,6 +16,9 @@
  */
 
 import { registry } from "@web/core/registry";
+import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
+import { useService } from "@web/core/utils/hooks";
+import { FloatField, floatField } from "@web/views/fields/float/float_field";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
 import { Component, useRef, useState, onMounted, onPatched, onWillUnmount } from "@odoo/owl";
 
@@ -48,6 +51,8 @@ const SNAP_DEG = 5;
 // порог — это «палец ушёл с ручки». Внутри порога вращение не применяется.
 const ROT_FREE_R = 24;
 const VIEW_W = 760;
+const DIMENSION_FORMAT = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
+const dimensionValue = (value) => Math.round(value * 100) / 100;
 const VIEW_H = 440;
 // Шаг ручки вращения, в градусах dir. Минус здесь не опечатка: в verts()
 // y = cur.y - len*sin(dir), то есть с ростом dir точка уходит ВВЕРХ по экрану
@@ -131,11 +136,13 @@ export class DoborBuilder extends Component {
         this.wrapRef = useRef("wrap");
         this.editRef = useRef("edit");
         this.rotRef = useRef("rot");
+        this.dialog = useService("dialog");
 
         this.state = useState({
             hemLeft: false, hemRight: false, hemLen: 15,
             lock: false, growEnd: true, paintOn: false,
             developed: 0, bends: 0, flanges: 0,
+            dimensions: [], selected: null,
         });
 
         // Состояние профиля живёт вне реактивности: оно меняется по десять раз
@@ -149,6 +156,7 @@ export class DoborBuilder extends Component {
         };
         this.view = { k: 1, cx: VIEW_W / 2, cy: VIEW_H / 2, areaH: VIEW_H };
         this.dragIdx = -1;
+        this.zoom = 1;
         this.editKind = null;
         this.editIdx = -1;
         // Ключи снимка, которых построитель не знает (их пишет сервер).
@@ -359,7 +367,7 @@ export class DoborBuilder extends Component {
         // Нижний зажим остаётся: k делит в W() (холст → мир) при
         // перетаскивании, и 0.05 не даёт ему уйти в ноль на ошибочно
         // огромной длине (k < 0.05 — это контур шире 13 м).
-        k = Math.max(0.05, k);
+        k = Math.max(0.05, k) * this.zoom;
         this.view = { k, cx: (minx + maxx) / 2, cy: (miny + maxy) / 2, areaH };
     }
 
@@ -407,6 +415,23 @@ export class DoborBuilder extends Component {
         // профиле из трёх полок выходит 4 гиба, два угла и две завальцовки.
         this.state.bends = Math.max(0, segs.length - 1) + hemCount + (this.state.lock ? 2 : 0);
         this.state.flanges = segs.length;
+        if (this.dragIdx < 0) {
+            const dimensions = segs.flatMap((seg, index) => {
+                const length = { key: `len-${index}`, kind: "len", index, value: dimensionValue(seg.len) };
+                if (!index) {
+                    return [length];
+                }
+                return [{
+                    key: `bend-${index}`, kind: "bend", index,
+                    value: dimensionValue(this.flangeAngle(index)),
+                }, length];
+            });
+            const previous = this.state.dimensions;
+            if (previous.length !== dimensions.length ||
+                dimensions.some((row, i) => row.value !== previous[i].value)) {
+                this.state.dimensions = dimensions;
+            }
+        }
     }
 
     // ── рисование ──────────────────────────────────────────────────────────
@@ -454,7 +479,9 @@ export class DoborBuilder extends Component {
 
         const segs = this.geom.segs;
         const v = this.verts().map((p) => this.D(p));
-        const INK = "#f0f4f8";
+        const INK = "var(--pmk-dobor-ink)";
+        const ACCENT = "var(--pmk-dobor-accent)";
+        const ANGLE = "var(--pmk-dobor-angle)";
         // Считаем цвет краски всегда, даже когда слой выключен: по нему
         // onPatched понимает, что покрытие сменили и холст пора перерисовать.
         const paint = this.paintStroke();
@@ -490,6 +517,7 @@ export class DoborBuilder extends Component {
             // а смещение НАКОПИТЕЛЬНОЕ — иначе при нескольких подгибах подряд
             // полки накладываются друг на друга и пропадают.
             let shift = { x: 0, y: 0 };
+            let selectedLine = null;
             let d = `M ${v[0].x} ${v[0].y}`;
             for (let s = 0; s < segs.length; s++) {
                 if (this.isFold(s)) {
@@ -503,17 +531,25 @@ export class DoborBuilder extends Component {
                     const aOff = { x: v[s].x + shift.x, y: v[s].y + shift.y };
                     const cross = (aOff.x - a.x) * uin.y - (aOff.y - a.y) * uin.x;
                     const sweep = cross > 0 ? 0 : 1;
-                    const b = { x: v[s + 1].x + shift.x, y: v[s + 1].y + shift.y };
-                    d += ` A ${FOLD_GAP / 2} ${FOLD_GAP / 2} 0 0 ${sweep} ${aOff.x} ${aOff.y} L ${b.x} ${b.y}`;
-                } else {
-                    const b = { x: v[s + 1].x + shift.x, y: v[s + 1].y + shift.y };
-                    d += ` L ${b.x} ${b.y}`;
+                    d += ` A ${FOLD_GAP / 2} ${FOLD_GAP / 2} 0 0 ${sweep} ${aOff.x} ${aOff.y}`;
+                }
+                const b = { x: v[s + 1].x + shift.x, y: v[s + 1].y + shift.y };
+                d += ` L ${b.x} ${b.y}`;
+                if (this.state.selected === `len-${s}`) {
+                    selectedLine = { x1: v[s].x + shift.x, y1: v[s].y + shift.y, x2: b.x, y2: b.y };
                 }
             }
             svg.appendChild(this.mk("path", {
                 d, fill: "none", stroke: INK, "stroke-width": "3.2",
                 "stroke-linejoin": "round", "stroke-linecap": "round",
             }));
+
+            if (selectedLine) {
+                svg.appendChild(this.mk("line", {
+                    ...selectedLine, stroke: ACCENT, "stroke-width": "5", "stroke-linecap": "round",
+                    "pointer-events": "none",
+                }));
+            }
 
             // Значок у каждого подгиба 180°: щелчок кладёт слой на другую
             // сторону (foldFlip). Сторону построитель выводит сам (foldRot), но
@@ -615,12 +651,12 @@ export class DoborBuilder extends Component {
             let nx = -(b.y - a.y), ny = b.x - a.x;
             const nl = Math.hypot(nx, ny) || 1;
             nx /= nl; ny /= nl;
-            const label = String(Math.round(segs[i].len));
+            const label = DIMENSION_FORMAT.format(segs[i].len) + " мм";
             // По нормали, с другой стороны полки, дальше.
             const [lx, ly] = place([16, -16, 30, -30].map((r) => [mx + nx * r, my + ny * r + 4]), label, 8, 16, false);
             const t = this.mk("text", {
                 x: lx, y: ly, "text-anchor": "middle",
-                "font-size": "13", "font-weight": "700", fill: "#8ab4f8",
+                "font-size": "13", "font-weight": "700", fill: ACCENT,
                 class: "pmk-dobor-len", "data-idx": i,
             });
             t.textContent = label;
@@ -660,18 +696,19 @@ export class DoborBuilder extends Component {
             // Наружу по биссектрисе; занято — внутрь угла, вдоль полок, дальше.
             // Прямой угол без места не подписываем: неподписанный угол на эскизе
             // гибки читается как 90°, а две «90°» внахлёст не читаются вовсе.
-            const label = Math.round(this.flangeAngle(i)) + "°";
+            const label = DIMENSION_FORMAT.format(this.flangeAngle(i)) + "°";
             const spot = place([[ox, oy, 20], [-ox, -oy, 20], [-t1x, -t1y, 20], [-t2x, -t2y, 20], [ox, oy, 34]]
                 .map(([dx, dy, r]) => [p.x + dx * r, p.y + dy * r + 3.5]), label, 7, 14, label === "90°");
             if (!spot) {
                 continue;
             }
             svg.appendChild(this.mk("circle", {
-                cx: p.x, cy: p.y, r: 11, fill: "#f0a04b", opacity: 0.14,
+                cx: p.x, cy: p.y, r: this.state.selected === `bend-${i}` ? 15 : 10,
+                fill: ANGLE, opacity: this.state.selected === `bend-${i}` ? 0.4 : 0.16,
             }));
             const t = this.mk("text", {
                 x: spot[0], y: spot[1], "text-anchor": "middle",
-                "font-size": "11", "font-weight": "700", fill: "#f0a04b",
+                "font-size": "12", "font-weight": "700", fill: ANGLE,
                 class: "pmk-dobor-bend", "data-idx": i,
             });
             t.textContent = label;
@@ -681,8 +718,8 @@ export class DoborBuilder extends Component {
         // Вершины: за них тянут.
         v.forEach((p, i) => {
             svg.appendChild(this.mk("circle", {
-                cx: p.x, cy: p.y, r: 5, fill: "#8ab4f8",
-                class: "pmk-dobor-vert", "data-idx": i,
+                cx: p.x, cy: p.y, r: 5, fill: "var(--pmk-dobor-paper)", stroke: ACCENT,
+                "stroke-width": "2", class: "pmk-dobor-vert", "data-idx": i,
             }));
         });
 
@@ -824,6 +861,58 @@ export class DoborBuilder extends Component {
         this.saveToField();
     }
 
+    addFlange() {
+        const points = this.verts();
+        const segs = this.geom.segs;
+        const atEnd = this.state.growEnd;
+        const end = atEnd ? points[points.length - 1] : points[0];
+        const neighbour = atEnd ? segs[segs.length - 1] : segs[0];
+        const dir = neighbour ? neighbour.dir + (atEnd ? -90 : 90) : 0;
+        const sign = atEnd ? 1 : -1;
+        const rad = dir * Math.PI / 180;
+        this.state.selected = `len-${atEnd ? segs.length : 0}`;
+        this.addPoint({ x: end.x + sign * 50 * Math.cos(rad), y: end.y - sign * 50 * Math.sin(rad) });
+    }
+
+    changeZoom(step) {
+        this.zoom = step ? Math.min(2, Math.max(0.75, this.zoom + step)) : 1;
+        this.redraw();
+    }
+
+    selectDimension(kind, index) {
+        const key = `${kind}-${index}`;
+        if (this.state.selected !== key) {
+            this.state.selected = key;
+            this.redraw();
+        }
+    }
+
+    setDimension(kind, index, value) {
+        if (!Number.isFinite(value) || !this.geom.segs[index]) {
+            return;
+        }
+        if (kind === "len") {
+            this.geom.segs[index].len = Math.max(1, value);
+        } else {
+            this.applyFlangeAngle(index, value);
+        }
+        this.redraw();
+        this.saveToField();
+    }
+
+    onDimensionChange(row, ev) {
+        this.setDimension(row.kind, row.index, ev.target.valueAsNumber);
+        ev.target.value = dimensionValue(row.kind === "len" ?
+            this.geom.segs[row.index].len : this.flangeAngle(row.index));
+    }
+
+    onDimensionKeydown(ev) {
+        if (ev.key === "Enter") {
+            ev.preventDefault();
+            ev.target.blur();
+        }
+    }
+
     openEdit(kind, idx, ev) {
         const input = this.editRef.el;
         const wrap = this.wrapRef.el;
@@ -831,9 +920,8 @@ export class DoborBuilder extends Component {
         const r = wrap.getBoundingClientRect();
         this.editKind = kind;
         this.editIdx = idx;
-        input.value = kind === "len"
-            ? String(Math.round(this.geom.segs[idx].len))
-            : String(Math.round(this.flangeAngle(idx)));
+        this.selectDimension(kind, idx);
+        input.value = dimensionValue(kind === "len" ? this.geom.segs[idx].len : this.flangeAngle(idx));
         input.style.left = (ev.clientX - r.left - 31) + "px";
         input.style.top = (ev.clientY - r.top - 12) + "px";
         input.style.display = "block";
@@ -843,18 +931,12 @@ export class DoborBuilder extends Component {
     flushEdit() {
         const input = this.editRef.el;
         if (this.editKind == null || !input) { return; }
-        const value = parseFloat(input.value);
-        if (!Number.isNaN(value)) {
-            if (this.editKind === "len") {
-                this.geom.segs[this.editIdx].len = Math.max(1, value);
-            } else {
-                this.applyFlangeAngle(this.editIdx, value);
-            }
-        }
-        input.style.display = "none";
+        const kind = this.editKind;
+        const index = this.editIdx;
+        const value = input.valueAsNumber;
         this.editKind = null;
-        this.redraw();
-        this.saveToField();
+        input.style.display = "none";
+        this.setDimension(kind, index, value);
     }
 
     onEditKeydown(ev) {
@@ -869,12 +951,30 @@ export class DoborBuilder extends Component {
 
     undo() {
         if (!this.geom.segs.length) { return; }
-        if (this.state.growEnd) { this.geom.segs.pop(); } else { this.geom.segs.shift(); }
+        if (this.state.growEnd) {
+            this.geom.segs.pop();
+        } else {
+            this.geom.start = this.verts()[1];
+            this.geom.segs.shift();
+        }
+        this.state.selected = null;
         this.redraw();
         this.saveToField();
     }
 
+    confirmClear() {
+        this.dialog.add(ConfirmationDialog, {
+            title: "Очистить эскиз?",
+            body: "Из эскиза будут удалены все полки и гибы.",
+            confirmLabel: "Очистить",
+            confirm: () => this.clearAll(),
+            cancel: () => {},
+        });
+    }
+
     clearAll() {
+        this.state.selected = null;
+        this.zoom = 1;
         this.geom.segs = [];
         this.geom.start = { x: 180, y: 300 };
         this.redraw();
@@ -1062,3 +1162,15 @@ registry.category("fields").add("pmk_dobor_builder", {
     component: DoborBuilder,
     supportedTypes: ["text"],
 });
+
+
+class DoborPriceField extends FloatField {
+    get formattedValue() {
+        if (!this.value) {
+            return this.props.readonly ? "Цена не указана" : "";
+        }
+        return super.formattedValue;
+    }
+}
+
+registry.category("fields").add("pmk_dobor_price", { ...floatField, component: DoborPriceField });

@@ -27,13 +27,33 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  --pmk-dobor-paper: #fbfcfc;
+  --pmk-dobor-surface: #f3f5f5;
+  --pmk-dobor-ink: #242d35;
+  --pmk-dobor-muted: #526068;
+  --pmk-dobor-border: #d3dcde;
+  --pmk-dobor-accent: #1c569d;
+  --pmk-dobor-angle: #98500b;
+  --pmk-dobor-selected: #e8f0fb;
+  border: 1px solid var(--pmk-dobor-border);
   border-radius: 12px;
-  background: rgba(0, 0, 0, 0.18);
-  padding: 8px;
+  background: var(--pmk-dobor-surface);
+  color: var(--pmk-dobor-ink);
+  padding: 10px;
   // Сам построитель занимает всю высоту, которую ему отдала колонка.
   height: 100%;
   min-height: 0;
+}
+
+body.o_nexus_dark .pmk-dobor {
+  --pmk-dobor-paper: #1b2129;
+  --pmk-dobor-surface: #232a33;
+  --pmk-dobor-ink: #eff3f8;
+  --pmk-dobor-muted: #c3cdd9;
+  --pmk-dobor-border: #4a5766;
+  --pmk-dobor-accent: #9ac0ff;
+  --pmk-dobor-angle: #ffc483;
+  --pmk-dobor-selected: #2a4262;
 }
 
 // Панель инструментов — одна строка, пока хватает ширины, дальше перенос.
@@ -96,7 +116,7 @@
 .pmk-dobor__sep {
   width: 1px;
   align-self: stretch;
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--pmk-dobor-border);
   margin: 0 2px;
 }
 
@@ -107,7 +127,7 @@
   margin: 0;
   font-size: 12px;
   white-space: nowrap;
-  color: rgba(255, 255, 255, 0.75);
+  color: var(--pmk-dobor-muted);
 }
 
 .pmk-dobor__unit {
@@ -191,8 +211,8 @@
   width: 48px;
   padding: 2px 6px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--pmk-dobor-border);
+  background: var(--pmk-dobor-paper);
   color: inherit;
 }
 
@@ -229,7 +249,13 @@
 
   .pmk-dobor-vert { cursor: grab; }
   .pmk-dobor-len,
-  .pmk-dobor-bend { cursor: text; }
+  .pmk-dobor-bend {
+    cursor: text;
+    paint-order: stroke;
+    stroke: var(--pmk-dobor-paper);
+    stroke-linejoin: round;
+    stroke-width: 4px;
+  }
 }
 
 .pmk-dobor__edit {
@@ -253,14 +279,104 @@
   gap: 14px;
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.10);
+  border-top: 1px solid var(--pmk-dobor-border);
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.75);
+  color: var(--pmk-dobor-muted);
 }
 
 .pmk-dobor__hint {
   margin-left: auto;
-  opacity: 0.6;
+}
+
+.pmk-dobor__work {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(150px, 17vw, 224px);
+  gap: 8px;
+}
+
+.pmk-dobor__stage,
+.pmk-dobor__dimensions {
+  background: var(--pmk-dobor-paper);
+  border: 1px solid var(--pmk-dobor-border);
+  border-radius: 8px;
+}
+
+.pmk-dobor__stage {
+  background-image: radial-gradient(var(--pmk-dobor-border) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.pmk-dobor__zoom {
+  display: flex;
+  gap: 4px;
+  position: absolute;
+  top: 8px;
+  right: 56px;
+
+  .btn {
+    padding: 4px 8px;
+    font-size: 12px;
+    min-width: 28px;
+  }
+}
+
+.pmk-dobor__dimensions {
+  overflow: auto;
+  padding: 10px;
+
+  h3 { font-size: 14px; margin: 2px 0 8px; }
+  p { color: var(--pmk-dobor-muted); font-size: 12px; }
+}
+
+.pmk-dobor__dimension {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(46px, 64px) 20px;
+  gap: 4px;
+  align-items: center;
+  font-size: 12px;
+  border-radius: 6px;
+  margin: 0;
+  padding: 4px;
+
+  &.is-selected {
+    color: var(--pmk-dobor-accent);
+    background: var(--pmk-dobor-selected);
+  }
+
+  input {
+    min-width: 0;
+    width: 100%;
+    padding: 3px 4px;
+    background: var(--pmk-dobor-paper);
+    border: 1px solid var(--pmk-dobor-border);
+    border-radius: 4px;
+    color: var(--pmk-dobor-ink);
+  }
+}
+
+.pmk-dobor__edges {
+  margin: 8px 0 0;
+  gap: 8px;
+}
+
+.pmk-dobor-result-note {
+  font-size: 12px;
+  color: var(--o-gray-700, #59636b);
+}
+
+body.o_nexus_dark .pmk-dobor-result-note {
+  color: var(--pmk-text, #c3cdd9);
+}
+
+@media (max-width: 760px) {
+  .pmk-dobor__work {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(240px, 1fr) auto;
+  }
+
+  .pmk-dobor__dimensions { max-height: 180px; }
 }
 
 // ─── Окно позиции: во весь экран, без прокрутки ───────────────────────────
@@ -361,6 +477,10 @@
   min-height: 0;  // то же по вертикали: без этого содержимое не сожмётся
   height: 100%;
   overflow: hidden;
+
+  @media (max-width: 1100px) {
+    min-height: 460px;
+  }
 }
 
 // ─── Эскиз профиля в списке позиций ───────────────────────────────────────

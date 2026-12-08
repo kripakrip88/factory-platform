@@ -192,14 +192,21 @@
                     <field name="sheet_id" options="{'no_create': True}" required="1"/>
                     <field name="plank_length"/>
                     <field name="qty"/>
-                    <field name="price_unit"/>
+                    <field name="price_unit" widget="pmk_dobor_price"/>
+                    <div class="pmk-dobor-result-note" colspan="2" invisible="price_unit">
+                      Цена не указана. Введите цену за одну планку вручную.
+                    </div>
                     <field name="coil_width"/>
                   </group>
                   <group string="Результат">
                     <field name="developed_width" readonly="1"/>
                     <field name="bends" readonly="1"/>
-                    <field name="weight_one" readonly="1" digits="[12,1]"/>
-                    <field name="weight_total" readonly="1" digits="[12,1]"/>
+                    <field name="weight_one" readonly="1" digits="[12,1]" invisible="not sheet_id"/>
+                    <field name="weight_total" readonly="1" digits="[12,1]" invisible="not sheet_id"/>
+                    <div class="pmk-dobor-result-note" colspan="2" invisible="sheet_id">
+                      Для расчёта веса выберите металл.
+                    </div>
+                    <field name="price_total" string="Сумма позиции, ₽" readonly="1" invisible="not price_unit"/>
                     <field name="strips" readonly="1"/>
                     <field name="strip_waste" readonly="1"/>
                   </group>
