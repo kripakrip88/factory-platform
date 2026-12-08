@@ -194,8 +194,8 @@ body.o_nexus_dark .pmk-dobor-grid {
 
 .pmk-dobor__rot-icon {
   display: block;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   color: var(--pmk-dobor-ink);
   pointer-events: none;
 }
@@ -319,13 +319,12 @@ body.o_nexus_dark .pmk-dobor-grid {
   display: grid;
   place-items: center;
   align-self: flex-end;
-  flex: 0 0 26px;
-  width: 26px;
+  flex: 0 0 36px;
+  width: 36px;
   margin: 0 8px 8px 0;
   border-radius: 6px;
   background: var(--pmk-dobor-selected);
   color: var(--pmk-dobor-accent);
-  font-size: 14px;
 }
 
 .pmk-dobor__zoom {

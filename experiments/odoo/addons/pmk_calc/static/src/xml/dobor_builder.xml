@@ -41,14 +41,18 @@
                     t-on-click="onRotateClick" aria-label="Повернуть профиль"
                     title="Клик — поворот на 5°, зажать и вести — на любой угол">
               <svg class="pmk-dobor__rot-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                   stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M20 11a8 8 0 1 0-2.34 5.66M20 5v6h-6"/>
+                   stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17.3 17.3a7.5 7.5 0 1 1 1.06-9.27M14 7l4.36 1.03 1.03-4.36"/>
               </svg>
             </button>
           </div>
           <span t-if="state.lock" class="pmk-dobor__lock-note" role="img"
                 aria-label="Стыковка: замок" title="Стыковка: замок">
-            <i class="fa fa-link" aria-hidden="true"/>
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8.5 8H7a4 4 0 1 0 0 8h1.5m7-8H17a4 4 0 1 1 0 8h-1.5M8.5 12h7"
+                    transform="rotate(-35 12 12)"/>
+            </svg>
           </span>
         </div>
 
