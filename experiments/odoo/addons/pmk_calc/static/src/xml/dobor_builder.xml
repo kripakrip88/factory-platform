@@ -29,18 +29,18 @@
                t-on-pointerleave="onCanvasPointerUp"
                t-on-pointercancel="onCanvasPointerUp"
                t-on-lostpointercapture="onCanvasPointerUp"/>
-          <div class="pmk-dobor__zoom" role="group" aria-label="Масштаб эскиза">
+          <div class="pmk-dobor__zoom" role="group" aria-label="Масштаб и поворот эскиза">
             <button type="button" class="btn btn-sm btn-secondary" t-on-click="() => this.changeZoom(0)">Вписать</button>
             <button type="button" class="btn btn-sm btn-secondary" t-on-click="() => this.changeZoom(-0.25)"
                     aria-label="Уменьшить масштаб">−</button>
             <button type="button" class="btn btn-sm btn-secondary" t-on-click="() => this.changeZoom(0.25)"
                     aria-label="Увеличить масштаб">+</button>
+            <button type="button" class="btn btn-sm btn-secondary pmk-dobor__rot" t-ref="rot"
+                    t-on-pointerdown="startRotate" t-on-pointermove="onRotateMove"
+                    t-on-pointerup="endRotate" t-on-pointercancel="cancelRotate"
+                    t-on-click="onRotateClick" aria-label="Повернуть профиль"
+                    title="Клик — поворот на 5°, зажать и вести — на любой угол">⟳</button>
           </div>
-          <button type="button" class="btn btn-secondary pmk-dobor__rot" t-ref="rot"
-                  t-on-pointerdown="startRotate" t-on-pointermove="onRotateMove"
-                  t-on-pointerup="endRotate" t-on-pointercancel="cancelRotate"
-                  t-on-click="onRotateClick" aria-label="Повернуть профиль"
-                  title="Клик — поворот на 5°, зажать и вести — на любой угол">⟳</button>
         </div>
 
         <aside class="pmk-dobor__dimensions" aria-label="Полки и гибы">

@@ -23,10 +23,7 @@
   max-height: 100%;
 }
 
-.pmk-dobor {
-  position: relative;
-  display: flex;
-  flex-direction: column;
+.pmk-dobor-grid {
   --pmk-dobor-paper: #fbfcfc;
   --pmk-dobor-surface: #f3f5f5;
   --pmk-dobor-ink: #242d35;
@@ -35,6 +32,12 @@
   --pmk-dobor-accent: #1c569d;
   --pmk-dobor-angle: #98500b;
   --pmk-dobor-selected: #e8f0fb;
+}
+
+.pmk-dobor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
   border: 1px solid var(--pmk-dobor-border);
   border-radius: 12px;
   background: var(--pmk-dobor-surface);
@@ -45,7 +48,7 @@
   min-height: 0;
 }
 
-body.o_nexus_dark .pmk-dobor {
+body.o_nexus_dark .pmk-dobor-grid {
   --pmk-dobor-paper: #1b2129;
   --pmk-dobor-surface: #232a33;
   --pmk-dobor-ink: #eff3f8;
@@ -175,23 +178,8 @@ body.o_nexus_dark .pmk-dobor {
 //
 // Стоит ПОВЕРХ ХОЛСТА, а не в панели инструментов. Причина — touch-action ниже:
 // он забирает жест у браузера, и в панели палец, начавший прокрутку диалога,
-// вместо прокрутки крутил бы профиль. Холст жест уже забрал себе сам (там тянут
-// вершины), поэтому над ним ручка ничего ни у кого не отнимает. Размер и угол —
-// как в построителе ERPNext: круг 42 px у правого верхнего края холста.
+// вместо прокрутки крутил бы профиль. Ручка в одном ряду с масштабом над холстом.
 .pmk-dobor__rot {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  // Выше чертежа, но это единственный элемент над холстом — соревноваться не с
-  // кем, число взято с запасом.
-  z-index: 15;
-  width: 42px;
-  height: 42px;
-  // Отступы Bootstrap распирали бы круг в овал — размер задаём сами.
-  padding: 0;
-  border-radius: 50%;
-  font-size: 17px;
-  line-height: 1;
   cursor: grab;
   // На планшете палец на ручке иначе уедет прокручивать диалог: браузер
   // решает это ДО того, как мы успеем сказать preventDefault, и присылает
@@ -296,6 +284,7 @@ body.o_nexus_dark .pmk-dobor {
   gap: 8px;
 }
 
+.pmk-dobor-grid__side,
 .pmk-dobor__stage,
 .pmk-dobor__dimensions {
   background: var(--pmk-dobor-paper);
@@ -309,16 +298,33 @@ body.o_nexus_dark .pmk-dobor {
 }
 
 .pmk-dobor__zoom {
+  --pmk-dobor-tool-size: 32px;
   display: flex;
+  align-items: center;
   gap: 4px;
   position: absolute;
   top: 8px;
-  right: 56px;
+  right: 8px;
+  z-index: 15;
 
   .btn {
-    padding: 4px 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--pmk-dobor-tool-size);
+    height: var(--pmk-dobor-tool-size);
+    padding: 0 8px;
     font-size: 12px;
-    min-width: 28px;
+    line-height: 1;
+  }
+
+  .btn:not(:first-child) {
+    width: var(--pmk-dobor-tool-size);
+    padding: 0;
+  }
+
+  @media (pointer: coarse) {
+    --pmk-dobor-tool-size: 44px;
   }
 }
 
@@ -441,8 +447,8 @@ body.o_nexus_dark .pmk-dobor-result-note {
 .pmk-dobor-grid {
   display: grid;
   // Холст слева, узкая колонка параметров справа — как в исходном прототипе.
-  // 320px хватает русским подписям («Длина планки, мм») без переноса.
-  grid-template-columns: minmax(0, 1fr) 320px;
+  // В поле 320px внутри рамки помещаются русские подписи.
+  grid-template-columns: minmax(0, 1fr) 346px;
   gap: 16px;
   align-items: stretch;
 
@@ -461,6 +467,7 @@ body.o_nexus_dark .pmk-dobor-result-note {
 
 .pmk-dobor-grid__side {
   min-width: 0;
+  padding: 12px;
   // Единственное место, которому прокрутка разрешена: полей может быть
   // больше, чем высоты, а чертёж должен оставаться виден целиком.
   min-height: 0;
