@@ -55,6 +55,19 @@ const VIEW_W = 760;
 const DIMENSION_FORMAT = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
 const dimensionValue = (value) => Math.round(value * 100) / 100;
 const VIEW_H = 440;
+const LABEL_CLEARANCE = 4;
+const LABEL_LEADER_DISTANCE = 30;
+// Сначала сдвигаем подпись ближе к детали, затем пробуем дальний вынос.
+const LABEL_OFFSETS = [
+    [16, 0], [-16, 0], [24, 0], [-24, 0],
+    [20, 14], [20, -14], [-20, 14], [-20, -14],
+    [34, 0], [-34, 0], [28, 18], [28, -18], [-28, 18], [-28, -18],
+    [46, 0], [-46, 0], [46, 26], [46, -26], [-46, 26], [-46, -26],
+    [32, 38], [32, -38], [-32, 38], [-32, -38],
+    [62, 0], [-62, 0], [62, 42], [62, -42], [-62, 42], [-62, -42],
+    [42, 62], [42, -62], [-42, 62], [-42, -62],
+    [82, 0], [-82, 0], [82, 54], [82, -54], [-82, 54], [-82, -54],
+];
 // Шаг ручки вращения, в градусах dir. Минус здесь не опечатка: в verts()
 // y = cur.y - len*sin(dir), то есть с ростом dir точка уходит ВВЕРХ по экрану
 // (ось Y в SVG направлена вниз). Значит рост dir — это поворот ПРОТИВ часовой
@@ -126,6 +139,33 @@ function liftForDarkCanvas(hex) {
     return "#" + rgb
         .map((c) => Math.round(c + (255 - c) * t).toString(16).padStart(2, "0"))
         .join("");
+}
+
+function segmentHitsBox(a, b, box) {
+    let enter = 0, exit = 1;
+    for (const [start, end, min, max] of [
+        [a.x, b.x, box.left, box.right],
+        [a.y, b.y, box.top, box.bottom],
+    ]) {
+        const delta = end - start;
+        if (delta === 0) {
+            if (start < min || start > max) {
+                return false;
+            }
+            continue;
+        }
+        const t1 = (min - start) / delta, t2 = (max - start) / delta;
+        enter = Math.max(enter, Math.min(t1, t2));
+        exit = Math.min(exit, Math.max(t1, t2));
+        if (exit < enter) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function boxesOverlap(a, b) {
+    return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 }
 
 export class DoborBuilder extends Component {
@@ -356,15 +396,6 @@ export class DoborBuilder extends Component {
         // профиль. Серверный эскиз (dobor_report.sketch_svg) потолка не имел
         // никогда: экран и печать теперь вписывают контур по одному правилу.
         //
-        // Подписи при этом друг на друга не налезают: кегль у них фиксирован,
-        // а расстояния между ними растут вместе с k — чем крупнее чертёж, тем
-        // просторнее подписям. Тесно им наоборот при МАЛОМ k (длинная планка с
-        // коротким загибом: 2000 и 15 мм дают k ≈ 0.33, загиб — 5 px), и это
-        // потолок никогда не лечил. За поле pad (50 с каждой стороны в
-        // единицах viewBox) подписи не выходят: наибольший вынос у подписи
-        // длины по вертикальной полке — 16 + полширины «2500» ≈ 32 — и у
-        // подписи угла — 20 + полширины «135°» ≈ 33; оба меньше 50.
-        //
         // Нижний зажим остаётся: k делит в W() (холст → мир) при
         // перетаскивании, и 0.05 не даёт ему уйти в ноль на ошибочно
         // огромной длине (k < 0.05 — это контур шире 13 м).
@@ -481,6 +512,73 @@ export class DoborBuilder extends Component {
         return el;
     }
 
+    drawLabels(svg, labels, strokes, obstacles) {
+        if (!labels.length) {
+            return;
+        }
+        const leaders = this.mk("g", {
+            "pointer-events": "none", stroke: "var(--pmk-dobor-muted)",
+            "stroke-width": 1, opacity: 0.64,
+        });
+        const textLayer = this.mk("g", { visibility: "hidden" });
+        svg.appendChild(leaders);
+        svg.appendChild(textLayer);
+        for (const { element } of labels) {
+            textLayer.appendChild(element);
+        }
+        // Сначала измеряем весь текст, затем двигаем его. Это учитывает
+        // реальный шрифт, запятую, «мм», знак градуса и обводку.
+        const boxes = labels.map(({ element }) => element.getBBox());
+        const placed = [];
+        const leaderSegments = [];
+        for (let i = 0; i < labels.length; i++) {
+            const { element, anchor, direction } = labels[i];
+            const { x, y, width, height } = boxes[i];
+            const centerX = x + width / 2, centerY = y + height / 2;
+            let placement;
+            for (const [away, along] of LABEL_OFFSETS) {
+                const cx = anchor.x + direction.x * away - direction.y * along;
+                const cy = anchor.y + direction.y * away + direction.x * along;
+                const box = {
+                    left: cx - width / 2 - LABEL_CLEARANCE, right: cx + width / 2 + LABEL_CLEARANCE,
+                    top: cy - height / 2 - LABEL_CLEARANCE, bottom: cy + height / 2 + LABEL_CLEARANCE,
+                };
+                const outOfView = box.left < 4 || box.right > VIEW_W - 4
+                    || box.top < 4 || box.bottom > this.view.areaH - 4;
+                if (outOfView || obstacles.some((other) => boxesOverlap(box, other))
+                    || placed.some((other) => boxesOverlap(box, other))
+                    || strokes.some(([a, b]) => segmentHitsBox(a, b, box))
+                    || leaderSegments.some(([a, b]) => segmentHitsBox(a, b, box))) {
+                    continue;
+                }
+                const end = {
+                    x: Math.max(box.left, Math.min(anchor.x, box.right)),
+                    y: Math.max(box.top, Math.min(anchor.y, box.bottom)),
+                };
+                const showLeader = Math.abs(along) >= 14 || Math.abs(away) >= LABEL_LEADER_DISTANCE;
+                if (showLeader && placed.some((other) => segmentHitsBox(anchor, end, other))) {
+                    continue;
+                }
+                placement = { box, cx, cy, end, showLeader };
+                break;
+            }
+            if (!placement) {
+                // В тесном месте размер доступен в панели «Полки и гибы».
+                element.remove();
+                continue;
+            }
+            const { box, cx, cy, end, showLeader } = placement;
+            element.setAttribute("x", cx - centerX);
+            element.setAttribute("y", cy - centerY);
+            placed.push(box);
+            if (showLeader) {
+                leaderSegments.push([anchor, end]);
+                leaders.appendChild(this.mk("line", { x1: anchor.x, y1: anchor.y, x2: end.x, y2: end.y }));
+            }
+        }
+        textLayer.removeAttribute("visibility");
+    }
+
     redraw() {
         const svg = this.svgRef.el;
         if (!svg) {
@@ -503,21 +601,18 @@ export class DoborBuilder extends Component {
         const paint = this.paintStroke();
         this.paintDrawn = paint;
 
-        // Места поставленных подписей: у мелкого профиля (стенки 9 мм, ДОБ-18)
-        // подписи соседних полок и углов ложатся друг на друга — следующая
-        // ищет свободное место (правило то же, что dobor_report._place_label).
-        const placed = [];
-        const place = (spots, text, charW, lineH, optional) => {
-            const w = charW * text.length + 4;
-            const hits = ([x, y]) => placed.filter(
-                ([px, py, pw]) => Math.abs(x - px) * 2 < w + pw && Math.abs(y - py) < lineH).length;
-            let spot = spots.find((xy) => !hits(xy));
-            if (!spot) {
-                if (optional) { return null; }
-                spot = spots.reduce((best, xy) => (hits(xy) < hits(best) ? xy : best));
-            }
-            placed.push([spot[0], spot[1], w]);
-            return spot;
+        const lengthLabels = [], bendLabels = [], hemLabels = [], strokes = [], obstacles = [];
+        const reserveBox = (points, pad) => {
+            const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
+            obstacles.push({
+                left: Math.min(...xs) - pad, right: Math.max(...xs) + pad,
+                top: Math.min(...ys) - pad, bottom: Math.max(...ys) + pad,
+            });
+        };
+        const label = (value, attrs, anchor, direction) => {
+            const element = this.mk("text", { "text-anchor": "middle", "font-weight": "700", ...attrs });
+            element.textContent = value;
+            return { element, anchor, direction };
         };
 
         const drawn = [];
@@ -540,10 +635,13 @@ export class DoborBuilder extends Component {
                         const d = unitv(v[i - 1], p); nx += -d.y; ny += d.x;
                     }
                     const l = Math.hypot(nx, ny) || 1;
-                    return `${p.x + (nx / l) * 6 * this.geom.paintSide},${p.y + (ny / l) * 6 * this.geom.paintSide}`;
-                }).join(" ");
+                    return { x: p.x + (nx / l) * 6 * this.geom.paintSide, y: p.y + (ny / l) * 6 * this.geom.paintSide };
+                });
+                for (let i = 1; i < off.length; i++) {
+                    strokes.push([off[i - 1], off[i]]);
+                }
                 svg.appendChild(this.mk("polyline", {
-                    points: off, fill: "none", stroke: paint,
+                    points: off.map(({ x, y }) => `${x},${y}`).join(" "), fill: "none", stroke: paint,
                     "stroke-width": "1.8", "stroke-dasharray": "4 3", "stroke-linejoin": "round",
                 }));
             }
@@ -572,10 +670,15 @@ export class DoborBuilder extends Component {
                     const cross = (aOff.x - a.x) * uin.y - (aOff.y - a.y) * uin.x;
                     const sweep = cross > 0 ? 0 : 1;
                     d += ` A ${gap / 2} ${gap / 2} 0 0 ${sweep} ${aOff.x} ${aOff.y}`;
+                    reserveBox([a, aOff, {
+                        x: (a.x + aOff.x + uin.x * gap) / 2,
+                        y: (a.y + aOff.y + uin.y * gap) / 2,
+                    }], 2);
                 }
                 const a = { x: v[s].x + shift.x, y: v[s].y + shift.y };
                 const b = { x: v[s + 1].x + shift.x, y: v[s + 1].y + shift.y };
                 drawn.push([a, b]);
+                strokes.push([a, b]);
                 grips.push(b);
                 d += ` L ${b.x} ${b.y}`;
                 if (this.state.selected === `len-${s}`) {
@@ -601,6 +704,7 @@ export class DoborBuilder extends Component {
                 if (!this.isFold(s)) { continue; }
                 const uin = unitv(v[s - 1], v[s]);
                 const cx = grips[s].x + uin.x * 20, cy = grips[s].y + uin.y * 20;
+                reserveBox([{ x: cx, y: cy }], 10);
                 const g = this.mk("g", { class: "pmk-dobor-fold", "data-idx": s, cursor: "pointer" });
                 const title = this.mk("title", {});
                 title.textContent = "Подгиб на другую сторону";
@@ -624,21 +728,18 @@ export class DoborBuilder extends Component {
                 const sx = edge.x, sy = edge.y;
                 const bx = sx + nx * 2 * HEM_RADIUS, by = sy + ny * 2 * HEM_RADIUS;
                 const ex = bx + u.x * length, ey = by + u.y * length, k = (HEM_RADIUS * 4) / 3;
+                const startControl = { x: sx - u.x * k, y: sy - u.y * k };
+                const endControl = { x: bx - u.x * k, y: by - u.y * k };
+                reserveBox([edge, startControl, endControl, { x: bx, y: by }], 2);
+                strokes.push([{ x: bx, y: by }, { x: ex, y: ey }]);
                 svg.appendChild(this.mk("path", {
-                    d: `M ${sx} ${sy} C ${sx - u.x * k} ${sy - u.y * k} ${bx - u.x * k} ${by - u.y * k} ${bx} ${by} L ${ex} ${ey}`,
+                    d: `M ${sx} ${sy} C ${startControl.x} ${startControl.y} ${endControl.x} ${endControl.y} ${bx} ${by} L ${ex} ${ey}`,
                     fill: "none", stroke: INK, "stroke-width": "3.2",
                     "stroke-linecap": "round", "stroke-linejoin": "round",
                 }));
-                const label = `завальц. ${DIMENSION_FORMAT.format(this.state.hemLen)} мм`;
-                const mx = (bx + ex) / 2, my = (by + ey) / 2;
-                const spots = [14, 26, 38].map((r) => [mx + nx * r, my + ny * r + 3]);
-                const [x, y] = place(spots, label, 6, 16, false);
-                const t = this.mk("text", {
-                    x, y, "text-anchor": "middle", "font-size": "10",
-                    "font-weight": "700", fill: "var(--pmk-dobor-muted)", class: "pmk-dobor-hem-label",
-                });
-                t.textContent = label;
-                svg.appendChild(t);
+                hemLabels.push(label(`завальц. ${DIMENSION_FORMAT.format(this.state.hemLen)} мм`, {
+                    "font-size": "10", fill: "var(--pmk-dobor-muted)", class: "pmk-dobor-hem-label",
+                }, { x: (bx + ex) / 2, y: (by + ey) / 2 }, { x: nx, y: ny }));
             };
             if (this.state.hemLeft) {
                 const [edge, inner] = drawn[0];
@@ -689,19 +790,11 @@ export class DoborBuilder extends Component {
             let nx = -(b.y - a.y), ny = b.x - a.x;
             const nl = Math.hypot(nx, ny) || 1;
             nx /= nl; ny /= nl;
-            const label = DIMENSION_FORMAT.format(segs[i].len) + " мм";
-            // Сначала наружу от центра профиля, чтобы метки острого гиба
-            // не попадали между близкими полками.
             const side = (center.x - mx) * nx + (center.y - my) * ny > 0 ? -1 : 1;
-            const spots = [16, -16, 30, -30].map((r) => [mx + nx * r * side, my + ny * r * side + 4]);
-            const [lx, ly] = place(spots, label, 8, 16, false);
-            const t = this.mk("text", {
-                x: lx, y: ly, "text-anchor": "middle",
-                "font-size": "13", "font-weight": "700", fill: ACCENT,
+            lengthLabels.push(label(DIMENSION_FORMAT.format(segs[i].len) + " мм", {
+                "font-size": "13", fill: ACCENT,
                 class: "pmk-dobor-len", "data-idx": i,
-            });
-            t.textContent = label;
-            svg.appendChild(t);
+            }, { x: mx, y: my }, { x: nx * side, y: ny * side }));
         }
 
         // Углы между полками. Подпись выносится НАРУЖУ ПО БИССЕКТРИСЕ, иначе
@@ -713,7 +806,7 @@ export class DoborBuilder extends Component {
             if (ba < 1 || ba > 170) {
                 continue;
             }
-            const p = v[i], a = v[i - 1], b = v[i + 1];
+            const [a, p] = drawn[i - 1], [, b] = drawn[i];
 
             // Единичные векторы от вершины к соседям.
             let t1x = a.x - p.x, t1y = a.y - p.y;
@@ -734,30 +827,23 @@ export class DoborBuilder extends Component {
                 ox = -bx / bl; oy = -by / bl;
             }
 
-            // Наружу по биссектрисе; занято — внутрь угла, вдоль полок, дальше.
-            // Прямой угол без места не подписываем: неподписанный угол на эскизе
-            // гибки читается как 90°, а две «90°» внахлёст не читаются вовсе.
-            const label = DIMENSION_FORMAT.format(this.flangeAngle(i)) + "°";
-            const spot = place([[ox, oy, 20], [-ox, -oy, 20], [-t1x, -t1y, 20], [-t2x, -t2y, 20], [ox, oy, 34]]
-                .map(([dx, dy, r]) => [p.x + dx * r, p.y + dy * r + 3.5]), label, 7, 14, label === "90°");
-            if (!spot) {
-                continue;
-            }
+            const radius = this.state.selected === `bend-${i}` ? 15 : 10;
+            reserveBox([p], radius);
             svg.appendChild(this.mk("circle", {
-                cx: p.x, cy: p.y, r: this.state.selected === `bend-${i}` ? 15 : 10,
+                cx: p.x, cy: p.y, r: radius,
                 fill: ANGLE, opacity: this.state.selected === `bend-${i}` ? 0.4 : 0.16,
             }));
-            const t = this.mk("text", {
-                x: spot[0], y: spot[1], "text-anchor": "middle",
-                "font-size": "12", "font-weight": "700", fill: ANGLE,
+            bendLabels.push(label(DIMENSION_FORMAT.format(this.flangeAngle(i)) + "°", {
+                "font-size": "12", fill: ANGLE,
                 class: "pmk-dobor-bend", "data-idx": i,
-            });
-            t.textContent = label;
-            svg.appendChild(t);
+            }, p, { x: ox, y: oy }));
         }
 
         // Показываем ручку на линии, а сдвиг эскиза сохраняем отдельно от размеров.
         this.grips = grips;
+        grips.forEach((p) => reserveBox([p], 6));
+        // Сначала углы: их сложнее сопоставить с гибом при длинном выносе.
+        this.drawLabels(svg, [...bendLabels, ...lengthLabels, ...hemLabels], strokes, obstacles);
         grips.forEach((p, i) => {
             svg.appendChild(this.mk("circle", {
                 cx: p.x, cy: p.y, r: 5, fill: "var(--pmk-dobor-paper)", stroke: ACCENT,
