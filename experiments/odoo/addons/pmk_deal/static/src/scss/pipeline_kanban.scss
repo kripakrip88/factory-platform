@@ -17,17 +17,33 @@ $pmk-pipe-column-light: #f0f0f0; // тон «grey» темы (forms_nexus.scss, 
 $pmk-pipe-radius: 10px;
 
 .o_kanban_view.o_opportunity_kanban .o_kanban_renderer {
-  --Kanban-gap: 12px;
-  // Сверху — небольшой отступ от панели над видом, по бокам — воздух у
-  // крайних колонок. Снизу 0: колонка тянется до низа, как у ядра.
-  --Kanban-padding: 8px 12px 0;
-  // 15.10.2026, вариант А (Антон): подложки колонок нет — карточки на фоне
-  // страницы, колонки разделяет воздух (бежевая рамка «выглядела дёшево»).
+  --Kanban-gap: 7px;
+  --Kanban-padding: 8px 10px 0;
+  --KanbanGroup-padding-h: 0px;
   --KanbanGroup-background: transparent;
 }
 
-.o_kanban_view.o_opportunity_kanban .o_kanban_renderer.o_kanban_grouped .o_kanban_group {
-  border-radius: $pmk-pipe-radius;
+.o_kanban_view.o_opportunity_kanban .o_kanban_renderer.o_kanban_grouped {
+  .o_kanban_group {
+    border-radius: $pmk-pipe-radius;
+  }
+
+  // 09.12.2026 (вариант B): все 6 колонок на одном широком экране (~230 px
+  // каждая на 1440 px) без горизонтального скролла; пустые колонки чуть уже,
+  // чтобы рабочим досталось больше места, но перетаскивать всё равно удобно.
+  @media (min-width: 1100px) {
+    .o_kanban_group:not(.o_column_folded) {
+      flex: 1 1 205px;
+      min-width: 198px;
+      max-width: 340px;
+      width: auto;
+    }
+
+    .o_kanban_group:not(.o_column_folded):not(:has(.o_kanban_record)) {
+      flex: 0 1 155px;
+      min-width: 140px;
+    }
+  }
 }
 
 // Полоса цвета этапа — во всю ширину колонки, по верхнему краю. Шапка
@@ -97,49 +113,60 @@ $pmk-pipe-radius: 10px;
 }
 
 
-// ─── Шапка колонки и карточка (15.10.2026, вариант А, Антон) ──────────────
-// Шапка — одна строка: название, число сделок серым, сумма справа, «+»; под
-// ней волосяная линия, по которой цветом этапа — «где этап в воронке».
-// Разметка ядра не меняется: заголовок раскрыт в сетку шапки (display:
-// contents), шестерёнка и «+» — в своих колонках, сумма (o_kanban_counter) —
-// в той же строке. Точка этапа не показывается.
+// ─── Шапка колонки и карточка (09.12.2026, вариант B, Антон) ──────────────
+// Компактная 2-строчная шапка колонки, чтобы длинные названия этапов не
+// обрезались при 6 полных колонках:
+//   строка 1: название этапа + шестерёнка + «+»;
+//   строка 2: сумма справа (количество сделок рядом с названием);
+//   строка 3: волосяная линия прогресса цвета этапа.
 .o_kanban_view.o_opportunity_kanban .o_kanban_header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  column-gap: 6px;
-  padding-bottom: 10px !important;
+  column-gap: 4px;
+  padding-bottom: 7px !important;
 
   > .o_kanban_header_title { display: contents; }
   .o_column_title {
     grid-column: 1;
     grid-row: 1;
     align-items: baseline;
-    font-size: 15px !important;
+    font-size: 13px !important;
     font-weight: 600 !important;
+    min-width: 0;
 
-    > span:last-child { font-size: 12px; font-weight: 400; color: #8a8f96; }
+    > span:first-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    > span:last-child { font-size: 11.5px; font-weight: 500; color: #8a8f96; flex-shrink: 0; }
   }
+  .o_group_config { grid-column: 2; grid-row: 1; }
+  .o_kanban_quick_add { grid-column: 3; grid-row: 1; }
   > .o_kanban_counter {
-    grid-column: 2;
-    grid-row: 1;
-    font-size: 12px;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 16px;
+    margin-top: 1px;
+    font-size: 11.5px;
     color: #444441;
     font-variant-numeric: tabular-nums;
 
     > .ms-auto { display: none; }
-    b { font-weight: 500; }
+    b { font-weight: 600; }
   }
-  .o_group_config { grid-column: 3; grid-row: 1; }
-  .o_kanban_quick_add { grid-column: 4; grid-row: 1; }
   .pmk-stage-dot { display: none; }
 
   .pmk-stage-bar {
     grid-column: 1 / -1;
-    grid-row: 2;
+    grid-row: 3;
     position: relative;
     height: 2px;
-    margin-top: 8px;
+    margin-top: 5px;
     border-radius: 0;
     background: #d7d7d7;
     overflow: visible;
@@ -148,78 +175,181 @@ $pmk-pipe-radius: 10px;
   }
 }
 
-// Пустая колонка — приглашение, а не серое поле.
+// Пустая колонка — компактное приглашение.
 .o_kanban_view.o_opportunity_kanban .o_kanban_group:not(.o_column_folded):not(:has(.o_kanban_record))::after {
-  content: "Перетащите сделку сюда";
+  content: "Перетащите сделку";
   display: block;
-  margin: 4px 0 0;
-  padding: 18px 8px;
-  border: 1px dashed rgba(0, 0, 0, 0.18);
-  border-radius: 10px;
+  margin: 2px 0 0;
+  padding: 14px 6px;
+  border: 1px dashed rgba(0, 0, 0, 0.2);
+  border-radius: 8px;
   color: #8a8f96;
-  font-size: 12px;
+  font-size: 11.5px;
   text-align: center;
 }
 
-// Карточка.
+// Компактная карточка (вариант B: ~74–88 px вместо 145–155 px).
 .o_kanban_view.o_opportunity_kanban .o_kanban_record {
+  padding: 7px 9px !important;
+  margin-bottom: 5px !important;
+  border-radius: 8px !important;
+  border-color: var(--pmk-border, #d1d5da) !important;
+  transition: border-color 0.12s ease;
+
+  &:hover {
+    border-color: var(--pmk-border-strong, #aeb5be) !important;
+  }
+
+  // Троеточие меню карточки — аккуратно, не перекрывает аватар.
+  .o_dropdown_kanban {
+    top: 2px !important;
+    right: 2px !important;
+  }
+
   .pmk-kc-top {
     display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    font-size: 11px;
+    align-items: center;
+    gap: 5px;
+    min-height: 18px;
+    padding-right: 16px; // место под кнопку «⋮» при наведении
+    font-size: 10.5px;
     color: #8a8f96;
-    line-height: 1.3;
+    line-height: 1.2;
 
     .o_field_widget { color: inherit; }
   }
 
+  .pmk-kc-number {
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pmk-kc-age {
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+
+    &.pmk-kc-age--warn {
+      padding: 0 5px;
+      border-radius: 5px;
+      background: #fdf3d6;
+      color: #7a5a00;
+      font-weight: 500;
+    }
+    &.pmk-kc-age--bad {
+      padding: 0 5px;
+      border-radius: 5px;
+      background: #fbe3e1;
+      color: #9b2c22;
+      font-weight: 500;
+    }
+  }
+
+  .pmk-kc-src {
+    padding: 0 4px;
+    border-radius: 4px;
+    border: 1px solid var(--pmk-border, #d1d5da);
+    font-size: 10px;
+    color: #6b7079;
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 72px;
+  }
+
+  .pmk-kc-top-r {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+
+    .o_m2o_avatar > img,
+    .o-mail-Avatar {
+      width: 17px !important;
+      height: 17px !important;
+      min-width: 17px !important;
+      border-radius: 4px !important;
+    }
+  }
+
   .pmk-kc-title {
-    display: block;
-    margin: 2px 0 1px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin: 3px 0 2px;
     font-weight: 600;
-    font-size: 14px;
-    line-height: 1.3;
+    font-size: 12.5px;
+    line-height: 1.26;
+  }
+
+  .pmk-kc-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
   }
 
   .pmk-kc-client {
     display: block;
-    font-size: 12px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11.5px;
     color: #6b7079;
+    line-height: 1.3;
   }
 
-  .pmk-deal-card,
-  .o_kanban_card_crm_lead_revenue {
+  .pmk-kc-price {
+    flex-shrink: 0;
+    white-space: nowrap;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #1f2328;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+  }
+
+  .pmk-deal-card {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 4px;
-    margin-top: 6px;
+    margin-top: 5px;
+
+    &:empty { display: none; }
   }
 
   .pmk-kc-chip {
     display: inline-block;
-    padding: 1px 8px;
-    border-radius: 9px;
+    padding: 0 6px;
+    border-radius: 6px;
     background: #efefef;
     color: #444441;
-    font-size: 11px;
-    line-height: 1.6;
+    font-size: 10.5px;
+    line-height: 1.55;
     white-space: nowrap;
+    font-variant-numeric: tabular-nums;
 
-    &.pmk-kc-chip--warn { background: #fdf3d6; color: #7a5a00; }
-    &.pmk-kc-chip--bad { background: #fbe3e1; color: #9b2c22; }
+    &.pmk-kc-chip--ok { background: #e7f5ea; color: #1f6b33; font-weight: 500; }
+    &.pmk-kc-chip--warn { background: #fdf3d6; color: #7a5a00; font-weight: 500; }
+    &.pmk-kc-chip--bad { background: #fbe3e1; color: #9b2c22; font-weight: 600; }
   }
 
   .pmk-kc-due {
-    font-size: 11px;
+    font-size: 10.5px;
     color: #6b7079;
+    line-height: 1.55;
 
-    &.pmk-kc-due--over { padding: 0 7px; border-radius: 9px; background: #fbe3e1; color: #9b2c22; }
+    &.pmk-kc-due--over { padding: 0 6px; border-radius: 6px; background: #fbe3e1; color: #9b2c22; font-weight: 500; }
     &.pmk-kc-due--today,
-    &.pmk-kc-due--soon { padding: 0 7px; border-radius: 9px; background: #fdf3d6; color: #7a5a00; }
+    &.pmk-kc-due--soon { padding: 0 6px; border-radius: 6px; background: #fdf3d6; color: #7a5a00; font-weight: 500; }
   }
 
-  .pmk-kc-rot { font-size: 11px; font-weight: 500; }
+  .pmk-kc-rot { font-size: 10.5px; font-weight: 500; }
 }
 
 @media screen {
@@ -233,13 +363,29 @@ $pmk-pipe-radius: 10px;
     }
 
     .o_kanban_record {
+      border-color: rgba(255, 255, 255, 0.14) !important;
+
+      &:hover {
+        border-color: rgba(255, 255, 255, 0.28) !important;
+      }
+
       .pmk-kc-top { color: #80858d; }
+      .pmk-kc-age {
+        &.pmk-kc-age--warn { background: rgba(240, 160, 75, 0.16); color: #f0c48a; }
+        &.pmk-kc-age--bad { background: rgba(226, 75, 74, 0.18); color: #f3a19e; }
+      }
+      .pmk-kc-src {
+        border-color: rgba(255, 255, 255, 0.16);
+        color: #9aa0a8;
+      }
       .pmk-kc-client { color: #a3a8b0; }
+      .pmk-kc-price { color: #e6e8ec; }
 
       .pmk-kc-chip {
         background: rgba(255, 255, 255, 0.07);
         color: #c9ccd2;
 
+        &.pmk-kc-chip--ok { background: rgba(97, 195, 110, 0.16); color: #8fd99a; }
         &.pmk-kc-chip--warn { background: rgba(240, 160, 75, 0.16); color: #f0c48a; }
         &.pmk-kc-chip--bad { background: rgba(226, 75, 74, 0.18); color: #f3a19e; }
       }
