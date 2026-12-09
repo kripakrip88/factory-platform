@@ -3,50 +3,49 @@
     <t t-name="pmk_calc.VentMovePreview">
         <Dialog title="'Перенос в вентзонты'" size="'lg'">
             <p class="mb-2">Проверьте параметры по счёту или чертежу. Название исходной позиции сохранится; перенос может обновить привязанный черновик счёта.</p>
-            <div class="table-responsive" style="max-height: 55vh;">
-                <table class="table table-sm align-middle mb-0" style="min-width: 1000px;">
-                    <thead><tr>
-                        <th>Исходная позиция</th>
-                        <th>Шахта, мм</th>
-                        <th>Лист, мм</th>
-                        <th>Покрытие</th>
-                        <th>Кол-во</th>
-                        <th>Цена за шт, ₽</th>
-                    </tr></thead>
-                    <tbody>
-                        <t t-foreach="state.rows" t-as="row" t-key="row.id">
-                            <tr>
-                                <td><span t-esc="row.name"/></td>
-                                <td style="min-width: 185px;">
-                                    <input type="text" class="form-control form-control-sm" aria-label="Размер шахты, мм"
-                                           placeholder="1350 × 450" t-att-value="row.shaft_input"
-                                           t-on-input="(ev) => this.edit(row, 'shaft_input', ev.target.value)"/>
-                                    <div t-if="row.candidates.length > 1" class="small mt-1">
-                                        Из названия:
-                                        <button t-foreach="row.candidates" t-as="candidate" t-key="candidate_index"
-                                                type="button" class="btn btn-link btn-sm p-0 ms-1"
-                                                t-on-click="() => this.edit(row, 'shaft_input', candidate)"
-                                                t-esc="candidate"/>
-                                    </div>
-                                </td>
-                                <td style="min-width: 95px;"><input type="text" class="form-control form-control-sm"
-                                           aria-label="Толщина листа, мм" placeholder="0,65"
-                                           t-att-value="row.thickness_input"
-                                           t-on-input="(ev) => this.edit(row, 'thickness_input', ev.target.value)"/></td>
-                                <td style="min-width: 130px;"><input type="text" class="form-control form-control-sm"
-                                           aria-label="Покрытие" placeholder="RAL 8017"
-                                           t-att-value="row.coating_input"
-                                           t-on-input="(ev) => this.edit(row, 'coating_input', ev.target.value)"/></td>
-                                <td t-esc="row.qty"/>
-                                <td t-esc="formatPrice(row.price)"/>
-                            </tr>
-                            <tr t-if="row.error or (row.notes and row.notes.length)">
-                                <td colspan="6" t-att-class="row.error ? 'text-danger small' : 'text-warning small'"
-                                    t-esc="row.error or row.notes.join(' ')"/>
-                            </tr>
-                        </t>
-                    </tbody>
-                </table>
+            <div style="max-height: 55vh; overflow-y: auto; overflow-x: hidden;">
+                <section t-foreach="state.rows" t-as="row" t-key="row.id" class="border rounded-3 p-3 mb-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                        <div class="flex-grow-1" style="min-width: min(100%, 260px); overflow-wrap: anywhere;">
+                            <div class="small text-muted mb-1">Исходная позиция</div>
+                            <div t-esc="row.name"/>
+                        </div>
+                        <div class="d-flex flex-wrap gap-3 small">
+                            <span>Количество: <strong t-esc="row.qty"/></span>
+                            <span>Цена за шт: <strong><t t-esc="formatPrice(row.price)"/><t t-if="row.price"> ₽</t></strong></span>
+                        </div>
+                    </div>
+                    <div class="row g-3 mt-1">
+                        <div class="col-12 col-md-4">
+                            <label class="form-label mb-1" t-att-for="'vent-shaft-' + row.id">Шахта, мм</label>
+                            <input type="text" class="form-control" t-att-id="'vent-shaft-' + row.id"
+                                   placeholder="1350 × 450" t-att-value="row.shaft_input"
+                                   t-on-input="(ev) => this.edit(row, 'shaft_input', ev.target.value)"/>
+                            <div t-if="row.candidates.length > 1" class="d-flex flex-wrap align-items-center gap-2 mt-2 small">
+                                <span class="text-muted">Размеры из названия:</span>
+                                <button t-foreach="row.candidates" t-as="candidate" t-key="candidate_index"
+                                        type="button" class="btn btn-outline-secondary btn-sm"
+                                        t-on-click="() => this.edit(row, 'shaft_input', candidate)"
+                                        t-esc="candidate"/>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label mb-1" t-att-for="'vent-thickness-' + row.id">Толщина листа, мм</label>
+                            <input type="text" class="form-control" t-att-id="'vent-thickness-' + row.id"
+                                   placeholder="0,65" t-att-value="row.thickness_input"
+                                   t-on-input="(ev) => this.edit(row, 'thickness_input', ev.target.value)"/>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label mb-1" t-att-for="'vent-coating-' + row.id">Покрытие</label>
+                            <input type="text" class="form-control" t-att-id="'vent-coating-' + row.id"
+                                   placeholder="RAL 8017" t-att-value="row.coating_input"
+                                   t-on-input="(ev) => this.edit(row, 'coating_input', ev.target.value)"/>
+                        </div>
+                    </div>
+                    <div t-if="row.error" class="text-danger small mt-3" role="alert" t-esc="row.error"/>
+                    <div t-elif="row.notes and row.notes.length" class="text-warning small mt-3" t-esc="row.notes.join(' ')"/>
+                    <div t-elif="!state.checked" class="text-muted small mt-3">Изменения не проверены. Нажмите «Проверить данные».</div>
+                </section>
             </div>
             <t t-set-slot="footer">
                 <button type="button" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="check">Проверить данные</button>

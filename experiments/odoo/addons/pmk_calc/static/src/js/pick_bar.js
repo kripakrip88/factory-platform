@@ -42,6 +42,8 @@ class VentMovePreview extends Component {
 
     edit(row, field, value) {
         row[field] = value;
+        row.error = null;
+        row.notes = [];
         this.state.checked = false;
     }
 
