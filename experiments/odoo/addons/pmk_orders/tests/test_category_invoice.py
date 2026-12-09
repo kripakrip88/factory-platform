@@ -24,8 +24,9 @@ class TestCategoryInvoice(Z2Common):
                                                   "qty": 5, "price_unit": 300.0, "profile_snapshot_json": SNAP}),
                                   Command.create({"title": "Без цены", "coating_id": coat.id, "plank_length": 2000.0,
                                                   "qty": 1, "profile_snapshot_json": SNAP})]})
+        source_name = "Зонт 1300×800 / шахта 1000×500 мм, 0,65 мм RAL 8017"
         vent.write({"line_ids": [Command.create({"width": 500, "length": 1000, "qty": 2, "coating_id": coat.id,
-                                                 "price_unit": 1500.0})]})
+                                                 "price_unit": 1500.0, "pmk_source_name": source_name})]})
         spec.with_user(self.manager).action_pmk_invoice()
         invoice = self._invoices(deal)
         lines = invoice.order_line.filtered("pmk_from_spec").sorted("sequence")
@@ -34,7 +35,7 @@ class TestCategoryInvoice(Z2Common):
         self.assertIn("Доборный элемент «Отлив»", lines[1].name)
         self.assertEqual((lines[1].product_uom_qty, lines[1].price_unit), (5, 300.0))
         self.assertTrue(lines[2].pmk_vent_line_id)
-        self.assertIn("Вентзонт", lines[2].name)
+        self.assertEqual(lines[2].name, source_name)
         self.assertIn("Без цены", invoice.pmk_skip_text or "")
 
         # Черновик идёт за доборкой: цену поменяли — строка счёта следом.

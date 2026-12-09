@@ -848,7 +848,7 @@ class SaleOrder(models.Model):
             for line in spec.vent_order_ids.line_ids.filtered(lambda l: l.price_unit and l.spec_json):
                 items.append({
                     "key": ("v", line.id),
-                    "name": "Вентзонт %s мм (шахта %s мм), %s" % (
+                    "name": line.pmk_source_name or "Вентзонт %s мм (шахта %s мм), %s" % (
                         line.hood_size or "", line.shaft_size or "", line.coating_id.name or "без покрытия"),
                     "qty": line.qty, "price": line.price_unit, "sequence": 2000 + line.sequence,
                     "link": {"pmk_vent_line_id": line.id}})
