@@ -203,6 +203,12 @@ class MetalSpecMove(models.Model):
                 "цинк" if re.search(r"цинк|оцинк", name, re.I) else "")
             if not coating and item.get("coating"):
                 coating = item["coating"].name
+            if not coating and hasattr(self, "_pmk_entry_coating"):
+                try:
+                    detected, _unused = self._pmk_entry_coating(name.lower())
+                except UserError:
+                    detected = False
+                coating = detected.name if detected else ""
         row = {"id": record.id, "name": name, "qty": item["qty"], "price": item["price"],
                "shaft_input": shaft, "thickness_input": thickness, "coating_input": coating,
                "candidates": pairs}
@@ -227,6 +233,8 @@ class MetalSpecMove(models.Model):
             elif re.fullmatch(r"\s*(?:цинк|оцинк\w*)\s*", coating, re.I):
                 coating_rec = Coating.search([("ral_code", "in", (False, "")),
                                                ("name", "ilike", "цинк")], limit=1)
+            elif hasattr(self, "_pmk_entry_coating"):
+                coating_rec, _unused = self._pmk_entry_coating(coating.lower())
             if not coating_rec:
                 raise UserError(_("Покрытие не найдено. Укажите RAL из справочника или цинк."))
             checked = {**item, "width": int(match.group(1)), "shaft_length": int(match.group(2)),
