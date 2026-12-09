@@ -61,6 +61,44 @@
         </div>
       </t>
     </xpath>
+    <!-- Инлайн-шапка в заголовке документа (09.12.2026, o_pmk_inline_head):
+         на экране от 1200 px убираем 3-ю строку ControlPanel и телепортируем
+         кнопку «←» и все действия прямо в строку .pmk-doc-top > .oe_title. -->
+    <xpath expr="//Layout" position="attributes">
+      <attribute name="display">pmkLayoutDisplay</attribute>
+    </xpath>
+    <xpath expr="//div[hasclass('o_form_view_container')]" position="inside">
+      <t t-if="pmkInlineHeadActive" t-portal="pmkInlineBackSelector">
+        <button t-if="pmkBackCrumb" type="button"
+                class="btn btn-secondary o_pmk_inline_back_btn d-print-none"
+                t-att-data-tooltip="pmkBackTip"
+                t-att-aria-label="pmkBackTip"
+                t-on-click="onPmkBackClick">
+          <i class="fa fa-arrow-left" aria-hidden="true"/>
+        </button>
+      </t>
+      <t t-if="pmkInlineHeadActive" t-portal="pmkInlineActionsSelector">
+        <div class="o_pmk_inline_actions d-flex align-items-center d-print-none">
+          <t t-if="canEdit">
+            <FormStatusIndicator model="model" discard.bind="discard" save.bind="saveButtonClicked"/>
+          </t>
+          <div t-if="pmkHeaderButtonsTemplate" class="o_pmk_cp_header o_pmk_head_a_left d-flex align-items-center">
+            <t t-call="{{ pmkHeaderButtonsTemplate }}" t-call-context="{ __comp__: Object.assign(Object.create(this), { this, props: { ...this.props, record: this.model.root }, state: {}, pmkPart: 'left' }) }"/>
+          </div>
+          <div t-if="pmkHeaderButtonsTemplate" class="o_pmk_cp_header o_pmk_cp_header_buttons d-flex align-items-center">
+            <t t-call="{{ pmkHeaderButtonsTemplate }}" t-call-context="{ __comp__: Object.assign(Object.create(this), { this, props: { ...this.props, record: this.model.root }, state: {}, pmkPart: 'right' }) }"/>
+          </div>
+          <div t-if="pmkHeaderStatusTemplate" class="o_pmk_cp_header o_pmk_cp_header_status d-flex align-items-center">
+            <t t-call="{{ pmkHeaderStatusTemplate }}" t-call-context="{ __comp__: Object.assign(Object.create(this), { this, props: { ...this.props, record: this.model.root }, state: {} }) }"/>
+          </div>
+          <CogMenu t-props="this.cogMenuProps"/>
+          <t t-if="pmkDocToolsOn" t-component="pmkDocToolsCls" t-props="pmkDocToolsProps"/>
+          <div t-if="pmkInlinePagerProps and pmkInlinePagerProps.total > 0" class="o_cp_pager text-nowrap" role="search">
+            <Pager t-props="pmkInlinePagerProps"/>
+          </div>
+        </div>
+      </t>
+    </xpath>
   </t>
 
   <!--
@@ -152,6 +190,41 @@
         <CogMenu t-if="pmkHeadAOn" t-props="this.cogMenuProps"/>
         <div t-if="pmkHeaderStatusTemplate and pmkHeaderInPanel() and !pmkStatusAtTitle" class="o_pmk_cp_header o_pmk_cp_header_status d-flex align-items-center">
           <t t-call="{{ pmkHeaderStatusTemplate }}" t-call-context="{ __comp__: Object.assign(Object.create(this), { this, props: { ...this.props, record: this.model.root }, state: {} }) }"/>
+        </div>
+      </t>
+    </xpath>
+    <xpath expr="//Layout" position="attributes">
+      <attribute name="display">pmkLayoutDisplay</attribute>
+    </xpath>
+    <xpath expr="//div[hasclass('o_form_view_container')]" position="inside">
+      <t t-if="pmkInlineHeadActive" t-portal="pmkInlineBackSelector">
+        <button t-if="pmkBackCrumb" type="button"
+                class="btn btn-secondary o_pmk_inline_back_btn d-print-none"
+                t-att-data-tooltip="pmkBackTip"
+                t-att-aria-label="pmkBackTip"
+                t-on-click="onPmkBackClick">
+          <i class="fa fa-arrow-left" aria-hidden="true"/>
+        </button>
+      </t>
+      <t t-if="pmkInlineHeadActive" t-portal="pmkInlineActionsSelector">
+        <div class="o_pmk_inline_actions d-flex align-items-center d-print-none">
+          <t t-if="canEdit">
+            <FormStatusIndicator model="model" discard.bind="discard" save.bind="saveButtonClicked"/>
+          </t>
+          <div t-if="pmkHeaderButtonsTemplate" class="o_pmk_cp_header o_pmk_head_a_left d-flex align-items-center">
+            <t t-call="{{ pmkHeaderButtonsTemplate }}" t-call-context="{ __comp__: Object.assign(Object.create(this), { this, props: { ...this.props, record: this.model.root }, state: {}, pmkPart: 'left' }) }"/>
+          </div>
+          <div t-if="pmkHeaderButtonsTemplate" class="o_pmk_cp_header o_pmk_cp_header_buttons d-flex align-items-center">
+            <t t-call="{{ pmkHeaderButtonsTemplate }}" t-call-context="{ __comp__: Object.assign(Object.create(this), { this, props: { ...this.props, record: this.model.root }, state: {}, pmkPart: 'right' }) }"/>
+          </div>
+          <div t-if="pmkHeaderStatusTemplate" class="o_pmk_cp_header o_pmk_cp_header_status d-flex align-items-center">
+            <t t-call="{{ pmkHeaderStatusTemplate }}" t-call-context="{ __comp__: Object.assign(Object.create(this), { this, props: { ...this.props, record: this.model.root }, state: {} }) }"/>
+          </div>
+          <CogMenu t-props="this.cogMenuProps"/>
+          <t t-if="pmkDocToolsOn" t-component="pmkDocToolsCls" t-props="pmkDocToolsProps"/>
+          <div t-if="pmkInlinePagerProps and pmkInlinePagerProps.total > 0" class="o_cp_pager text-nowrap" role="search">
+            <Pager t-props="pmkInlinePagerProps"/>
+          </div>
         </div>
       </t>
     </xpath>

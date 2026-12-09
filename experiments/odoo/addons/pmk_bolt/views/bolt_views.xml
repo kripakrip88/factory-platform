@@ -17,7 +17,15 @@
         </header>
         <sheet>
           <div class="pmk-doc-top" name="pmk_doc_top">
-            <div class="oe_title"><h1><field name="name" readonly="1"/></h1></div>
+            <div class="oe_title pmk-spec-title">
+              <h1>
+                <span class="pmk-spec-title__kind" invisible="not id">Фундаментные болты</span>
+                <span class="pmk-spec-title__new" invisible="id">Новый расчёт болтов</span>
+                <field name="name" readonly="1" invisible="not id"/>
+                <span class="pmk-spec-title__from">от</span>
+                <field name="date" widget="pmk_long_date" class="pmk-spec-title__date"/>
+              </h1>
+            </div>
             <div class="alert alert-warning" role="alert" invisible="not has_warnings">
               У части болтов есть пометки — они под записью болта, жёлтым.
             </div>
@@ -27,7 +35,7 @@
                 <div class="pmk-field" name="pmk_f_deal"><label for="opportunity_id"/><field name="opportunity_id" nolabel="1"/></div>
                 <div class="pmk-field" name="pmk_f_spec"><label for="spec_id"/><field name="spec_id" nolabel="1"
                      placeholder="главный расчёт сделки или новый" options="{'no_create': True}"/></div>
-                <div class="pmk-field" name="pmk_f_date"><label for="date"/><field name="date" nolabel="1"/></div>
+                <div class="pmk-field" name="pmk_f_date" invisible="1"><label for="date"/><field name="date" nolabel="1"/></div>
                 <div class="pmk-field" name="pmk_f_user"><label for="user_id"/><field name="user_id" nolabel="1"/></div>
                 <div class="pmk-field pmk-field--wide" name="pmk_f_note"><label for="note"/><field name="note" nolabel="1" placeholder="Объект, чертёж"/></div>
               </div>

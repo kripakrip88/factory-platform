@@ -2,7 +2,7 @@
 <templates xml:space="preserve">
     <t t-name="pmk_deal.DealDocMenu">
         <div class="o_pmk_doc_menu d-inline-flex gap-1">
-            <Dropdown beforeOpen="load">
+            <Dropdown t-if="showCreate" beforeOpen="load">
                 <button type="button" class="btn btn-secondary">
                     <i class="fa fa-plus me-1"/>Создать<i class="fa fa-caret-down ms-1"/>
                 </button>

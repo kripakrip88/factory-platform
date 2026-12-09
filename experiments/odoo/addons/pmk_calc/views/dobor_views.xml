@@ -27,7 +27,15 @@
             у них своя рамка. ⚠️ name="pmk_doc_top" — опора для xpath и тестов.
           -->
           <div class="pmk-doc-top" name="pmk_doc_top">
-            <div class="oe_title"><h1><field name="name" readonly="1"/></h1></div>
+            <div class="oe_title pmk-spec-title">
+              <h1>
+                <span class="pmk-spec-title__kind" invisible="not id">Доборка</span>
+                <span class="pmk-spec-title__new" invisible="id">Новая доборка</span>
+                <field name="name" readonly="1" invisible="not id"/>
+                <span class="pmk-spec-title__from">от</span>
+                <field name="order_date" widget="pmk_long_date" class="pmk-spec-title__date"/>
+              </h1>
+            </div>
             <!--
               Шапка тем же приёмом, что и в спецификации: ввод слева, итоги
               справа карточками. Ведущее число здесь — планки: это то, что
@@ -52,7 +60,7 @@
                   <label for="partner_id"/>
                   <field name="partner_id" nolabel="1"/>
                 </div>
-                <div class="pmk-field" name="pmk_f_date">
+                <div class="pmk-field" name="pmk_f_date" invisible="1">
                   <label for="order_date"/>
                   <field name="order_date" nolabel="1"/>
                 </div>

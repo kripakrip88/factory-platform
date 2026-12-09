@@ -16,6 +16,19 @@ export const HEADER_UP_CLASS = "o_pmk_header_up";
 export const HEAD_A_CLASS = "o_pmk_head_a";
 
 /**
+ * Метка формы: инлайн-шапка в заголовке документа (09.12.2026) — 3-я строка
+ * (o_control_panel) убирается, кнопка «←» и все действия переезжают в линию
+ * с заголовком документа (.pmk-doc-top > .oe_title) и скроллятся вместе с ним.
+ */
+export const INLINE_HEAD_CLASS = "o_pmk_inline_head";
+
+/** Подсказка кнопки «←» (Назад) в инлайн-шапке. */
+export function backTooltip(name) {
+    const clean = String(name || "").trim();
+    return clean ? `Назад: ${clean}` : "Назад";
+}
+
+/**
  * Флаги кнопки шапки по её классам: primary — кандидат в главную кнопку
  * (btn-primary / oe_highlight); more — уступает другой главной (o_pmk_more);
  * keep — всегда в ряду (o_pmk_keep; виджеты — меню «Создать ▾»); skip — в

@@ -132,7 +132,7 @@
     <field name="priority">50</field>
     <field name="active" eval="True"/>
     <field name="arch" type="xml">
-      <form string="Заказ в работе" class="o_pmk_header_up o_pmk_head_a">
+      <form string="Заказ в работе" class="o_pmk_header_up o_pmk_head_a pmk-labels-top-groups">
         <header>
           <field name="stage_id" widget="statusbar" options="{'clickable': '1', 'fold_field': 'fold'}"/>
         </header>
@@ -146,8 +146,18 @@
             у них своя рамка. ⚠️ name="pmk_doc_top" — опора для xpath и тестов.
           -->
           <div class="pmk-doc-top" name="pmk_doc_top">
-            <div class="oe_title">
-              <h1><field name="name" placeholder="Изделие, объект"/></h1>
+            <div class="oe_title pmk-spec-title">
+              <h1>
+                <span class="pmk-spec-title__kind">Заказ в работе</span>
+                <span class="pmk-spec-title__kind" invisible="not pmk_invoice">№</span>
+                <field name="pmk_invoice" readonly="1" invisible="not pmk_invoice"/>
+                <span class="pmk-spec-title__from" invisible="not pmk_date_start">от</span>
+                <field name="pmk_date_start" widget="pmk_long_date" readonly="1" class="pmk-spec-title__date" invisible="not pmk_date_start"/>
+              </h1>
+            </div>
+            <div class="pmk-field pmk-field--wide pmk-doc-subject mb-3">
+              <label for="name" string="Изделие / объект"/>
+              <field name="name" nolabel="1" placeholder="Например: Зонты / доборы, Фермы Ф-2…"/>
             </div>
             <group name="pmk_order_main">
               <group name="pmk_order_who">

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- Главная раздела «Проекты» (10.12.2026). Первый пункт «Проектов» — щелчок по разделу открывает её. -->
+  <record id="action_proj_home" model="ir.actions.client">
+    <field name="name">Главная</field>
+    <field name="tag">pmk_proj_home</field>
+  </record>
+
+  <menuitem id="menu_proj_home" name="Главная" parent="pmk_theme.menu_pmk_tasks"
+            action="action_proj_home" sequence="1"/>
+
+  <!-- Старую дублирующую вкладку «Все проекты» убираем в «Убранное»: все проекты на Главной. -->
+  <record id="pmk_theme.menu_pmk_projects" model="ir.ui.menu">
+    <field name="group_ids" eval="[(6, 0, [ref('pmk_theme.group_pmk_removed')])]"/>
+  </record>
+</odoo>

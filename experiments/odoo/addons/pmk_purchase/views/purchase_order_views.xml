@@ -21,6 +21,14 @@
     <field name="model">purchase.order</field>
     <field name="inherit_id" ref="purchase.purchase_order_form"/>
     <field name="arch" type="xml">
+      <!-- Единый стандарт заголовка (09.12.2026): «Заявка на металл P00015 от 15 октября 2026 г.» -->
+      <xpath expr="//div[hasclass('oe_title')]" position="attributes">
+        <attribute name="class" add="pmk-spec-title" separator=" "/>
+      </xpath>
+      <xpath expr="//div[hasclass('oe_title')]/h1/field[@name='name']" position="after">
+        <span class="pmk-spec-title__from" invisible="not date_order">от</span>
+        <field name="date_order" widget="pmk_long_datetime" class="pmk-spec-title__date" invisible="not date_order"/>
+      </xpath>
       <xpath expr="//span[hasclass('o_form_label')][@invisible=&quot;state not in ('draft', 'sent')&quot;]" position="replace">
         <span class="o_form_label" invisible="state not in ('draft', 'sent')">Заявка поставщику </span>
       </xpath>

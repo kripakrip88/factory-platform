@@ -1611,4 +1611,15 @@ $pmk-dark-alerts: (
     background: rgba(212, 229, 122, 0.14);
     border-radius: 2px;
   }
+
+  // Инлайн-шапка: ghost-кнопка «←» в тёмной теме.
+  body.o_nexus_dark .o_pmk_inline_back_btn {
+    color: var(--pmk-ink-2) !important;
+
+    &:hover,
+    &:focus-visible {
+      background: rgba(255, 255, 255, 0.08) !important;
+      color: var(--pmk-ink) !important;
+    }
+  }
 }

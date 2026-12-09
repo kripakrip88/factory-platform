@@ -3047,7 +3047,7 @@ $pmk-card-gap: 16px !default;       // от карточки шапки до в�
 $pmk-tabs-gap: 12px !default;       // от ярлыков вкладок до рамки содержимого
 $pmk-table-pad-x: 12px !default;    // крайние ячейки таблицы — от её рамки
 $pmk-card-bg: unquote("var(--pmk-surface, #fff)") !default;
-$pmk-card-line: unquote("var(--pmk-border, #e3e4e8)") !default;
+$pmk-card-line: unquote("var(--pmk-border, #cfd3dc)") !default;
 
 @media screen and (min-width: 768px) {
 
@@ -3198,7 +3198,7 @@ $pmk-card-line: unquote("var(--pmk-border, #e3e4e8)") !default;
 @media screen and (min-width: 768px) {
   .o_action_manager .o_form_view .o_form_renderer > .o-mail-Form-chatter:not(.o-aside) {
     background: var(--pmk-surface, #fff) !important;
-    border: 1px solid var(--pmk-border, #e3e4e8) !important;
+    border: 1px solid var(--pmk-border, #cfd3dc) !important;
     border-radius: 10px;
   }
 
@@ -3422,7 +3422,7 @@ $pmk-card-line: unquote("var(--pmk-border, #e3e4e8)") !default;
 .pmk-history-dialog .o-mail-Message.pmk-hist-event {
   padding: 10px 4px 12px;
   border-radius: 0;
-  border-bottom: 1px solid var(--pmk-border, #e3e4e8);
+  border-bottom: 1px solid var(--pmk-border, #cfd3dc);
 }
 
 .pmk-history-dialog .o-mail-Message.pmk-hist-event:last-child {
@@ -3490,7 +3490,7 @@ $pmk-card-line: unquote("var(--pmk-border, #e3e4e8)") !default;
 .pmk-history-dialog .pmk-hist-table th,
 .pmk-history-dialog .pmk-hist-table td {
   padding: 4px 8px;
-  border: 1px solid var(--pmk-border, #e3e4e8);
+  border: 1px solid var(--pmk-border, #cfd3dc);
   text-align: left;
   vertical-align: top;
   overflow-wrap: break-word;
@@ -3930,4 +3930,457 @@ body.o_nexus_dark .o_pmk_more_item.dropdown-item > .btn[name="button_cancel"] {
 // где кнопок мало (лид, архивная сделка), и шапки выходили разными.
 .o_form_view.o_pmk_head_a .o_control_panel .o_pmk_actions_btn .o_pmk_btn_label {
   display: none !important;
+}
+
+// ═══ Единое полотно и чёткие рамки карточек (09.12.2026) ═══
+// Убираем ступеньку фона (#f9f9f9 под шапкой vs #f3f3f3 под документом) и
+// делаем окантовку белых карточек на сером полотне чуть контрастнее (#cfd3dc).
+body:not(.o_nexus_dark) {
+  background-color: #f3f3f3 !important;
+
+  .o_web_client,
+  .o_action_manager,
+  .o_view_controller > .o_control_panel,
+  .o_list_view .o_control_panel,
+  .o_kanban_view .o_control_panel {
+    background-color: #f3f3f3 !important;
+  }
+
+  .o_list_view .o_list_renderer,
+  .o_form_view .pmk-kpi__card,
+  .o_kanban_view .o_kanban_record {
+    border-color: #cfd3dc !important;
+  }
+
+  .o_pmk_home {
+    --sh-border: #cfd3dc;
+    --sh-bg: #f3f3f3;
+  }
+}
+
+// ═══ Компактная шапка списков и канбана (09.12.2026) ═══
+// Уменьшаем высоту полосы .o_control_panel у списков и канбана с ~60 px до ~38 px:
+// меньше лишних вертикальных отступов, все кнопки и поиск одной высоты 28 px.
+@media (min-width: 768px) {
+  .o_list_view .o_control_panel,
+  .o_kanban_view .o_control_panel {
+    padding: 4px 16px 6px !important;
+    min-height: 0 !important;
+
+    .o_control_panel_main {
+      min-height: 30px !important;
+      align-items: center !important;
+      row-gap: 4px !important;
+    }
+
+    .o_list_button_add,
+    .o-kanban-button-new {
+      height: 28px !important;
+      min-height: 28px !important;
+      padding: 0 11px !important;
+      font-size: 12.5px !important;
+      line-height: 1 !important;
+      border-radius: 7px !important;
+      box-shadow: none !important;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .o_breadcrumb {
+      font-size: 14px !important;
+      line-height: 1.2 !important;
+    }
+
+    .o_cp_searchview {
+      .o_searchview {
+        min-height: 28px !important;
+        padding-top: 2px !important;
+        padding-bottom: 2px !important;
+        font-size: 12.5px !important;
+      }
+
+      .o_searchview_facet {
+        margin: 0 !important;
+        font-size: 12px !important;
+        line-height: 1.2 !important;
+      }
+
+      .o_searchview_dropdown_toggler {
+        height: 28px !important;
+        min-height: 28px !important;
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+      }
+    }
+
+    .o_cp_pager {
+      .o_pager_counter {
+        font-size: 12.5px !important;
+      }
+
+      .o_pager_previous,
+      .o_pager_next {
+        height: 28px !important;
+        min-width: 28px !important;
+        padding: 0 !important;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+    }
+
+    .o_cp_switch_buttons {
+      padding: 2px !important;
+
+      .btn {
+        height: 24px !important;
+        min-width: 26px !important;
+        padding: 0 6px !important;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+    }
+  }
+}
+
+// ═══ Единый стандарт заголовка документа (.oe_title.pmk-spec-title) ═══
+// Применяется ко всем документам системы (расчёт, счёт, сделка, заказ в работе,
+// заявка на металл, доборка, вентзонты, болты, опоры, закладные, раскрой, лазер).
+.o_form_view .oe_title.pmk-spec-title {
+  max-width: 100%;
+
+  > h1,
+  > div > h1 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.3em;
+    row-gap: 0.1em;
+    font-size: 20px !important;
+    font-weight: 600 !important;
+    line-height: 1.25 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  > h1 > .o_field_widget,
+  > h1 > span,
+  > div > h1 > .o_field_widget,
+  > div > h1 > span {
+    width: auto !important;
+    flex: 0 0 auto;
+    min-width: 0;
+    white-space: nowrap;
+    line-height: 1.25 !important;
+  }
+
+  // Надпись типа документа у закупки (span.o_form_label) — тем же шрифтом и
+  // строго по одной базовой линии с h1 (не пляшет).
+  > span.o_form_label {
+    order: 2;
+    font-size: 20px !important;
+    font-weight: 600 !important;
+    line-height: 1.25 !important;
+    color: inherit !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    white-space: nowrap;
+    align-self: baseline;
+  }
+
+  > h1 {
+    align-self: baseline;
+  }
+
+  .pmk-spec-title__from {
+    font-weight: 400;
+    opacity: 0.6;
+  }
+
+  .pmk-spec-title__date {
+    .o_input {
+      font: inherit;
+      color: inherit !important;
+      letter-spacing: inherit;
+      padding: 0;
+      background: transparent !important;
+      border: 0 !important;
+      border-bottom: 1px dashed transparent !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      outline: 0 !important;
+    }
+
+    button.o_input {
+      width: auto !important;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    button.o_input:hover,
+    .o_input:focus {
+      border-bottom-color: currentColor !important;
+    }
+  }
+}
+
+.o_form_view .pmk-doc-top .pmk-deal-subject,
+.o_form_view .pmk-doc-top .pmk-doc-subject {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  > label {
+    font-size: 12px;
+    font-weight: 500;
+    color: #6b7280;
+    margin: 0;
+  }
+}
+
+// ═══ Инлайн-шапка в заголовке документа (09.12.2026) ═══
+// На широком экране (>= 1200 px) для форм с o_pmk_head_a и .pmk-doc-top > .oe_title
+// 3-я строка ControlPanel убирается, кнопка «←» и все действия переезжают в линию
+// с заголовком документа и скроллятся вместе с шапкой.
+@media (min-width: 1200px) {
+  .o_form_view.o_pmk_inline_head_active:not(.o_form_view_in_dialog) {
+    > .o_form_view_container > .o_control_panel,
+    .o_control_panel {
+      display: none !important;
+    }
+
+    // Лист начинается аккуратно сверху без лишнего зазора от снятой панели.
+    .o_form_sheet_bg {
+      padding-top: 12px !important;
+    }
+
+    .oe_title.o_pmk_inline_title {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 8px;
+      width: 100% !important;
+      max-width: 100% !important;
+      margin-bottom: 12px !important;
+
+      > h1,
+      > :has(> h1) {
+        order: 2;
+        width: auto !important;
+        max-width: none !important;
+        min-width: 0;
+        margin: 0 !important;
+        padding: 0 !important;
+        flex: 0 1 auto !important;
+        line-height: 1.25;
+      }
+
+      // На формах с полем ввода в h1 (сделка, заказ в работе) даём всю свободную ширину.
+      > h1:has(input, textarea),
+      > :has(> h1 input, > h1 textarea) {
+        flex: 1 1 320px !important;
+
+        h1 {
+          margin: 0 !important;
+          padding: 0 !important;
+          line-height: 1.25;
+        }
+      }
+
+      // В сделке внутри .oe_title после h1 идёт строка .pmk-deal-subject и .pmk-deal-money:
+      // уводим их на отдельные строки под заголовком на всю ширину.
+      > .pmk-deal-subject,
+      > .pmk-deal-money,
+      > h2 {
+        order: 4;
+        flex: 0 0 100% !important;
+        width: 100% !important;
+      }
+
+      > .pmk-deal-subject {
+        margin-top: 6px;
+        margin-bottom: 2px;
+      }
+    }
+
+    .o_pmk_inline_back_slot {
+      order: 1;
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+      margin-left: -6px;
+      margin-top: -2px;
+
+      &:empty {
+        display: none;
+      }
+    }
+
+    // Кнопка «←» — лёгкая ghost-кнопка без рамки в покое, по оптическому центру текста h1.
+    .o_pmk_inline_back_btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      padding: 0 !important;
+      border-radius: 6px !important;
+      border: 1px solid transparent !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      color: #6b7280 !important;
+      font-size: 13px !important;
+      line-height: 1;
+      transition: background-color 0.12s ease, color 0.12s ease;
+
+      &:hover,
+      &:focus-visible {
+        background: rgba(15, 23, 42, 0.06) !important;
+        color: #111827 !important;
+      }
+    }
+
+    .o_pmk_inline_actions_slot {
+      order: 3;
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    // Все кнопки справа — компактные 26 px вровень с визуальной высотой заголовка h1.
+    .o_pmk_inline_actions {
+      gap: 6px;
+      flex-wrap: nowrap;
+
+      .btn {
+        height: 26px !important;
+        min-height: 26px !important;
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+        font-size: 12.5px !important;
+        line-height: 1 !important;
+        border-radius: 7px !important;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .o_pmk_head_a_left {
+        margin-left: 0 !important;
+      }
+
+      .o_pmk_cp_header > .o_form_statusbar {
+        background: transparent !important;
+        border: 0 !important;
+        box-shadow: none !important;
+        min-height: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+
+        .o_statusbar_buttons {
+          padding: 0 !important;
+          margin: 0 !important;
+          gap: 6px !important;
+        }
+      }
+
+      // Компактный статусбар (этап сделки/заказа/счёта) в ту же высоту 26 px.
+      .o_pmk_cp_header_status {
+        .o_statusbar_status,
+        .o_pmk_sb_compact,
+        .o_arrow_button,
+        .dropdown-toggle {
+          height: 26px !important;
+          min-height: 26px !important;
+          font-size: 12.5px !important;
+        }
+      }
+
+      .o_pmk_doc_menu,
+      .o_cp_action_menus,
+      .o_pmk_doc_tools {
+        gap: 6px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+
+      .o_pmk_doc_menu .btn {
+        padding-left: 9px !important;
+        padding-right: 9px !important;
+      }
+
+      .o_pmk_doc_menu__print {
+        padding-left: 7px !important;
+        padding-right: 7px !important;
+
+        > span {
+          display: none !important;
+        }
+      }
+
+      .o_pmk_cp_header_buttons .btn {
+        padding-left: 10px !important;
+        padding-right: 10px !important;
+      }
+
+      .o_pmk_actions_btn {
+        min-width: 32px;
+        padding-left: 7px !important;
+        padding-right: 7px !important;
+
+        .o_pmk_btn_label {
+          display: none !important;
+        }
+      }
+
+      .o_pmk_doc_tools .btn.o_pmk_doc_tools__btn {
+        min-width: 26px !important;
+        padding: 0 !important;
+      }
+
+      .o_form_status_indicator {
+        align-self: center !important;
+        margin: 0 !important;
+
+        &:has(.o_form_status_indicator_buttons.d-none) {
+          display: none !important;
+        }
+
+        .o_form_status_indicator_buttons {
+          margin-inline-start: 0 !important;
+          gap: 6px !important;
+        }
+
+        .o_form_button_save,
+        .o_form_button_cancel {
+          width: 26px !important;
+          min-width: 26px !important;
+          padding: 0 !important;
+        }
+      }
+
+      .o_cp_pager {
+        margin: 0 !important;
+
+        .o_pager_counter {
+          display: none !important;
+        }
+
+        .btn-group {
+          gap: 6px;
+        }
+
+        .o_pager_previous,
+        .o_pager_next {
+          width: 26px !important;
+          min-width: 26px !important;
+          margin: 0 !important;
+          padding: 0 !important;
+        }
+      }
+    }
+  }
 }

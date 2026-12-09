@@ -29,6 +29,10 @@ export class DealDocMenu extends Component {
         this.load = this.load.bind(this);
     }
 
+    get showCreate() {
+        return this.props.record?.resModel !== "pmk.dobor.order";
+    }
+
     async load() {
         const id = this.props.record.resId;
         // Модель — из записи: то же меню у сделки и у счёта (pmk_orders, 20.10.2026).

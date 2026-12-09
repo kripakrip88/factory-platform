@@ -37,23 +37,28 @@
     <field name="model">crm.lead</field>
     <field name="inherit_id" ref="crm.crm_lead_view_form"/>
     <field name="arch" type="xml">
+      <!-- Единый стандарт заголовка (09.12.2026): «Сделка СД-00033 от 22 октября 2026 г.»
+           в заголовке, а текстовое название — полем «Предмет / тема» строкой ниже. -->
+      <xpath expr="//div[hasclass('oe_title')]" position="attributes">
+        <attribute name="class" add="pmk-spec-title" separator=" "/>
+      </xpath>
+      <xpath expr="//div[hasclass('oe_title')]//h1/field[@name='name']" position="replace">
+        <span class="pmk-spec-title__kind" invisible="type == 'lead' or not pmk_number">Сделка</span>
+        <field name="pmk_number" readonly="1" invisible="type == 'lead' or not pmk_number"/>
+        <span class="pmk-spec-title__new" invisible="type == 'lead' or pmk_number">Новая сделка</span>
+        <span class="pmk-spec-title__new" invisible="type != 'lead'">Лид</span>
+        <span class="pmk-spec-title__from" invisible="not pmk_number_date">от</span>
+        <field name="pmk_number_date" widget="pmk_long_date" readonly="1" class="pmk-spec-title__date" invisible="not pmk_number_date"/>
+      </xpath>
       <!-- Доход, «в», вероятность, переключатель автомата — весь h2. -->
       <xpath expr="//div[hasclass('oe_title')]/h2" position="attributes">
         <attribute name="invisible">1</attribute>
       </xpath>
-      <!--
-        Деньги главного расчёта — рядом коротких карточек «подпись серым над
-        значением» (приёмка 01.10.2026, R1), как карточки денег в форме
-        расчёта (классы темы pmk-kpi__*). Прежняя строка «СМ-00024 · 50,9 т ·
-        цена … · металл … · маржа … · без цены: 1» сливалась в один текст.
-        • Расчёт — ссылкой: номер СМ- целиком, щелчок открывает расчёт.
-        • Маржа — две карточки, видна одна: у неполного расчёта (позиции без
-          цены закупки) — «≤ 63,9 %» красным, как полоска маржи в списках;
-          у формы нет условного класса, поэтому так.
-        • «Без цены» — красным и только когда позиций больше нуля. Сигнал «в
-          городе нет», ничего не запрещает.
-      -->
       <xpath expr="//div[hasclass('oe_title')]/h2" position="after">
+        <div class="pmk-field pmk-field--wide pmk-deal-subject">
+          <label for="name" string="Предмет / тема"/>
+          <field name="name" nolabel="1" placeholder="Например: Изготовление металлоконструкций для…"/>
+        </div>
         <div class="pmk-deal-money" invisible="type == 'lead'">
           <div class="pmk-deal-kpi" invisible="not pmk_spec_id">
             <div class="pmk-kpi__card pmk-deal-kpi__card">

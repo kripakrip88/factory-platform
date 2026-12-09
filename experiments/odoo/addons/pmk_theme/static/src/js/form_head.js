@@ -35,7 +35,7 @@
  * FormCogMenu, Breadcrumbs, Pager) — перепроверять при обновлении Odoo.
  * Узлы ядра, на которые опираемся, сверяет tests/test_step48_header.py.
  */
-import { useSubEnv } from "@odoo/owl";
+import { useEffect, useState, useSubEnv } from "@odoo/owl";
 import { isMacOS } from "@web/core/browser/feature_detection";
 import { _t } from "@web/core/l10n/translation";
 import { Pager } from "@web/core/pager/pager";
@@ -51,6 +51,8 @@ import { useViewCompiler } from "@web/views/view_compiler";
 import {
     HEAD_A_CLASS,
     HEADER_UP_CLASS,
+    INLINE_HEAD_CLASS,
+    backTooltip,
     headButtonFlags,
     headerUpAt,
     hotkeyLabel,
@@ -61,10 +63,12 @@ import {
     splitHeadSlots,
 } from "@pmk_theme/js/form_head_rules";
 
+let pmkInlineSeq = 0;
+
 // Скомпилированная шапка в строке пути ищет компонент строки кнопок у
 // контроллера (как ButtonBox у счётчиков). Наследники без своего static
 // components (сделка — pmk_deal, расчёт — pmk_calc) берут его отсюда же.
-FormController.components = { ...FormController.components, StatusBarButtons };
+FormController.components = { ...FormController.components, StatusBarButtons, Pager };
 
 /** Верхняя шапка формы — прямой ребёнок <form> (не шапка вложенного вида). */
 function topHeader(formEl) {
@@ -100,8 +104,8 @@ patch(FormController.prototype, {
         // не видят StatusBarButtons, добавленный FormController выше: строка
         // кнопок в строке пути падала «Cannot find the definition of component».
         const Ctrl = this.constructor;
-        if (Ctrl.components && !Ctrl.components.StatusBarButtons) {
-            Ctrl.components = { ...Ctrl.components, StatusBarButtons };
+        if (Ctrl.components && (!Ctrl.components.StatusBarButtons || !Ctrl.components.Pager)) {
+            Ctrl.components = { ...Ctrl.components, StatusBarButtons, Pager };
         }
         super.setup(...arguments);
         this.pmkHeaderButtonsTemplate = null;
@@ -133,6 +137,60 @@ patch(FormController.prototype, {
         const up = Boolean(this.pmkHeaderButtonsTemplate || this.pmkHeaderStatusTemplate);
         // Шапка «вариант А» (Антон 25.10.2026): метка o_pmk_head_a у формы.
         this.pmkHeadA = up && Boolean(formEl.classList.contains(HEAD_A_CLASS));
+        // Инлайн-шапка в заголовке документа (09.12.2026): включается на всех
+        // формах «варианта А», если у них есть .pmk-doc-top > .oe_title
+        // (выключатель при необходимости — класс o_pmk_no_inline_head).
+        this.pmkInlineHead =
+            this.pmkHeadA && !formEl.classList.contains("o_pmk_no_inline_head");
+        this.pmkInlineUid = `pmk_ih_${++pmkInlineSeq}`;
+        this.pmkInlineState = useState({ ready: false });
+        if (this.pmkInlineHead) {
+            useEffect(
+                (active) => {
+                    const root = this.rootRef?.el;
+                    if (!root) {
+                        return;
+                    }
+                    const title = root.querySelector(".pmk-doc-top > .oe_title");
+                    if (!active || !title) {
+                        root.classList.remove("o_pmk_inline_head_active");
+                        if (this.pmkInlineState.ready) {
+                            this.pmkInlineState.ready = false;
+                        }
+                        return;
+                    }
+                    root.classList.add("o_pmk_inline_head_active");
+                    title.classList.add("o_pmk_inline_title");
+                    let backSlot = title.querySelector(":scope > .o_pmk_inline_back_slot");
+                    if (!backSlot) {
+                        backSlot = document.createElement("div");
+                        backSlot.className = "o_pmk_inline_back_slot";
+                        backSlot.dataset.pmkInlineBack = this.pmkInlineUid;
+                        title.prepend(backSlot);
+                    }
+                    let actionsSlot = title.querySelector(":scope > .o_pmk_inline_actions_slot");
+                    if (!actionsSlot) {
+                        actionsSlot = document.createElement("div");
+                        actionsSlot.className = "o_pmk_inline_actions_slot";
+                        actionsSlot.dataset.pmkInlineActions = this.pmkInlineUid;
+                        title.append(actionsSlot);
+                    }
+                    if (!this.pmkInlineState.ready) {
+                        this.pmkInlineState.ready = true;
+                    }
+                    return () => {
+                        root.classList.remove("o_pmk_inline_head_active");
+                        title.classList.remove("o_pmk_inline_title");
+                        backSlot?.remove();
+                        actionsSlot?.remove();
+                        if (this.pmkInlineState.ready) {
+                            this.pmkInlineState.ready = false;
+                        }
+                    };
+                },
+                () => [this.pmkInlineHeadOn]
+            );
+        }
         // Кнопки-счётчики уходят во вкладку «Связи · N» — только если она есть;
         // «Печать» из «⚙» — только если у документа меню «🖶» (Создать / Печать).
         this.pmkFlowTab = Boolean(formEl?.querySelector?.("page[name='pmk_flow']"));
@@ -158,6 +216,59 @@ patch(FormController.prototype, {
     /** Шапка «вариант А» сейчас в строке пути (экран от 1200 px). */
     get pmkHeadAOn() {
         return this.pmkHeadA && this.pmkHeaderInPanel();
+    },
+
+    /** Инлайн-шапка включена на текущем размере экрана (>= 1200 px). */
+    get pmkInlineHeadOn() {
+        return this.pmkInlineHead && this.pmkHeaderInPanel();
+    },
+
+    /** Инлайн-шапка активна и якоря в .oe_title смонтированы. */
+    get pmkInlineHeadActive() {
+        return this.pmkInlineHeadOn && Boolean(this.pmkInlineState?.ready);
+    },
+
+    /** Display для Layout: скрывает 3-ю строку ControlPanel при активной инлайн-шапке. */
+    get pmkLayoutDisplay() {
+        return this.pmkInlineHeadActive ? { ...this.display, controlPanel: false } : this.display;
+    },
+
+    get pmkInlineBackSelector() {
+        return `[data-pmk-inline-back="${this.pmkInlineUid}"]`;
+    },
+
+    get pmkInlineActionsSelector() {
+        return `[data-pmk-inline-actions="${this.pmkInlineUid}"]`;
+    },
+
+    get pmkBackCrumb() {
+        const crumbs = this.env.config?.breadcrumbs || [];
+        return crumbs.length > 1 ? crumbs[crumbs.length - 2] : null;
+    },
+
+    get pmkBackTip() {
+        return backTooltip(this.pmkBackCrumb?.name);
+    },
+
+    onPmkBackClick() {
+        this.pmkBackCrumb?.onSelected?.();
+    },
+
+    get pmkInlinePagerProps() {
+        if (!this.model?.root || this.model.root.isNew) {
+            return null;
+        }
+        const resIds = this.model.root.resIds || [];
+        if (!resIds.length) {
+            return null;
+        }
+        return {
+            offset: resIds.indexOf(this.model.root.resId),
+            limit: 1,
+            total: resIds.length,
+            withAccessKey: true,
+            onUpdate: ({ offset }) => this.onPagerUpdate({ offset, resIds }),
+        };
     },
 
     /** Счётчики связей — не в шапке: их число во вкладке «Связи · N». */

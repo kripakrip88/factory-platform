@@ -46,6 +46,17 @@ class DoborOrderDeal(models.Model):
             if deal and not order.partner_id:
                 order.partner_id = deal.partner_id.commercial_partner_id
 
+    def pmk_doc_menu(self):
+        """Пункты меню «Печать ▾» для доборки (единый стандарт шапки, 09.12.2026)."""
+        return {
+            "create": [],
+            "print": [
+                {"key": "sheet", "label": "Печать листа", "icon": "fa-print", "method": "action_print_sheet"},
+                {"key": "cut", "label": "Печать раскроя", "icon": "fa-th-large", "method": "action_print_cut"},
+            ],
+            "send": [],
+        }
+
 
 class CrmLeadDobor(models.Model):
     _inherit = "crm.lead"

@@ -346,6 +346,20 @@ $pmk-next-r: 18px;
     }
 }
 
+// Одиночное письмо (не цепочка) рендерится напрямую в .o_mail_client_reading_scroll
+// без обёртки .pmk-next-card — оформляем его такой же белой карточкой с рамкой,
+// чтобы шапка, текст (iframe) и блок вложений под ним были внутри одного блока.
+.pmk-next .o_mail_client_reading_scroll:has(> .pmk-next-head) {
+    margin: .75rem 1rem 1rem;
+    border: 1px solid var(--mc-border);
+    border-radius: .75rem;
+    background-color: var(--mc-panel-bg);
+
+    .o_mail_client_frame_wrap {
+        padding-bottom: .25rem !important;
+    }
+}
+
 // --- шапка письма -------------------------------------------------------------
 .pmk-next-head.o_mail_client_reading_header {
     display: flex;

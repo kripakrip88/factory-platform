@@ -44,6 +44,16 @@
     <field name="inherit_id" ref="pmk_calc.view_dobor_order_form"/>
     <field name="active" eval="True"/>
     <field name="arch" type="xml">
+      <!-- Единый стандарт шапки (09.12.2026): печатные формы в одном меню «🖨 ▾». -->
+      <xpath expr="//header/button[@name='action_print_sheet']" position="before">
+        <widget name="pmk_deal_doc_menu"/>
+      </xpath>
+      <xpath expr="//header/button[@name='action_print_sheet']" position="attributes">
+        <attribute name="class" add="o_pmk_in_create" separator=" "/>
+      </xpath>
+      <xpath expr="//header/button[@name='action_print_cut']" position="attributes">
+        <attribute name="class" add="o_pmk_in_create" separator=" "/>
+      </xpath>
       <xpath expr="//div[@name='pmk_f_partner']" position="before">
         <div class="pmk-field pmk-field--wide" name="pmk_f_deal">
           <label for="opportunity_id"/>

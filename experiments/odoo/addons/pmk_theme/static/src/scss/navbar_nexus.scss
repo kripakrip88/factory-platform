@@ -328,7 +328,8 @@ header.o_navbar .o_menu_sections {
   .o_nav_entry[data-menu-xmlid="pmk_sales_home.menu_sales_home"],
   .o_nav_entry[data-menu-xmlid="pmk_purchase_home.menu_purchase_home"],
   .o_nav_entry[data-menu-xmlid="pmk_prod_home.menu_prod_home"],
-  .o_nav_entry[data-menu-xmlid="pmk_ref_home.menu_ref_home"] {
+  .o_nav_entry[data-menu-xmlid="pmk_ref_home.menu_ref_home"],
+  .o_nav_entry[data-menu-xmlid="pmk_proj_home.menu_proj_home"] {
     display: none !important;
   }
 
@@ -1194,7 +1195,7 @@ $pmk-nav-r: 10px;
 // Карточка и открытая вкладка — переменной: в тёмной теме фон шапки — цвет
 // панели под ней (--pmk-surface), и карточка должна быть на ступень светлее.
 $pmk-nav-card: unquote("var(--pmk-nav-card, var(--pmk-surface, #fff))");
-$pmk-nav-line: unquote("var(--pmk-border, #e3e4e8)");
+$pmk-nav-line: unquote("var(--pmk-border, #cfd3dc)");
 
 // Раздел → (бледный тон светлой, тон тёмной из словаря dark.scss). Бледные —
 // $pmk-stage-tones (forms_nexus.scss), продублированы: файлы темы не зависят от
@@ -1227,7 +1228,7 @@ $pmk-nav-tones: (
   }
 
   header.o_navbar .o_main_navbar {
-    background: var(--pmk-nav-page, #{$pmk-nx-surface}) !important;
+    background: var(--pmk-nav-page, #f3f3f3) !important;
     border-bottom: 0 !important;
     padding-bottom: 8px;
   }

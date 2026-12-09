@@ -23,7 +23,15 @@
         </header>
         <sheet>
           <div class="pmk-doc-top" name="pmk_doc_top">
-            <div class="oe_title"><h1><field name="name" readonly="1"/></h1></div>
+            <div class="oe_title pmk-spec-title">
+              <h1>
+                <span class="pmk-spec-title__kind" invisible="not id">Счёт поставщика</span>
+                <span class="pmk-spec-title__new" invisible="id">Новый счёт поставщика</span>
+                <field name="name" readonly="1" invisible="not id"/>
+                <span class="pmk-spec-title__from" invisible="not date">от</span>
+                <field name="date" widget="pmk_long_date" class="pmk-spec-title__date" readonly="state == 'applied'" invisible="not date"/>
+              </h1>
+            </div>
             <div class="alert alert-info" role="status" invisible="state not in ('queued', 'running')">
               Счёт читает ассистент — это до минуты. Страницу можно закрыть.
             </div>
@@ -41,7 +49,7 @@
                 <div class="pmk-field" name="pmk_f_number"><label for="number"/>
                   <field name="number" nolabel="1" readonly="state == 'applied'"/></div>
                 <div class="pmk-field" name="pmk_f_date"><label for="date"/>
-                  <field name="date" nolabel="1" readonly="state == 'applied'"/></div>
+                  <field name="date" widget="pmk_long_date" nolabel="1" readonly="state == 'applied'"/></div>
                 <div class="pmk-field" name="pmk_f_payer"><label for="payer"/><field name="payer" nolabel="1" readonly="1"/></div>
                 <div class="pmk-field pmk-field--wide" name="pmk_f_mail" invisible="not message_id"><label for="message_id"/>
                   <field name="message_id" nolabel="1" readonly="1"/></div>

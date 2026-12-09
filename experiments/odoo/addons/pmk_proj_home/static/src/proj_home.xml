@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <t t-name="pmk_proj_home.Home">
+    <div class="o_action o_pmk_home o_pmk_proj" t-ref="root">
+      <div t-if="state.loading and !state.data" class="o_pmk_home__muted">Загружаю…</div>
+      <t t-else="">
+        <div class="o_pmk_home__hd o_pmk_proj__hd">
+          <b t-esc="d.hello"/>
+          <span><t t-esc="d.date"/> · Проекты</span>
+          <div class="o_pmk_proj__hd-right">
+            <button type="button" class="btn btn-secondary btn-sm o_pmk_proj__new-btn"
+                    t-on-click="() => this.open('new_project')">
+              <i class="fa fa-plus me-1" aria-hidden="true"/>Новый проект
+            </button>
+            <button type="button" class="btn btn-link btn-sm o_pmk_home__refresh" title="Обновить"
+                    t-on-click="() => this.load()">
+              <i class="fa fa-refresh" t-att-class="{ 'fa-spin': state.loading }" aria-hidden="true"/>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 KPI-плитки -->
+        <div t-if="d.kpis.length" class="o_pmk_home__kpi o_pmk_proj__kpi">
+          <t t-foreach="d.kpis" t-as="k" t-key="k.key">
+            <div class="o_pmk_home__k"
+                 t-att-class="{ 'o_pmk_home__k--warn': k.level === 'warn', 'o_pmk_home__k--bad': k.level === 'bad' }"
+                 t-on-click="() => this.open(k.key)">
+              <div class="l" t-esc="k.label"/>
+              <div class="v" t-att-class="{ 'o_pmk_proj__v--warn': k.level === 'warn', 'o_pmk_proj__v--bad': k.level === 'bad' }" t-esc="k.value"/>
+              <div class="s" t-att-class="{ w: k.level === 'warn', r: k.level === 'bad' }" t-esc="k.sub"/>
+            </div>
+          </t>
+        </div>
+
+        <!-- 2 колонки: Проекты + Ближайшие задачи -->
+        <div class="o_pmk_proj__grid">
+          <div class="o_pmk_proj__panel">
+            <div class="o_pmk_proj__phd">
+              <b>Проекты</b>
+              <button type="button" class="btn btn-link btn-sm o_pmk_proj__link"
+                      t-on-click="() => this.open('all_projects')">
+                все проекты →
+              </button>
+            </div>
+            <div t-if="!d.projects.length" class="o_pmk_home__muted">Активных проектов пока нет</div>
+            <div t-else="" class="o_pmk_proj__list">
+              <t t-foreach="d.projects" t-as="p" t-key="p.id">
+                <div class="o_pmk_proj__row" t-on-click="() => this.openProject(p)">
+                  <div class="o_pmk_proj__rmain">
+                    <div class="o_pmk_proj__rname" t-esc="p.name"/>
+                    <div class="o_pmk_proj__rdesc" t-esc="p.manager"/>
+                  </div>
+                  <div class="o_pmk_proj__rright">
+                    <span t-if="p.overdue" class="o_pmk_proj__badge o_pmk_proj__badge--bad">
+                      просрочено: <t t-esc="p.overdue"/>
+                    </span>
+                    <span t-if="p.my" class="o_pmk_proj__badge o_pmk_proj__badge--muted">
+                      моих: <t t-esc="p.my"/>
+                    </span>
+                    <span class="o_pmk_proj__cnt" title="Открытых задач" t-esc="p.open"/>
+                  </div>
+                </div>
+              </t>
+            </div>
+          </div>
+
+          <div class="o_pmk_proj__panel">
+            <div class="o_pmk_proj__phd">
+              <b>Мои задачи и дела</b>
+              <button type="button" class="btn btn-link btn-sm o_pmk_proj__link"
+                      t-on-click="() => this.open('todo')">
+                список дел →
+              </button>
+            </div>
+            <div t-if="!d.tasks.length" class="o_pmk_home__muted">Открытых задач на тебе нет</div>
+            <div t-else="" class="o_pmk_proj__list">
+              <t t-foreach="d.tasks" t-as="t" t-key="t.id">
+                <div class="o_pmk_proj__row" t-on-click="() => this.openTask(t)">
+                  <div class="o_pmk_proj__rmain">
+                    <div class="o_pmk_proj__rname" t-esc="t.name"/>
+                    <div class="o_pmk_proj__rdesc">
+                      <span t-esc="t.project"/>
+                      <t t-if="t.stage"> · <span t-esc="t.stage"/></t>
+                    </div>
+                  </div>
+                  <div class="o_pmk_proj__rright">
+                    <span class="o_pmk_proj__badge"
+                          t-att-class="{
+                            'o_pmk_proj__badge--bad': t.level === 'bad',
+                            'o_pmk_proj__badge--warn': t.level === 'warn',
+                            'o_pmk_proj__badge--muted': !t.level
+                          }" t-esc="t.deadline"/>
+                  </div>
+                </div>
+              </t>
+            </div>
+          </div>
+        </div>
+      </t>
+    </div>
+  </t>
+</templates>
