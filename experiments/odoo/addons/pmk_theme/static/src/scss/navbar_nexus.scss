@@ -36,6 +36,7 @@
 // Лазерная резка добавлена: в тёмной теме её в карте не было — раздел появился
 // позже неё и до сих пор остаётся без значка и без цвета.
 $pmk-accents-light: (
+  "pmk_mail_next.menu_pmk_mail_root": #1087eb,
   "pmk_theme.menu_pmk_sales":      #768e00,
   "pmk_theme.menu_pmk_production": #c66e11,
   "pmk_theme.menu_pmk_purchase":   #27957b,
@@ -198,6 +199,7 @@ $pmk-nx-where:      #768e00;
 
 // Значки разделов. Коды FontAwesome те же, что в тёмной теме, — иконки
 // остаются прежними, меняется только их цвет.
+.pmk_app[data-menu-xmlid="pmk_mail_next.menu_pmk_mail_root"]::before { content: "\f0e0"; }
 .pmk_app[data-menu-xmlid="pmk_theme.menu_pmk_sales"]::before      { content: "\f201"; }
 .pmk_app[data-menu-xmlid="pmk_theme.menu_pmk_production"]::before { content: "\f085"; }
 .pmk_app[data-menu-xmlid="pmk_theme.menu_pmk_purchase"]::before   { content: "\f07a"; }
@@ -1199,6 +1201,7 @@ $pmk-nav-line: unquote("var(--pmk-border, #e3e4e8)");
 // переменных друг друга. Текст плашки — цвет значка раздела, затемнённый до
 // ≥ 4,5 к своему тону. У Продаж — приглушённый лайм (лаймом по белому не пишем).
 $pmk-nav-tones: (
+  "pmk_mail_next.menu_pmk_mail_root": (#e6eefa, "blue"),
   "pmk_theme.menu_pmk_sales":      (#eef3dc, "lime"),
   "pmk_theme.menu_pmk_production": (#fcebdc, "orange"),
   "pmk_theme.menu_pmk_purchase":   (#e0f1ec, "teal"),
@@ -1327,6 +1330,7 @@ $pmk-nav-tones: (
   }
   // Тёмная пара — исходные светлые цвета разделов (как на тёмной шапке выше), приглушение — opacity.
   $pmk-accents-dark-tabs: (
+    "pmk_mail_next.menu_pmk_mail_root": #6bb6f5,
     "pmk_theme.menu_pmk_sales": #c8f000, "pmk_theme.menu_pmk_production": #f0a04b,
     "pmk_theme.menu_pmk_purchase": #4dd0b1, "pmk_theme.menu_pmk_stock": #6bb6f5,
     "pmk_theme.menu_pmk_money": #86c66b, "pmk_theme.menu_pmk_reports": #9aa9bd,

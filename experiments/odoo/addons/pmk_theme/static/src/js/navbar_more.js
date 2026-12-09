@@ -21,6 +21,7 @@ import { patch } from "@web/core/utils/patch";
 import { NavBar } from "@web/webclient/navbar/navbar";
 
 const FIRST_APPS = [
+    "pmk_mail_next.menu_pmk_mail_root",
     "pmk_theme.menu_pmk_sales",
     "pmk_calc.menu_pmk_calc",
     "pmk_theme.menu_pmk_purchase",

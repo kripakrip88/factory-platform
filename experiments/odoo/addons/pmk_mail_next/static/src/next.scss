@@ -78,6 +78,17 @@ $pmk-next-r: 18px;
         border-radius: $pmk-next-r;
     }
 
+    // Когда ящик выбран во второй строке верхнего меню (pmk_mailbox),
+    // в левой панели остаются только папки этого ящика — заголовок ящика
+    // со стрелкой сворачивания убираем, чтобы разгрузить панель.
+    &.pmk-next--single-box .o_mail_client_folders {
+        padding-top: 6px;
+
+        button.o_mail_client_account_header {
+            display: none !important;
+        }
+    }
+
     // Справа — место под полосу прокрутки: аватар нашего пузыря у края
     // срезался (осмотр 07.12).
     .pmk-next-conv {

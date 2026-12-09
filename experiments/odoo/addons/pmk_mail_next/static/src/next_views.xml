@@ -86,6 +86,9 @@
         <xpath expr="//div[hasclass('o_mail_client')]" position="attributes">
             <attribute name="class" add="pmk-next" separator=" "/>
         </xpath>
+        <xpath expr="//FolderTree" position="attributes">
+            <attribute name="accounts">nextVisibleAccounts</attribute>
+        </xpath>
     </t>
 
     <!-- Окно письма: сделка переписки над письмом (номер и этап, щелчок —

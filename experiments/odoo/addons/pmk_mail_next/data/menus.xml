@@ -1,35 +1,39 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <odoo>
   <!--
-    «Почта (новая)» — рядом со старой «Почтой», в Продажах и Закупках. Те же
-    params, что у старых пунктов (pmk_mail_ui/data/menus.xml): из Продаж —
-    ящик заявок и кнопка «В работу», из Закупок — ящик закупок.
-    Пока шлифуем — только администратору (Command.set), остальные работают
-    в старой почте. Открыть всем: Command.clear() у group_ids.
+    09.12.2026 (Антон): новая почта (pmk_mail_next) вынесена в отдельную
+    вкладку верхнего меню первым пунктом «Почта». Подменю разделено на
+    подключённые ящики — в левой панели остаются только папки выбранного
+    ящика. Старая почта (pmk_mail_ui) спрятана в «Убранное (показать)».
   -->
+  <record id="menu_pmk_mail_root" model="ir.ui.menu">
+    <field name="name">Почта</field>
+    <field name="sequence">5</field>
+  </record>
+
   <record id="action_mail_next_sale" model="ir.actions.client">
-    <field name="name">Почта (новая)</field>
+    <field name="name">Почта — Заявки</field>
     <field name="tag">pmk_mail_next.inbox</field>
     <field name="params" eval="{'pmk_crm': True, 'pmk_mailbox': 'pmkpark@mail.ru'}"/>
   </record>
   <record id="menu_mail_next_sale" model="ir.ui.menu">
-    <field name="name">Почта (новая)</field>
-    <field name="parent_id" ref="pmk_theme.menu_pmk_sales"/>
+    <field name="name">Заявки · pmkpark@mail.ru</field>
+    <field name="parent_id" ref="pmk_mail_next.menu_pmk_mail_root"/>
     <field name="action" ref="pmk_mail_next.action_mail_next_sale"/>
-    <field name="sequence">16</field>
-    <field name="group_ids" eval="[Command.set([ref('base.group_system')])]"/>
+    <field name="sequence">10</field>
+    <field name="group_ids" eval="[Command.clear()]"/>
   </record>
 
   <record id="action_mail_next_purchase" model="ir.actions.client">
-    <field name="name">Почта (новая)</field>
+    <field name="name">Почта — Закупки</field>
     <field name="tag">pmk_mail_next.inbox</field>
     <field name="params" eval="{'pmk_mailbox': 'zakaz@pmkpark.ru'}"/>
   </record>
   <record id="menu_mail_next_purchase" model="ir.ui.menu">
-    <field name="name">Почта (новая)</field>
-    <field name="parent_id" ref="pmk_theme.menu_pmk_purchase"/>
+    <field name="name">Закупки · zakaz@pmkpark.ru</field>
+    <field name="parent_id" ref="pmk_mail_next.menu_pmk_mail_root"/>
     <field name="action" ref="pmk_mail_next.action_mail_next_purchase"/>
-    <field name="sequence">16</field>
-    <field name="group_ids" eval="[Command.set([ref('base.group_system')])]"/>
+    <field name="sequence">20</field>
+    <field name="group_ids" eval="[Command.clear()]"/>
   </record>
 </odoo>

@@ -28,6 +28,7 @@ import { _t } from "@web/core/l10n/translation";
 import { useEffect } from "@odoo/owl";
 
 import { MailClientInbox } from "@mail_client/mail_client_action";
+import { FolderTree } from "@mail_client/panes/folder_tree";
 import { MessageList } from "@mail_client/panes/message_list";
 import { ReadingPane } from "@mail_client/panes/reading_pane";
 import { Conversation, conversationItems, conversationLayout } from "@mail_client/panes/conversation";
@@ -305,12 +306,26 @@ export class NextMessageList extends MessageList {
 }
 
 // ---------------------------------------------------------------------------
+// Левая панель: когда ящик выбран вкладкой верхнего меню (pmk_mailbox),
+// показываем только его папки и не даём свернуть единственный ящик.
+// ---------------------------------------------------------------------------
+export class NextFolderTree extends FolderTree {
+    isCollapsed(accountId) {
+        if (this.props.accounts.length === 1) {
+            return false;
+        }
+        return super.isCollapsed(accountId);
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Корень
 // ---------------------------------------------------------------------------
 export class NextMailInbox extends MailClientInbox {
     static template = "pmk_mail_next.Inbox";
     static components = {
         ...MailClientInbox.components,
+        FolderTree: NextFolderTree,
         MessageList: NextMessageList,
         ReadingPane: NextReadingPane,
     };
@@ -318,6 +333,36 @@ export class NextMailInbox extends MailClientInbox {
     setup() {
         super.setup();
         this.orm = nextOrm(this.orm);
+    }
+
+    get nextMailboxEmail() {
+        return (this.props.action?.params?.pmk_mailbox || "").trim().toLowerCase();
+    }
+
+    get nextVisibleAccounts() {
+        const target = this.nextMailboxEmail;
+        const accounts = this.state.accounts || [];
+        if (!target) {
+            return accounts;
+        }
+        const matched = accounts.filter(
+            (a) => (a.email || "").trim().toLowerCase() === target
+        );
+        return matched.length ? matched : accounts;
+    }
+
+    get nextSingleMailbox() {
+        return Boolean(this.nextMailboxEmail && this.nextVisibleAccounts.length === 1);
+    }
+
+    get layoutClass() {
+        const base = super.layoutClass;
+        if (!this.nextSingleMailbox) {
+            return base;
+        }
+        return typeof base === "string"
+            ? `${base} pmk-next--single-box`
+            : { ...base, "pmk-next--single-box": true };
     }
 }
 

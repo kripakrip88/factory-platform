@@ -73,10 +73,11 @@
   </record>
 
   <record id="menu_mail_sale" model="ir.ui.menu">
-    <field name="name">Почта</field>
+    <field name="name">Почта (старая)</field>
     <field name="parent_id" ref="pmk_theme.menu_pmk_sales"/>
     <field name="action" ref="pmk_mail_ui.action_mail_sale"/>
     <field name="sequence">15</field>
+    <field name="group_ids" eval="[Command.set([ref('pmk_theme.group_pmk_removed')])]"/>
   </record>
 
   <!--
@@ -96,11 +97,11 @@
   </record>
 
   <record id="menu_mail_purchase" model="ir.ui.menu">
-    <field name="name">Почта</field>
+    <field name="name">Почта (старая)</field>
     <field name="parent_id" ref="pmk_theme.menu_pmk_purchase"/>
     <field name="action" ref="pmk_mail_ui.action_mail_purchase"/>
     <field name="sequence">15</field>
-    <field name="group_ids" eval="[Command.clear()]"/>
+    <field name="group_ids" eval="[Command.set([ref('pmk_theme.group_pmk_removed')])]"/>
   </record>
 
 </odoo>
