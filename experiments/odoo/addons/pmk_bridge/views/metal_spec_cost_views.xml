@@ -34,7 +34,7 @@
         <div class="pmk-field" name="pmk_f_price_date">
           <label for="price_date"/>
           <div class="d-flex flex-wrap align-items-center gap-2">
-            <field name="price_date" nolabel="1"/>
+            <field name="price_date" widget="pmk_long_date" nolabel="1"/>
             <!--
               Сигнал о том, что расчёт смотрит в архив. Дата цен замораживается
               при создании, а строка прайса выбирается по ней: после заливки
