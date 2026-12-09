@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <t t-name="pmk_ref_home.Home">
+    <div class="o_action o_pmk_home o_pmk_ref" t-ref="root">
+      <div t-if="state.loading and !state.data" class="o_pmk_home__muted">Загружаю…</div>
+      <t t-else="">
+        <div class="o_pmk_ref__hd">
+          <div class="o_pmk_ref__hd-l">
+            <b>Справочники</b>
+            <span>Единая база партнёров, металла, изделий и сотрудников</span>
+            <button type="button" class="btn btn-link btn-sm o_pmk_home__refresh" title="Обновить"
+                    t-on-click="() => this.load()">
+              <i class="fa fa-refresh" t-att-class="{ 'fa-spin': state.loading }" aria-hidden="true"/>
+            </button>
+          </div>
+          <input type="search" class="o_pmk_ref__search"
+                 placeholder="Быстрый поиск раздела (метизы, опоры, ИНН…)"
+                 t-att-value="state.query"
+                 t-on-input="onQueryInput"/>
+        </div>
+
+        <!-- Здоровье справочников -->
+        <div t-if="d.kpis.length" class="o_pmk_ref__kpi">
+          <t t-foreach="d.kpis" t-as="k" t-key="k.key">
+            <div class="o_pmk_home__k"
+                 t-att-class="{ 'o_pmk_home__k--warn': k.level === 'warn', 'o_pmk_home__k--bad': k.level === 'bad' }"
+                 t-on-click="() => this.open(k.key)">
+              <div class="l" t-esc="k.label"/>
+              <div class="v" t-att-class="{ 'o_pmk_ref__v--warn': k.level === 'warn', 'o_pmk_ref__v--bad': k.level === 'bad' }" t-esc="k.value"/>
+              <div class="s" t-att-class="{ w: k.level === 'warn', r: k.level === 'bad' }" t-esc="k.sub"/>
+            </div>
+          </t>
+        </div>
+
+        <!-- Группы справочников -->
+        <div class="o_pmk_ref__groups">
+          <t t-foreach="filteredGroups" t-as="g" t-key="g.title">
+            <div class="o_pmk_ref__group">
+              <div class="o_pmk_ref__ghd">
+                <b t-esc="g.title"/>
+                <span t-esc="g.count_text"/>
+              </div>
+              <div class="o_pmk_ref__list">
+                <t t-foreach="g.items" t-as="it" t-key="it.key">
+                  <div class="o_pmk_ref__row" t-on-click="() => this.open(it.key)">
+                    <div class="o_pmk_ref__rmain">
+                      <div class="o_pmk_ref__rname" t-esc="it.name"/>
+                      <div class="o_pmk_ref__rdesc" t-esc="it.desc"/>
+                    </div>
+                    <div class="o_pmk_ref__rright">
+                      <span t-if="it.badge" class="o_pmk_ref__badge"
+                            t-att-class="{
+                              'o_pmk_ref__badge--ok': it.badge_level === 'ok',
+                              'o_pmk_ref__badge--warn': it.badge_level === 'warn',
+                              'o_pmk_ref__badge--bad': it.badge_level === 'bad'
+                            }" t-esc="it.badge"/>
+                      <span class="o_pmk_ref__cnt" t-esc="it.count"/>
+                    </div>
+                  </div>
+                </t>
+              </div>
+            </div>
+          </t>
+        </div>
+
+        <!-- Требует внимания -->
+        <div t-if="d.alerts.length" class="o_pmk_ref__alerts">
+          <div class="o_pmk_ref__ahd">
+            <b>Требует внимания</b>
+            <span>Автоматические сигналы по базе справочников</span>
+          </div>
+          <div class="o_pmk_ref__agrid">
+            <t t-foreach="d.alerts" t-as="a" t-key="a.key">
+              <div class="o_pmk_ref__aitem" t-on-click="() => this.open(a.key)">
+                <div class="o_pmk_ref__atxt">
+                  <b t-esc="a.title"/>
+                  <small t-esc="a.sub"/>
+                </div>
+                <span class="o_pmk_ref__acta" t-esc="a.cta"/>
+              </div>
+            </t>
+          </div>
+        </div>
+      </t>
+    </div>
+  </t>
+</templates>

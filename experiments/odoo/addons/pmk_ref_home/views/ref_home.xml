@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- Главная справочников (09.12.2026). Первый пункт «Справочников» — щелчок по разделу открывает её. -->
+  <record id="action_ref_home" model="ir.actions.client">
+    <field name="name">Главная</field>
+    <field name="tag">pmk_ref_home</field>
+  </record>
+
+  <menuitem id="menu_ref_home" name="Главная" parent="pmk_theme.menu_pmk_people"
+            action="action_ref_home" sequence="1"/>
+</odoo>

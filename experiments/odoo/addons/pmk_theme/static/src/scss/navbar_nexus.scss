@@ -325,7 +325,8 @@ header.o_navbar .o_menu_sections {
   // действие раздела.
   .o_nav_entry[data-menu-xmlid="pmk_sales_home.menu_sales_home"],
   .o_nav_entry[data-menu-xmlid="pmk_purchase_home.menu_purchase_home"],
-  .o_nav_entry[data-menu-xmlid="pmk_prod_home.menu_prod_home"] {
+  .o_nav_entry[data-menu-xmlid="pmk_prod_home.menu_prod_home"],
+  .o_nav_entry[data-menu-xmlid="pmk_ref_home.menu_ref_home"] {
     display: none !important;
   }
 
