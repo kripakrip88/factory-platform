@@ -310,7 +310,8 @@ class MetalSpecMove(models.Model):
                               "price": rec.price_unit, "length": rec.plank_length,
                               "coating": rec.coating_id})
             else:
-                name = "Зонт %s×%s, %s" % (rec.width or "?", rec.length or "?", rec.coating_id.name or "")
+                name = rec.pmk_source_name or "Зонт %s×%s, %s" % (
+                    rec.width or "?", rec.length or "?", rec.coating_id.name or "")
                 items.append({"name": name.strip(", "), "qty": rec.qty or 1, "price": rec.price_unit,
                               "width": rec.width, "shaft_length": rec.length, "coating": rec.coating_id})
         return items
@@ -385,9 +386,9 @@ class MetalSpecMove(models.Model):
             if target == source or target not in self.PMK_SOURCES:
                 raise UserError("Куда переносить?")
             if target == "vent":
-                edits = ({str(row["id"]): {"shaft": row["shaft_input"],
-                                          "thickness": row["thickness_input"],
-                                          "coating": row["coating_input"]}
+                edits = ({str(row["id"]): {"shaft": row.get("shaft_input", ""),
+                                          "thickness": row.get("thickness_input", ""),
+                                          "coating": row.get("coating_input", "")}
                          for row in vent_preview} if vent_preview is not None else None)
                 preview = self.pmk_vent_move_preview(source, recs.ids if ids is None else ids, edits)
                 if vent_preview is not None and preview != vent_preview:
@@ -493,7 +494,8 @@ class VentLineBack(models.Model):
             spec = line.order_id.spec_id
             if not spec:
                 raise UserError("Заказ вентзонтов не привязан к расчёту — возвращать некуда.")
-            name = "Зонт %s×%s, %s" % (line.width or "?", line.length or "?", line.coating_id.name or "")
+            name = line.pmk_source_name or "Зонт %s×%s, %s" % (
+                line.width or "?", line.length or "?", line.coating_id.name or "")
             vals = {"name": name.strip(", "), "qty": line.qty or 1}
             if "price_customer_unit" in self.env["pmk.metal.spec.product"]._fields:
                 vals["price_customer_unit"] = line.price_unit

@@ -191,6 +191,7 @@ class TestSpecSummary(TransactionCase):
         hood = spec.vent_line_ids
         self.assertEqual((hood.width, hood.length, hood.thickness, hood.qty, hood.price_unit),
                          (450, 1350, 0.65, 2, 4200))
+        self.assertEqual(hood.pmk_source_name, text)
         self.assertEqual(spec.pmk_summary_add([text + " 3шт"])["added"], {"Вентзонты": 1})
         quick_hood = spec.vent_line_ids - hood
         self.assertEqual((quick_hood.width, quick_hood.length, quick_hood.thickness, quick_hood.qty,

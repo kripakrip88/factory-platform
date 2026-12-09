@@ -36,8 +36,8 @@ class VentMovePreview extends Component {
         return this.state.rows.some((row) => row.error);
     }
 
-    formatThickness(value) {
-        return String(value).replace(".", ",");
+    formatPrice(value) {
+        return value ? new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(value) : "не указана";
     }
 
     edit(row, field, value) {
@@ -154,6 +154,10 @@ export class PmkPickActions extends Component {
         const move = async (preview = null) => {
             await this.orm.call("pmk.metal.spec", "pmk_bulk", [[record.resId], source, action, target, ids, preview]);
             await record.load();
+            if (action === "move" && target === "vent") {
+                this.notification.add(_t("Перенесено. Проверьте размеры, металл и цену во вкладке «Вентзонты»."),
+                    { type: "success" });
+            }
         };
         if (action === "move" && target === "vent") {
             return previewVentMove(this.env, record.resId, source, ids, move);

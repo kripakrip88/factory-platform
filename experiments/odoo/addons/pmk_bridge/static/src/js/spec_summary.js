@@ -230,7 +230,9 @@ export class SpecSummaryField extends Component {
                 this.notification.add(_t("Не перенесено: %s", res.error), { type: "warning", sticky: true });
                 return false;
             }
-            this.notification.add(_t("Перенесено в «%s»", res.moved), { type: "success" });
+            this.notification.add(target === "vent"
+                ? _t("Перенесено. Проверьте размеры, металл и цену во вкладке «Вентзонты».")
+                : _t("Перенесено в «%s»", res.moved), { type: "success" });
             await this._reload();
         };
         if (target === "vent") {
