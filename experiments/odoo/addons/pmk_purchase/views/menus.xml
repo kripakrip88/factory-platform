@@ -19,9 +19,9 @@
        поставщики» (pmk_theme). -->
   <record id="menu_price_supplier" model="ir.ui.menu">
     <field name="name">Поставщики</field>
-    <field name="parent_id" ref="pmk_theme.menu_pmk_purchase"/>
+    <field name="parent_id" ref="pmk_theme.menu_pmk_people"/>
     <field name="action" ref="action_price_supplier"/>
-    <field name="sequence">10</field>
+    <field name="sequence">20</field>
   </record>
 
   <!-- Все строки прайсов одним списком (разбор UX, шаг 25): сразу за
@@ -42,8 +42,8 @@
 
   <record id="menu_supply_category" model="ir.ui.menu">
     <field name="name">Группы поставки</field>
-    <field name="parent_id" ref="pmk_theme.menu_pmk_purchase"/>
+    <field name="parent_id" ref="pmk_theme.menu_pmk_people"/>
     <field name="action" ref="action_supply_category"/>
-    <field name="sequence">90</field>
+    <field name="sequence">40</field>
   </record>
 </odoo>

@@ -58,7 +58,7 @@
          видит администратор с галочкой «Деньги (показать)». -->
     <menuitem id="menu_pmk_reports"    name="Отчёты"       sequence="60"
               groups="pmk_theme.group_pmk_money"/>
-    <menuitem id="menu_pmk_people"     name="Сотрудники"   sequence="70"/>
+    <menuitem id="menu_pmk_people"     name="Справочники"  sequence="70"/>
 
     <!-- ─── Продажи ──────────────────────────────────────────────────────
          Шаг 38: Воронка сделок · Почта (15, pmk_mail_ui) · Расчёты и КП ·
@@ -83,7 +83,7 @@
     <menuitem id="menu_pmk_sales_specs" name="Расчёты"
               parent="menu_pmk_sales" action="pmk_calc.action_metal_spec" sequence="30"/>
     <menuitem id="menu_pmk_sales_customers" name="Контрагенты"
-              parent="menu_pmk_sales" action="account.res_partner_action_customer" sequence="50"/>
+              parent="menu_pmk_people" action="account.res_partner_action_customer" sequence="10"/>
     <menuitem id="menu_pmk_sales_leads" name="Лиды"
               parent="menu_pmk_sales" action="crm.crm_lead_all_leads" sequence="60"/>
     <menuitem id="menu_pmk_sales_quotations" name="Коммерческие предложения"
@@ -132,7 +132,7 @@
          действие) — для тех, у кого «Склад (показать)». Окно называется
          «Номенклатура» (ACTION_TITLES, models/ir_actions_act_window.py). -->
     <menuitem id="menu_pmk_purch_products" name="Номенклатура"
-              parent="menu_pmk_purchase" action="stock.product_template_action_product" sequence="25"/>
+              parent="menu_pmk_people" action="stock.product_template_action_product" sequence="30"/>
     <!-- Один документ — один пункт. Запрос КП и заказ поставщику — один
          purchase.order разных стадий; «Заказы поставщикам» открывают общий
          список всех стадий с панелью показателей (бывшие «Запросы КП»).
@@ -184,9 +184,9 @@
          Раздел остаётся (операторы лазера); «Подразделения» — только
          администратору (шаг 38). -->
     <menuitem id="menu_pmk_people_list" name="Сотрудники"
-              parent="menu_pmk_people" action="hr.open_view_employee_list_my" sequence="10"/>
+              parent="menu_pmk_people" action="hr.open_view_employee_list_my" sequence="60"/>
     <menuitem id="menu_pmk_people_depts" name="Подразделения"
-              parent="menu_pmk_people" action="hr.hr_department_tree_action" sequence="20"
+              parent="menu_pmk_people" action="hr.hr_department_tree_action" sequence="70"
               groups="base.group_system"/>
 
   </data>

@@ -36,7 +36,8 @@
   <menuitem id="menu_prod_metal_requests" name="Заявки на металл" parent="pmk_theme.menu_pmk_production"
             action="pmk_tech.action_metal_requests" sequence="6" groups="purchase.group_purchase_user"/>
   <record id="pmk_calc.menu_pmk_calc_reference" model="ir.ui.menu">
-    <field name="parent_id" ref="pmk_theme.menu_pmk_production"/>
-    <field name="sequence">95</field>
+    <field name="name">Металл и изделия</field>
+    <field name="parent_id" ref="pmk_theme.menu_pmk_people"/>
+    <field name="sequence">50</field>
   </record>
 </odoo>
