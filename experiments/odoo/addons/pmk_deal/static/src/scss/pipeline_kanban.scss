@@ -40,8 +40,8 @@ $pmk-pipe-radius: 10px;
     }
 
     .o_kanban_group:not(.o_column_folded):not(:has(.o_kanban_record)) {
-      flex: 0 1 155px;
-      min-width: 140px;
+      flex: 0 1 178px;
+      min-width: 168px;
     }
   }
 }
@@ -211,12 +211,16 @@ $pmk-pipe-radius: 10px;
     align-items: center;
     gap: 5px;
     min-height: 18px;
-    padding-right: 16px; // место под кнопку «⋮» при наведении
+    padding-right: 0;
     font-size: 10.5px;
     color: #8a8f96;
     line-height: 1.2;
 
     .o_field_widget { color: inherit; }
+  }
+
+  &:hover .pmk-kc-top {
+    padding-right: 16px;
   }
 
   .pmk-kc-number {
