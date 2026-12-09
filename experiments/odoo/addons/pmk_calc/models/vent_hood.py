@@ -270,6 +270,8 @@ class VentHood(models.Model):
     order_id = fields.Many2one("pmk.vent.hood.order", "Заказ", required=True,
                                ondelete="cascade", index=True)
     sequence = fields.Integer("№", default=10)
+    pmk_source_name = fields.Char("Исходное наименование", copy=False, readonly=True,
+                                  help="Текст позиции до переноса в калькулятор вентзонтов.")
 
     width = fields.Integer(
         "Ширина шахты, мм",

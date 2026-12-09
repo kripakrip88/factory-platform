@@ -154,7 +154,7 @@
 
   &__move .form-select { height: 28px; padding-top: 2px; padding-bottom: 2px; font-size: 12px; }
 
-  // №312: ручка перетаскивания слева, «копировать» и «удалить» — справа при наведении.
+  // №312: ручка перетаскивания слева, действия — в правой колонке.
   &__handle {
     cursor: grab;
     color: var(--pmk-text-muted, #6b6b6b);
@@ -165,19 +165,10 @@
   &__dragging { opacity: 0.4; }
   &__over > td { box-shadow: inset 0 2px 0 var(--pmk-accent, #378add); }
 
-  &__acts {
-    display: inline-flex;
-    gap: 2px;
-    margin-right: 6px;
-    vertical-align: middle;
-    opacity: 0;
-    transition: opacity 120ms ease-out;
-
-    .btn { padding: 0 4px; color: var(--pmk-text-muted, #6b6b6b); }
-    .btn:hover { color: var(--pmk-text, #1f1f1f); }
-    .o_pmk_summary__del:hover { color: var(--pmk-tone-red-ink, #a32d2d); }
+  &__move {
+    white-space: nowrap;
+    > div { display: inline-block; vertical-align: middle; }
+    .form-select { display: inline-block; width: 124px; max-width: 100%; vertical-align: middle; }
   }
-  &__row:hover &__acts, &__acts:focus-within { opacity: 1; }
-  &__move { white-space: nowrap; }
-  &__move .form-select { display: inline-block; width: auto; max-width: 130px; vertical-align: middle; }
+  &__more { width: 32px; height: 28px; margin-left: 4px; padding: 0; }
 }

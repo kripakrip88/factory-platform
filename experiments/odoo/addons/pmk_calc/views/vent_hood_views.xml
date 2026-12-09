@@ -151,6 +151,9 @@
           <field name="spec_json" invisible="1"/>
           <field name="sides_swapped" invisible="1"/>
           <field name="subtitle" class="text-muted" invisible="not subtitle"/>
+          <div class="text-muted mb-2" invisible="not pmk_source_name">
+            Исходная позиция: <field name="pmk_source_name" readonly="1"/>
+          </div>
           <div class="alert alert-danger" role="alert" invisible="not spec_error">
             <field name="spec_error"/>
           </div>

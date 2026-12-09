@@ -16,6 +16,8 @@
 import { Component, markup, status, useState } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
+import { Dropdown } from "@web/core/dropdown/dropdown";
+import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { registry } from "@web/core/registry";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
 import { previewVentMove } from "@pmk_calc/js/pick_bar";
@@ -33,6 +35,7 @@ const MONEY = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 });
 
 export class SpecSummaryField extends Component {
     static template = "pmk_bridge.SpecSummaryField";
+    static components = { Dropdown, DropdownItem };
     static props = { ...standardFieldProps };
 
     setup() {

@@ -23,27 +23,50 @@ import { Dialog } from "@web/core/dialog/dialog";
 class VentMovePreview extends Component {
     static template = "pmk_calc.VentMovePreview";
     static components = { Dialog };
-    static props = { rows: Array, confirm: Function, close: Function };
+    static props = { rows: Array, specId: Number, source: String, ids: Array,
+                     confirm: Function, close: Function };
 
     setup() {
-        this.state = useState({ busy: false });
+        this.orm = useService("orm");
+        this.state = useState({ busy: false, checked: !this.props.rows.some((row) => row.error),
+                                rows: this.props.rows });
     }
 
     get hasErrors() {
-        return this.props.rows.some((row) => row.error);
+        return this.state.rows.some((row) => row.error);
     }
 
     formatThickness(value) {
         return String(value).replace(".", ",");
     }
 
+    edit(row, field, value) {
+        row[field] = value;
+        this.state.checked = false;
+    }
+
+    async check() {
+        if (this.state.busy) return;
+        this.state.busy = true;
+        try {
+            const edits = Object.fromEntries(this.state.rows.map((row) => [String(row.id), {
+                shaft: row.shaft_input, thickness: row.thickness_input, coating: row.coating_input,
+            }]));
+            this.state.rows = await this.orm.call("pmk.metal.spec", "pmk_vent_move_preview",
+                [[this.props.specId], this.props.source, this.props.ids, edits]);
+            this.state.checked = !this.hasErrors;
+        } finally {
+            this.state.busy = false;
+        }
+    }
+
     async confirm() {
-        if (this.state.busy || this.hasErrors) {
+        if (this.state.busy || this.hasErrors || !this.state.checked) {
             return;
         }
         this.state.busy = true;
         try {
-            if ((await this.props.confirm(this.props.rows)) !== false) {
+            if ((await this.props.confirm(this.state.rows)) !== false) {
                 this.props.close();
             }
         } finally {
@@ -54,7 +77,7 @@ class VentMovePreview extends Component {
 
 export async function previewVentMove(env, specId, source, ids, confirm) {
     const rows = await env.services.orm.call("pmk.metal.spec", "pmk_vent_move_preview", [[specId], source, ids]);
-    env.services.dialog.add(VentMovePreview, { rows, confirm });
+    env.services.dialog.add(VentMovePreview, { rows, specId, source, ids, confirm });
 }
 
 // Поставить всем строкам списка одно значение — пачкой: промежуточные строки

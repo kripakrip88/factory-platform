@@ -12,7 +12,7 @@
           <!-- 28.10.2026: справа колонка «Итог» — служебные колонки уже, «Изделию» место. -->
           <col/><col style="width: 116px"/><col style="width: 68px"/><col style="width: 96px"/>
           <col style="width: 108px"/><col style="width: 116px"/>
-          <col t-if="canEdit" style="width: 160px"/>
+          <col t-if="canEdit" style="width: 184px"/>
         </colgroup>
         <thead t-if="summary.rows.length">
           <tr>
@@ -43,12 +43,6 @@
                   t-esc="row.price_unit ? money(row.price_unit) : 'нет цены'"/>
               <td class="text-end" t-esc="money(row.total)"/>
               <td t-if="canEdit" class="o_pmk_summary__move" t-on-click.stop="() => {}">
-                <span class="o_pmk_summary__acts">
-                  <button type="button" class="btn btn-link btn-sm" title="Копировать — копия встанет ниже"
-                          aria-label="Копировать" t-on-click="() => this.copyRow(row)"><i class="fa fa-clone"/></button>
-                  <button type="button" class="btn btn-link btn-sm o_pmk_summary__del" title="Удалить из расчёта"
-                          aria-label="Удалить" t-on-click="() => this.deleteRow(row)"><i class="fa fa-trash-o"/></button>
-                </span>
                 <select t-if="canMove(row)" class="form-select form-select-sm" aria-label="Перенести в"
                         t-on-change="(ev) => this.move(row, ev)">
                   <option value="">Перенести в…</option>
@@ -56,6 +50,16 @@
                     <option t-if="target.key !== row.source" t-att-value="target.key" t-esc="target.label"/>
                   </t>
                 </select>
+                <Dropdown>
+                  <button type="button" class="btn btn-sm btn-light o_pmk_summary__more"
+                          title="Действия с изделием" aria-label="Действия с изделием">
+                    <i class="fa fa-ellipsis-h" aria-hidden="true"/>
+                  </button>
+                  <t t-set-slot="content">
+                    <DropdownItem onSelected="() => this.copyRow(row)">Копировать</DropdownItem>
+                    <DropdownItem onSelected="() => this.deleteRow(row)">Удалить из расчёта</DropdownItem>
+                  </t>
+                </Dropdown>
               </td>
             </tr>
             <tr t-if="open[row.key]" class="o_pmk_summary__detail">
