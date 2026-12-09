@@ -9,7 +9,7 @@ from datetime import timedelta
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError
 
-from odoo.addons.pmk_sales_home.models.sales_home import plural
+from odoo.addons.pmk_sales_home.models.sales_home import MONTHS, WEEKDAYS, plural
 
 PRICE_STALE_DAYS = 14
 
@@ -36,6 +36,9 @@ class PmkRefHome(models.AbstractModel):
     @api.model
     def get_dashboard(self):
         today = fields.Date.context_today(self)
+        now = fields.Datetime.context_timestamp(self, fields.Datetime.now())
+        hello = "Доброе утро" if now.hour < 12 else ("Добрый день" if now.hour < 18 else "Добрый вечер")
+        first = (self.env.user.name or "").split()[0] if self.env.user.name else ""
         stale_before = today - timedelta(days=PRICE_STALE_DAYS)
 
         # ─── Партнёры и команда ─────────────────────────────────────────
@@ -255,7 +258,13 @@ class PmkRefHome(models.AbstractModel):
                 "cta": _("Проверить →"),
             })
 
-        return {"kpis": kpis, "groups": groups, "alerts": alerts}
+        return {
+            "hello": "%s, %s" % (hello, first) if first else hello,
+            "date": "%s, %d %s" % (WEEKDAYS[today.weekday()], today.day, MONTHS[today.month - 1]),
+            "kpis": kpis,
+            "groups": groups,
+            "alerts": alerts,
+        }
 
     @api.model
     def open_block(self, key):
