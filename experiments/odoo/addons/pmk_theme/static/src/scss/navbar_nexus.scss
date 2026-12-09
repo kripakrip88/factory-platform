@@ -319,6 +319,16 @@ header.o_navbar .o_menu_sections {
     }
   }
 
+  // 09.12.2026 (Антон): «Главная» открывается щелчком по вкладке раздела
+  // («Продажи», «Закупки», «Производство»), дублирующая кнопка во второй
+  // строке не нужна. Сами пункты меню в Odoo остаются — на них держится
+  // действие раздела.
+  .o_nav_entry[data-menu-xmlid="pmk_sales_home.menu_sales_home"],
+  .o_nav_entry[data-menu-xmlid="pmk_purchase_home.menu_purchase_home"],
+  .o_nav_entry[data-menu-xmlid="pmk_prod_home.menu_prod_home"] {
+    display: none !important;
+  }
+
   // ─── Текущий пункт ──────────────────────────────────────────────────────
   //
   // ТОЧКА, А НЕ ПЛАШКА И НЕ ПОДЧЁРКИВАНИЕ — решение по правилу nav-hierarchy:
