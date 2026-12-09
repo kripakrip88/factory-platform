@@ -130,12 +130,16 @@ class PmkRefHome(models.AbstractModel):
                 "level": "bad" if stale_suppliers else "ok",
             })
         if customers is not None or suppliers is not None:
-            total_p = (customers or 0) + (suppliers or 0)
+            c_cnt = customers or 0
+            s_cnt = suppliers or 0
             kpis.append({
                 "key": "customers",
                 "label": _("Контрагенты и поставщики"),
-                "value": fmt_int(total_p),
-                "sub": _("%s клиентов · %s поставщиков") % (fmt_int(customers or 0), fmt_int(suppliers or 0)),
+                "value": fmt_int(c_cnt + s_cnt),
+                "sub": "%s %s · %s %s" % (
+                    fmt_int(c_cnt), plural(c_cnt, "клиент", "клиента", "клиентов"),
+                    fmt_int(s_cnt), plural(s_cnt, "поставщик", "поставщика", "поставщиков"),
+                ),
                 "level": "",
             })
 
