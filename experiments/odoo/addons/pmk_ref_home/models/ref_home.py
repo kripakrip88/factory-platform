@@ -99,9 +99,7 @@ class PmkRefHome(models.AbstractModel):
         coatings = (paint_c or 0) + (dobor_c or 0) if (paint_c is not None or dobor_c is not None) else None
 
         # ─── Типовые изделия и правила ──────────────────────────────────
-        pending = self._safe_count("pmk.metal.pending", [("state", "=", "pending")])
-        if pending is None:
-            pending = self._safe_count("pmk.metal.pending")
+        pending = self._safe_count("pmk.metal.pending")
         opora_ref = self._safe_count("pmk.opora.ref")
         price_policy = self._safe_count("pmk.price.policy")
 
