@@ -21,7 +21,7 @@
                             <td t-if="row.error" colspan="4" class="text-danger" t-esc="row.error"/>
                             <t t-else="">
                                 <td class="text-nowrap"><t t-esc="row.length"/> × <t t-esc="row.width"/></td>
-                                <td t-esc="String(row.thickness).replace('.', ',')"/>
+                                <td t-esc="formatThickness(row.thickness)"/>
                                 <td t-esc="row.coating"/>
                                 <td t-esc="row.qty"/>
                             </t>

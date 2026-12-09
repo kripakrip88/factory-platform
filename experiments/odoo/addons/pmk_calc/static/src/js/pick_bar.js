@@ -33,6 +33,10 @@ class VentMovePreview extends Component {
         return this.props.rows.some((row) => row.error);
     }
 
+    formatThickness(value) {
+        return String(value).replace(".", ",");
+    }
+
     async confirm() {
         if (this.state.busy || this.hasErrors) {
             return;
