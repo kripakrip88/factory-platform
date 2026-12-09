@@ -124,6 +124,11 @@ $pmk-pipe-radius: 10px;
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   column-gap: 4px;
+  top: 0;
+  z-index: 5 !important;
+  background: #f3f3f3 !important;
+  padding-top: 8px !important;
+  margin-top: -8px;
   padding-bottom: 7px !important;
 
   > .o_kanban_header_title { display: contents; }
@@ -133,16 +138,21 @@ $pmk-pipe-radius: 10px;
     align-items: baseline;
     font-size: 13px !important;
     font-weight: 600 !important;
+    line-height: 1.25;
     min-width: 0;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
 
     > span:first-child {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      white-space: normal !important;
+      overflow: visible !important;
+      text-overflow: clip !important;
     }
     > span:last-child { font-size: 11.5px; font-weight: 500; color: #8a8f96; flex-shrink: 0; }
   }
   .o_group_config { grid-column: 2; grid-row: 1; }
+  &:not(:hover) .o_group_config { display: none !important; }
   .o_kanban_quick_add { grid-column: 3; grid-row: 1; }
   > .o_kanban_counter {
     grid-column: 1 / -1;
@@ -358,6 +368,7 @@ $pmk-pipe-radius: 10px;
 
 @media screen {
   body.o_nexus_dark .o_kanban_view.o_opportunity_kanban {
+    .o_kanban_header { background: #1f2227 !important; }
     .o_kanban_header .pmk-stage-bar { background: rgba(255, 255, 255, 0.12); }
     .o_kanban_header > .o_kanban_counter { color: #c9ccd2; }
 
