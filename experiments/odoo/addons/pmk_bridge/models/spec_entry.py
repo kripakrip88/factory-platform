@@ -23,14 +23,13 @@ from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
 QTY_RE = re.compile(r"(\d+)\s*шт\b")
-SIZE_RE = re.compile(r"(\d{2,5})\s*[хx×*]\s*(\d{2,5})")
 THICK_RE = re.compile(r"(?<![\d.,])(\d[.,]\d{1,2})\s*(?:мм)?(?![\d.,])")
 RAL_RE = re.compile(r"(?:рал|ral)\s*-?\s*(\d{4})\b")
 MM_RE = re.compile(r"(?<![\d.,])(\d{2,5})\s*мм\b")
 INT_RE = re.compile(r"(?<![\d.,хx×*])(\d{2,5})(?![\d.,хx×*])")
 ZINC_RE = re.compile(r"\b(цинк|оц\w*)\b")
 
-ROUTES = [("dobor", re.compile(r"^\s*дэ\b")), ("vent", re.compile(r"^\s*(зонт|вз)\b"))]
+ROUTES = [("dobor", re.compile(r"^\s*дэ\b")), ("vent", re.compile(r"^\s*(?:вентзонт|зонт|вз)\b"))]
 LABELS = {"metal": "Конструкции", "dobor": "Доборка", "vent": "Вентзонты"}
 
 
@@ -240,26 +239,14 @@ class MetalSpecEntry(models.Model):
 
     # ─── Вентзонты ──────────────────────────────────────────────────────
     def _pmk_entry_vent(self, text):
-        low = re.sub(r"^\s*(зонт|вз)\b", " ", _low(text))
-        qty, low = self._pmk_entry_qty(low)
-        m = SIZE_RE.search(low)
-        if not m:
-            raise UserError(_("нет размера шахты — допишите, например, «500х1000»"))
-        a, b = int(m.group(1)), int(m.group(2))
-        low = low[:m.start()] + " " + low[m.end():]
-        coating, low = self._pmk_entry_coating(low)
-        sheet, low = self._pmk_entry_sheet(low)
-        if not coating:
-            raise UserError(_("нет цвета — допишите, например, «8017» или «цинк»"))
+        qty, low = self._pmk_entry_qty(_low(text))
+        vals = self._pmk_vent_values({"name": low, "qty": qty, "price": 0.0}, [], require_coating=True)
         if not self.cat_vent:
             self.cat_vent = True
         order = self.vent_order_ids[:1] or self.env["pmk.vent.hood.order"].create(
             self._pmk_child_vals("pmk.vent.hood.order"))
-        vals = {"order_id": order.id, "width": min(a, b), "length": max(a, b), "qty": qty,
-                "coating_id": coating.id, "pmk_entry_text": text,
-                "sequence": max(order.line_ids.mapped("sequence") or [0]) + 10}
-        if sheet:
-            vals["sheet_id"] = sheet.id
+        vals.update(order_id=order.id, pmk_entry_text=text,
+                    sequence=max(order.line_ids.mapped("sequence") or [0]) + 10)
         return self.env["pmk.vent.hood"].create(vals)
 
     # ─── «Перенести в» ──────────────────────────────────────────────────
@@ -291,7 +278,7 @@ class MetalSpecEntry(models.Model):
     def _pmk_entry_source_more(self, kind, rid):
         raise UserError(_("Строка не найдена — обновите страницу."))
 
-    def pmk_summary_move(self, key, target):
+    def pmk_summary_move(self, key, target, vent_preview=None):
         """Перенести строку сводки в другую категорию: заводим там по набранному тексту, исходную
         удаляем. Не разобралось в новой категории — исходная остаётся, ответ с ошибкой."""
         self.ensure_one()
@@ -300,8 +287,16 @@ class MetalSpecEntry(models.Model):
         if target not in labels:
             raise UserError(_("Нет такой категории."))
         record, text = self._pmk_entry_source(key)
+        if target == "vent":
+            source = key.partition("-")[0]
+            try:
+                with self.env.cr.savepoint():
+                    self.pmk_bulk(source, "move", target, record.ids, vent_preview)
+            except (UserError, ValidationError) as error:
+                return {"error": str(error)}
+            return {"moved": labels[target]}
         body = re.sub(r"^\s*(дэ|зонт|вз|бф|болт)\b\s*", "", text, flags=re.I)
-        prefix = {"dobor": "дэ ", "vent": "зонт ", "bolt": "бф "}.get(target, "")
+        prefix = {"dobor": "дэ ", "bolt": "бф "}.get(target, "")
         error = self._pmk_entry_add(target, text if target == "metal" else prefix + body)
         if error:
             return {"error": error}

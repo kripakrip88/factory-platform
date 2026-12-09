@@ -18,6 +18,7 @@ import { _t } from "@web/core/l10n/translation";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { registry } from "@web/core/registry";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
+import { previewVentMove } from "@pmk_calc/js/pick_bar";
 
 const SOURCES = {
     metal: { label: "Конструкции", tab: "Конструкции" },
@@ -220,13 +221,20 @@ export class SpecSummaryField extends Component {
         if (!resId) {
             return;
         }
-        const res = await this.orm.call("pmk.metal.spec", "pmk_summary_move", [[resId], row.key, target]);
-        if (res.error) {
-            this.notification.add(_t("Не перенесено: %s", res.error), { type: "warning", sticky: true });
-        } else {
+        const move = async (preview = null) => {
+            const res = await this.orm.call("pmk.metal.spec", "pmk_summary_move", [[resId], row.key, target, preview]);
+            if (res.error) {
+                this.notification.add(_t("Не перенесено: %s", res.error), { type: "warning", sticky: true });
+                return false;
+            }
             this.notification.add(_t("Перенесено в «%s»", res.moved), { type: "success" });
+            await this._reload();
+        };
+        if (target === "vent") {
+            const [source, id] = row.key.split("-");
+            return previewVentMove(this.env, resId, source, [Number(id)], move);
         }
-        await this._reload();
+        return move();
     }
 
     get summary() {

@@ -1,5 +1,40 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
+    <t t-name="pmk_calc.VentMovePreview">
+        <Dialog title="'Перенос в вентзонты'" size="'lg'">
+            <p class="mb-2">Проверьте размеры шахт, металл и покрытие. Если к расчёту привязан черновик счёта, перенос может обновить его строки.</p>
+            <div class="table-responsive" style="max-height: 50vh;">
+                <table class="table table-sm align-middle mb-0">
+                    <thead><tr>
+                        <th>Исходная позиция</th>
+                        <th>Шахта, мм</th>
+                        <th>Лист, мм</th>
+                        <th>Покрытие</th>
+                        <th>Кол-во</th>
+                    </tr></thead>
+                    <tbody>
+                        <tr t-foreach="props.rows" t-as="row" t-key="row.id">
+                            <td>
+                                <span t-esc="row.name"/>
+                                <div t-if="row.notes and row.notes.length" class="text-warning small" t-esc="row.notes.join(' ')"/>
+                            </td>
+                            <td t-if="row.error" colspan="4" class="text-danger" t-esc="row.error"/>
+                            <t t-else="">
+                                <td class="text-nowrap"><t t-esc="row.length"/> × <t t-esc="row.width"/></td>
+                                <td t-esc="String(row.thickness).replace('.', ',')"/>
+                                <td t-esc="row.coating"/>
+                                <td t-esc="row.qty"/>
+                            </t>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-primary" t-att-disabled="hasErrors || state.busy" t-on-click="confirm">Перенести</button>
+                <button type="button" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="props.close">Отмена</button>
+            </t>
+        </Dialog>
+    </t>
     <!-- Действия над отмеченными — в строке заголовков таблицы, поверх названий
          колонок (js/pick_bar.js). .stop: щелчки не сортируют колонку. -->
     <t t-name="pmk_calc.PmkPickActions">

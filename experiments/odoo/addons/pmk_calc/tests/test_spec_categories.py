@@ -131,6 +131,42 @@ class TestSpecCategories(TransactionCase):
         self.assertNotEqual(copy.dobor_order_ids, spec.dobor_order_ids)
         self.assertEqual(copy.dobor_order_ids.line_ids.title, "Капельник")
 
+    def test_preview_invoice_hoods(self):
+        Spec = self.env["pmk.metal.spec"]
+        zinc = self.env["pmk.metal.sheet"].search([
+            ("sheet_type", "=", "Оцинкованный"), ("thickness_mm", "=", 0.55),
+        ], limit=1)
+        if not zinc:
+            self.env["pmk.metal.sheet"].create({"sheet_type": "Оцинкованный", "thickness_mm": 0.55})
+        spec = Spec.create({"product_ids": [
+            (0, 0, {"name": "Зонт 1650мм x 750мм (шахта: 1350мм x450мм) 0,55мм RAL8017", "qty": 2}),
+        ]})
+        product = spec.product_ids
+        preview = spec.pmk_vent_move_preview("metal", product.ids)
+        row = preview[0]
+        self.assertEqual((row["width"], row["length"], row["thickness"], row["qty"]), (450, 1350, 0.55, 2))
+        self.assertFalse(spec.vent_order_ids)
+        product.qty = 3
+        with self.assertRaisesRegex(Exception, "Позиции изменились"):
+            spec.pmk_bulk("metal", "move", "vent", product.ids, preview)
+        self.assertTrue(product.exists())
+        spec.pmk_bulk("metal", "move", "vent", product.ids, spec.pmk_vent_move_preview("metal", product.ids))
+        hood = spec.vent_order_ids.line_ids
+        self.assertEqual((hood.width, hood.length, hood.thickness, hood.qty, hood.coating_id.ral_code),
+                         (450, 1350, 0.55, 3, "8017"))
+
+    def test_preview_ambiguous_hood_keeps_source(self):
+        spec = self.env["pmk.metal.spec"].create({"product_ids": [
+            (0, 0, {"name": "Зонт 1650×750 / 1350×450 мм, RAL8017", "qty": 1}),
+        ]})
+        product = spec.product_ids
+        preview = spec.pmk_vent_move_preview("metal", product.ids)
+        self.assertIn("размера шахты", preview[0]["error"])
+        with self.assertRaisesRegex(Exception, "размера шахты"):
+            spec.pmk_bulk("metal", "move", "vent", product.ids, preview)
+        self.assertTrue(product.exists())
+        self.assertFalse(spec.vent_order_ids)
+
     def test_pick_all_and_copy(self):
         """«Выбрать всё» / «Снять выбор»; «Копировать» изделие с деталями (13.10.2026)."""
         spec = self.env["pmk.metal.spec"].create({"product_ids": [

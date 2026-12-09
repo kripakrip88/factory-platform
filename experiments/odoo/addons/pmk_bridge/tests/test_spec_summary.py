@@ -179,6 +179,23 @@ class TestSpecSummary(TransactionCase):
         with self.assertRaises(Exception):
             spec.pmk_summary_move("metal-%s" % spec.product_ids[:1].id, "vent")
 
+    def test_hood_invoice_format_quick_entry_and_summary_move(self):
+        self._zinc(0.65)
+        text = "Зонт 1650мм x 750мм (шахта: 1350мм x450мм) 0,65мм RAL8017"
+        spec = self.env["pmk.metal.spec"].create({"product_ids": [
+            Command.create({"name": text, "qty": 2, "price_customer_unit": 4200}),
+        ]})
+        product = spec.product_ids
+        preview = spec.pmk_vent_move_preview("metal", product.ids)
+        self.assertEqual(spec.pmk_summary_move(f"metal-{product.id}", "vent", preview), {"moved": "Вентзонты"})
+        hood = spec.vent_line_ids
+        self.assertEqual((hood.width, hood.length, hood.thickness, hood.qty, hood.price_unit),
+                         (450, 1350, 0.65, 2, 4200))
+        self.assertEqual(spec.pmk_summary_add([text + " 3шт"])["added"], {"Вентзонты": 1})
+        quick_hood = spec.vent_line_ids - hood
+        self.assertEqual((quick_hood.width, quick_hood.length, quick_hood.thickness, quick_hood.qty,
+                          quick_hood.coating_id.ral_code), (450, 1350, 0.65, 3, "8017"))
+
     def test_summary_order_copy_delete(self):
         """№312: перетащить (сквозной порядок), копировать, удалить — из сводки."""
         spec = self._spec()

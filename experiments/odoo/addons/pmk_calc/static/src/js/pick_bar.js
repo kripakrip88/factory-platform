@@ -12,12 +12,46 @@
 //
 // Новый калькулятор — строка в TARGETS и ветки на сервере (spec_move.py).
 
-import { Component, toRaw } from "@odoo/owl";
+import { Component, toRaw, useState } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { useService } from "@web/core/utils/hooks";
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
+import { Dialog } from "@web/core/dialog/dialog";
+
+class VentMovePreview extends Component {
+    static template = "pmk_calc.VentMovePreview";
+    static components = { Dialog };
+    static props = { rows: Array, confirm: Function, close: Function };
+
+    setup() {
+        this.state = useState({ busy: false });
+    }
+
+    get hasErrors() {
+        return this.props.rows.some((row) => row.error);
+    }
+
+    async confirm() {
+        if (this.state.busy || this.hasErrors) {
+            return;
+        }
+        this.state.busy = true;
+        try {
+            if ((await this.props.confirm(this.props.rows)) !== false) {
+                this.props.close();
+            }
+        } finally {
+            this.state.busy = false;
+        }
+    }
+}
+
+export async function previewVentMove(env, specId, source, ids, confirm) {
+    const rows = await env.services.orm.call("pmk.metal.spec", "pmk_vent_move_preview", [[specId], source, ids]);
+    env.services.dialog.add(VentMovePreview, { rows, confirm });
+}
 
 // Поставить всем строкам списка одно значение — пачкой: промежуточные строки
 // без пересчёта с сервером, последняя — обычным update (счётчик «Отмечено»).
@@ -89,8 +123,15 @@ export class PmkPickActions extends Component {
             this.notification.add(_t("Отметьте строки галочкой."), { type: "warning" });
             return;
         }
-        await this.orm.call("pmk.metal.spec", "pmk_bulk", [[record.resId], this.props.source, action, target, ids]);
-        await record.load();
+        const source = this.props.source;
+        const move = async (preview = null) => {
+            await this.orm.call("pmk.metal.spec", "pmk_bulk", [[record.resId], source, action, target, ids, preview]);
+            await record.load();
+        };
+        if (action === "move" && target === "vent") {
+            return previewVentMove(this.env, record.resId, source, ids, move);
+        }
+        return move();
     }
 
     confirmDelete() {
