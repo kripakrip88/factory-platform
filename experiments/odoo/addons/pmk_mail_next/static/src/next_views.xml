@@ -85,8 +85,24 @@
         </xpath>
     </t>
 
+    <!-- Дерево папок новой почты: кнопка сворачивания/разворачивания в самом низу меню. -->
+    <t t-name="pmk_mail_next.FolderTree"
+       t-inherit="mail_client.FolderTree"
+       t-inherit-mode="primary">
+        <xpath expr="//div[hasclass('o_mail_client_folders')]" position="inside">
+            <button t-if="props.onToggleFolders and !props.drawer" type="button"
+                    class="o_mail_client_folder pmk-next-fold-toggle btn btn-link"
+                    t-att-title="props.rail ? 'Развернуть папки' : 'Свернуть папки'"
+                    t-att-aria-label="props.rail ? 'Развернуть папки' : 'Свернуть папки'"
+                    t-on-click="() => props.onToggleFolders()">
+                <i class="fa fa-fw" t-att-class="props.rail ? 'fa-angle-double-right' : 'fa-angle-double-left'" aria-hidden="true"/>
+                <span t-if="!props.rail" class="ms-2">Свернуть</span>
+            </button>
+        </xpath>
+    </t>
+
     <!-- Корень почты: метка pmk-next — по ней рамки (next.scss) действуют
-         только на новую почту. -->
+         только на новую почту. Выпадашка ящиков и все кнопки — в одной строке подменю. -->
     <t t-name="pmk_mail_next.Inbox"
        t-inherit="mail_client.Inbox"
        t-inherit-mode="primary">
@@ -94,15 +110,32 @@
             <attribute name="class" add="pmk-next" separator=" "/>
         </xpath>
         <xpath expr="//button[hasclass('o_mail_client_folders_toggle')]" position="replace">
-            <button type="button" class="btn btn-light btn-sm o_mail_client_folders_toggle pmk-next-rail-btn"
-                    t-att-title="folderRail ? 'Развернуть папки' : 'Свернуть папки'"
-                    t-att-aria-label="folderRail ? 'Развернуть папки' : 'Свернуть папки'"
+            <button t-if="isPhone" type="button" class="btn btn-light btn-sm o_mail_client_folders_toggle"
+                    t-att-title="sidebarTitle" t-att-aria-label="sidebarTitle"
                     t-on-click="() => this.toggleFolders()">
-                <i class="fa" t-att-class="folderRail ? 'fa-indent' : 'fa-dedent'" aria-hidden="true"/>
+                <i class="fa" t-att-class="sidebarIcon" aria-hidden="true"/>
             </button>
+            <Dropdown t-if="state.accounts.length > 1" position="'bottom-start'" menuClass="'pmk-next-box-menu'">
+                <button type="button" class="btn btn-sm pmk-next-box-btn">
+                    <i class="fa fa-envelope-o" aria-hidden="true"/>
+                    <span class="text-truncate" t-esc="nextAccountLabel(nextCurrentAccount)"/>
+                    <i class="fa fa-angle-down pmk-next-box-caret" aria-hidden="true"/>
+                </button>
+                <t t-set-slot="content">
+                    <DropdownItem t-foreach="state.accounts" t-as="acc" t-key="acc.id"
+                                  class="(acc.email || '').trim().toLowerCase() === nextMailboxEmail ? 'active' : ''"
+                                  onSelected="() => this.onSelectMailbox(acc)">
+                        <i class="fa fa-fw fa-check me-2"
+                           t-att-class="(acc.email || '').trim().toLowerCase() === nextMailboxEmail ? '' : 'opacity-0'"
+                           aria-hidden="true"/>
+                        <t t-esc="nextAccountLabel(acc)"/>
+                    </DropdownItem>
+                </t>
+            </Dropdown>
         </xpath>
         <xpath expr="//FolderTree" position="attributes">
             <attribute name="accounts">nextVisibleAccounts</attribute>
+            <attribute name="onToggleFolders">() => this.toggleFolders()</attribute>
         </xpath>
     </t>
 

@@ -324,6 +324,12 @@ export class NextMessageList extends MessageList {
 // показываем только его папки и не даём свернуть единственный ящик.
 // ---------------------------------------------------------------------------
 export class NextFolderTree extends FolderTree {
+    static template = "pmk_mail_next.FolderTree";
+    static props = {
+        ...FolderTree.props,
+        onToggleFolders: { type: Function, optional: true },
+    };
+
     isCollapsed(accountId) {
         if (this.props.accounts.length === 1) {
             return false;
@@ -347,10 +353,53 @@ export class NextMailInbox extends MailClientInbox {
     setup() {
         super.setup();
         this.orm = nextOrm(this.orm);
+        this.state.selectedMailbox = "";
     }
 
     get nextMailboxEmail() {
-        return (this.props.action?.params?.pmk_mailbox || "").trim().toLowerCase();
+        return (
+            this.state.selectedMailbox
+            || this.props.action?.params?.pmk_mailbox
+            || this.activeAccount?.email
+            || ""
+        ).trim().toLowerCase();
+    }
+
+    get nextCurrentAccount() {
+        const target = this.nextMailboxEmail;
+        const accounts = this.state.accounts || [];
+        return (
+            accounts.find((a) => (a.email || "").trim().toLowerCase() === target)
+            || this.activeAccount
+            || accounts[0]
+            || null
+        );
+    }
+
+    nextAccountLabel(account) {
+        if (!account) {
+            return "Почта";
+        }
+        const email = (account.email || "").trim().toLowerCase();
+        if (email === "pmkpark@mail.ru") {
+            return "Заявки · pmkpark@mail.ru";
+        }
+        if (email === "zakaz@pmkpark.ru") {
+            return "Закупки · zakaz@pmkpark.ru";
+        }
+        return account.name || account.email || "Почта";
+    }
+
+    async onSelectMailbox(account) {
+        if (!account) {
+            return;
+        }
+        this.state.selectedMailbox = (account.email || "").trim().toLowerCase();
+        const folders = account.folders || [];
+        const inbox = folders.find((f) => f.role === "inbox") || folders[0];
+        if (inbox) {
+            await this.onSelectFolder(inbox.id);
+        }
     }
 
     get nextVisibleAccounts() {

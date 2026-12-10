@@ -15,12 +15,66 @@
 // фоне, внизу рамка ответа.
 $pmk-next-r: 18px;
 
+// Когда открыта новая почта — прячем пустую вторую строку подменю Odoo,
+// потому что переключение ящиков (выпадашкой), «Написать», поиск и фильтры
+// переехали прямо в эту единую строку подменю (.o_mail_client_topbar).
+body:has(.o_mail_client.pmk-next) header.o_navbar .o_menu_sections {
+    display: none !important;
+}
+
 .o_mail_client.pmk-next {
     --pmk-next-page: #f3f3f3;
     background-color: var(--pmk-next-page);
 
     > .o_mail_client_topbar {
-        background-color: transparent;
+        margin: 4px 8px 0;
+        padding: 5px 10px !important;
+        background-color: var(--mc-panel-bg) !important;
+        border: 1px solid var(--mc-border);
+        border-radius: 12px;
+        gap: 6px !important;
+
+        // Убираем тяжёлую чёрную заливку у «Написать» — спокойная светлая кнопка.
+        > button.btn-primary {
+            background-color: var(--mc-panel-bg) !important;
+            color: inherit !important;
+            border: 1px solid var(--mc-border) !important;
+            box-shadow: none !important;
+            border-radius: 9px;
+            font-weight: 500;
+            padding: 4px 11px;
+
+            &:hover {
+                background-color: var(--mc-hover-bg) !important;
+                border-color: var(--#{$prefix}secondary-color) !important;
+            }
+        }
+    }
+
+    // Выпадашка переключения почтовых ящиков в строке подменю.
+    .pmk-next-box-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        max-width: 240px;
+        padding: 4px 10px;
+        border: 1px solid var(--mc-border);
+        border-radius: 9px;
+        background-color: var(--mc-hover-bg);
+        color: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+
+        &:hover {
+            border-color: var(--#{$prefix}secondary-color);
+        }
+
+        .pmk-next-box-caret {
+            color: var(--#{$prefix}secondary-color);
+            font-size: 12px;
+            margin-left: 2px;
+        }
     }
 
     .o_mail_client_body {
@@ -48,6 +102,43 @@ $pmk-next-r: 18px;
         background-color: var(--mc-panel-bg);
         padding: 6px 14px !important;
         min-height: 0;
+
+        // Мягкая стрелка возврата к списку — как ghost-кнопка ← в документах.
+        .o_mail_client_back {
+            border: 0 !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            color: var(--#{$prefix}secondary-color);
+            width: 28px;
+            height: 28px;
+            padding: 0;
+            margin-right: 4px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color .12s ease, color .12s ease;
+
+            &:hover {
+                background-color: var(--mc-hover-bg) !important;
+                color: inherit;
+            }
+        }
+
+        // Убираем чёрную заливку у «В работу» — спокойная светлая кнопка с рамкой.
+        .btn-primary {
+            background-color: var(--mc-panel-bg) !important;
+            color: inherit !important;
+            border: 1px solid var(--mc-border) !important;
+            box-shadow: none !important;
+            border-radius: 9px;
+            font-weight: 500;
+
+            &:hover {
+                background-color: var(--mc-hover-bg) !important;
+                border-color: var(--#{$prefix}secondary-color) !important;
+            }
+        }
     }
 
     // Есть строка сделки — она продолжает рамку панели плотно и компактно.
@@ -198,31 +289,16 @@ $pmk-next-r: 18px;
         }
     }
 
-    // Кнопка сворачивания/разворачивания бокового меню папок в топбаре.
-    .pmk-next-rail-btn {
-        width: 32px;
-        height: 32px;
-        padding: 0;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        border: 1px solid var(--mc-border);
-        border-radius: 10px;
-        background-color: var(--mc-panel-bg);
-        color: var(--#{$prefix}secondary-color);
-
-        &:hover {
-            color: inherit;
-            background-color: var(--mc-hover-bg);
-        }
+    // Левое меню папок — flex-колонка, чтобы кнопка сворачивания прижималась к низу.
+    .o_mail_client_folders {
+        display: flex;
+        flex-direction: column;
     }
 
     // Узкий режим бокового меню (rail — иконки + бейджи).
     .o_mail_client_folders.o_mail_client_rail {
         width: 56px;
         padding: 8px 6px;
-        display: flex;
-        flex-direction: column;
         align-items: center;
         gap: 4px;
 
@@ -254,11 +330,41 @@ $pmk-next-r: 18px;
             }
 
             .o_mail_client_rail_badge {
-                background-color: #1f2328 !important;
-                color: #fff !important;
+                background-color: rgba(22, 25, 28, .14) !important;
+                color: inherit !important;
                 font-size: 10px;
                 padding: 2px 5px;
             }
+        }
+
+        .pmk-next-fold-toggle {
+            margin-top: auto;
+            width: 40px;
+            height: 36px;
+            padding: 0 !important;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            color: var(--#{$prefix}secondary-color);
+        }
+    }
+
+    // Кнопка сворачивания внизу развёрнутого бокового меню.
+    .o_mail_client_folders:not(.o_mail_client_rail) .pmk-next-fold-toggle {
+        margin-top: auto;
+        padding: 7px 10px !important;
+        border-top: 1px solid var(--mc-border);
+        border-radius: 8px;
+        color: var(--#{$prefix}secondary-color);
+        font-size: 12.5px;
+        display: flex;
+        align-items: center;
+        text-decoration: none;
+
+        &:hover {
+            color: inherit;
+            background-color: var(--mc-hover-bg);
         }
     }
 
