@@ -61,9 +61,11 @@ export class PmkAiPanel extends Component {
         this.state = useState({
             open: false, busy: false, items: [], status: null, text: "", context: null, top: 46,
             threadId: false, threadName: "", threads: [], showList: false,
+            files: [], dragging: false, fileError: "",
         });
         this.input = useRef("input");
         this.list = useRef("list");
+        this.fileInput = useRef("fileInput");
         this.loaded = false;
     }
 
@@ -175,18 +177,101 @@ export class PmkAiPanel extends Component {
         this.scrollDown();
     }
 
+    pickFiles() {
+        if (this.state.busy || !this.fileInput.el) return;
+        this.fileInput.el.click();
+    }
+
+    onFileInput(ev) {
+        this.addFiles(ev.target.files);
+        ev.target.value = "";
+    }
+
+    onDragOver(ev) {
+        if (ev.dataTransfer && Array.from(ev.dataTransfer.types || []).includes("Files")) {
+            ev.preventDefault();
+            this.state.dragging = true;
+        }
+    }
+
+    onDragLeave(ev) {
+        if (!ev.currentTarget.contains(ev.relatedTarget)) {
+            this.state.dragging = false;
+        }
+    }
+
+    onDrop(ev) {
+        ev.preventDefault();
+        this.state.dragging = false;
+        if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length) {
+            this.addFiles(ev.dataTransfer.files);
+        }
+    }
+
+    onPaste(ev) {
+        const files = ev.clipboardData && ev.clipboardData.files;
+        if (files && files.length) {
+            ev.preventDefault();
+            this.addFiles(files);
+        }
+    }
+
+    addFiles(fileList) {
+        const list = Array.from(fileList || []);
+        if (!list.length) return;
+        this.state.fileError = "";
+        for (const f of list) {
+            if (this.state.files.length >= 5) {
+                this.state.fileError = "Максимум 5 файлов за раз.";
+                break;
+            }
+            if (f.size > 15 * 1024 * 1024) {
+                this.state.fileError = `Файл «${f.name}» больше 15 МБ.`;
+                continue;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+                const res = String(reader.result || "");
+                const idx = res.indexOf(",");
+                const data = idx >= 0 ? res.slice(idx + 1) : res;
+                if (!data) return;
+                this.state.files.push({
+                    name: f.name || "файл",
+                    kb: Math.max(Math.round(f.size / 1024), 1),
+                    data,
+                });
+            };
+            reader.readAsDataURL(f);
+        }
+    }
+
+    removeFile(idx) {
+        this.state.files.splice(idx, 1);
+        this.state.fileError = "";
+    }
+
     async send(text) {
-        const question = (text || this.state.text || "").trim();
-        if (!question || this.state.busy) return;
+        const rawText = (text || this.state.text || "").trim();
+        const staged = this.state.files.slice();
+        if ((!rawText && !staged.length) || this.state.busy) return;
+        const question = rawText || `Разбери прикреплённые файлы: ${staged.map((f) => f.name).join(", ")}`;
         this.state.text = "";
+        this.state.files = [];
+        this.state.fileError = "";
         if (this.input.el) this.input.el.value = "";   // t-model не сбрасывает поле, если вид не менялся
         this.state.context = this.currentContext();
-        this.state.items.push({ role: "user", text: question });
+        const uItem = { role: "user", text: question };
+        if (staged.length) uItem.files = staged.map((f) => ({ name: f.name, kb: f.kb }));
+        this.state.items.push(uItem);
         this.scrollDown();
         try {
             // Вопрос — в очередь диалога, ответ готовит фоновый процесс (правило «не тормозить
             // систему»): страница не держит процесс Odoo, а раз в 1,5 с спрашивает, готово ли.
-            const queued = await this.orm.call("pmk.ai.chat", "ask", [question, this.state.threadId, this.state.context]);
+            const payloadFiles = staged.map((f) => ({ name: f.name, data: f.data }));
+            const args = payloadFiles.length
+                ? [question, this.state.threadId, this.state.context, payloadFiles]
+                : [question, this.state.threadId, this.state.context];
+            const queued = await this.orm.call("pmk.ai.chat", "ask", args);
             this.state.status = queued.status || this.state.status;
             if (queued.error) {
                 this.state.items.push({ role: "assistant", text: queued.error, error: true });

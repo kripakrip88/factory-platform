@@ -5,7 +5,9 @@
     <div class="o_pmk_ai">
       <button type="button" class="o_pmk_ai__btn" t-att-class="{ 'o_pmk_ai__btn--on': state.open }"
               title="Ассистент" aria-label="Ассистент" t-on-click="toggle">✦</button>
-      <div t-if="state.open" class="o_pmk_ai__pan" role="dialog" aria-label="Ассистент" t-att-style="'top:' + state.top + 'px'">
+      <div t-if="state.open" class="o_pmk_ai__pan" t-att-class="{ 'o_pmk_ai__pan--drop': state.dragging }"
+           role="dialog" aria-label="Ассистент" t-att-style="'top:' + state.top + 'px'"
+           t-on-dragover="onDragOver" t-on-dragleave="onDragLeave" t-on-drop="onDrop">
         <div class="o_pmk_ai__hd">
           <b t-esc="state.threadName or 'Новый диалог'"/>
           <button type="button" class="btn btn-link btn-sm" title="Мои диалоги" t-on-click="toggleList"><i class="fa fa-list"/></button>
@@ -24,11 +26,19 @@
         </div>
         <div class="o_pmk_ai__list" t-ref="list" t-on-click="onClickAnswer">
           <div t-if="!state.items.length" class="o_pmk_ai__hint">
-            Спросите про открытый документ или найдите нужное: «почему маржа минус?», «что по сделке с ДальСтрой?»,
-            «у кого дешевле уголок 63×5?», «какие заказы ждут металл?». Ассистент только читает — ничего не меняет сам.
+            Спросите про открытый документ или прикрепите файл (скрепка, перетаскивание или Ctrl+V):
+            «заполни спецификацию по файлу», «почему маржа минус?», «у кого дешевле уголок 63×5?».
+            Любые изменения в системе — только после вашего нажатия «Выполнить».
           </div>
           <t t-foreach="state.items" t-as="item" t-key="item_index">
-            <div t-if="item.role === 'user'" class="o_pmk_ai__q" t-esc="item.text"/>
+            <div t-if="item.role === 'user'" class="o_pmk_ai__q">
+              <div t-if="item.files and item.files.length" class="o_pmk_ai__qfiles">
+                <span t-foreach="item.files" t-as="f" t-key="f_index" class="o_pmk_ai__chip">
+                  <i class="fa fa-paperclip"/> <t t-esc="f.name"/>
+                </span>
+              </div>
+              <t t-esc="item.text"/>
+            </div>
             <div t-elif="item.pending" class="o_pmk_ai__a o_pmk_ai__typing" t-esc="item.note || 'Думаю… ответ занимает 10–60 секунд'"/>
             <div t-elif="item.error" class="o_pmk_ai__a o_pmk_ai__a--err" t-esc="item.text"/>
             <div t-else="" class="o_pmk_ai__a">
@@ -47,14 +57,28 @@
           </t>
 
         </div>
+        <div t-if="state.files.length or state.fileError" class="o_pmk_ai__staged">
+          <span t-foreach="state.files" t-as="f" t-key="f_index" class="o_pmk_ai__chip">
+            <i class="fa fa-paperclip"/>
+            <span class="o_pmk_ai__chip_n" t-esc="f.name"/>
+            <span class="o_pmk_ai__chip_s"><t t-esc="f.kb"/> КБ</span>
+            <button type="button" class="o_pmk_ai__chip_x" title="Убрать" t-on-click="() => this.removeFile(f_index)">×</button>
+          </span>
+          <span t-if="state.fileError" class="o_pmk_ai__ferr" t-esc="state.fileError"/>
+        </div>
         <div class="o_pmk_ai__inp">
-          <textarea t-ref="input" rows="2" placeholder="Вопрос… (Enter — отправить)" t-model="state.text"
-                    t-on-keydown="onKey" t-att-disabled="state.busy"/>
+          <input type="file" t-ref="fileInput" class="d-none" multiple="1"
+                 accept=".pdf,.xls,.xlsx,.doc,.docx,.csv,.txt,.png,.jpg,.jpeg,.webp"
+                 t-on-change="onFileInput"/>
+          <button type="button" class="btn btn-light btn-sm o_pmk_ai__clip" title="Прикрепить файл (PDF, Excel, Word, фото)"
+                  t-on-click="pickFiles" t-att-disabled="state.busy"><i class="fa fa-paperclip"/></button>
+          <textarea t-ref="input" rows="2" placeholder="Вопрос или файл… (Enter — отправить)" t-model="state.text"
+                    t-on-keydown="onKey" t-on-paste="onPaste" t-att-disabled="state.busy"/>
           <button type="button" class="btn btn-primary btn-sm" t-on-click="() => this.send()" t-att-disabled="state.busy">→</button>
         </div>
         <div class="o_pmk_ai__foot">
           <t t-if="state.status and !state.status.configured">Ключ API не задан — «Настройки → Ассистент».</t>
-          <t t-else=""><t t-esc="usageText"/> · только чтение, ничего не меняет сам</t>
+          <t t-else=""><t t-esc="usageText"/> · действия с подтверждением</t>
         </div>
       </div>
     </div>

@@ -38,15 +38,21 @@ ACTIONS_RULES = """
 
 ## Действия (карточки с подтверждением)
 Создавать и менять сам ты НЕ можешь. Можешь подготовить карточку «Сделаю: …» инструментами
-propose_deal (сделка и контрагент из письма) и propose_konstr (расчёт «Конструкции» в сделке по
-спецификации из её файла). Карточка показывается человеку с кнопкой «Выполнить» — пока он не нажал,
-ничего не сделано: так и пиши («подготовил карточку — нажмите «Выполнить»»), не «создал».
+propose_deal (сделка и контрагент из письма) и propose_konstr (расчёт «Конструкции» по спецификации
+из файла чата, сделки или расчёта). Карточка показывается человеку с кнопкой «Выполнить» — пока он не
+нажал, ничего не сделано: так и пиши («подготовил карточку — нажмите «Выполнить»»), не «создал».
 - Письмо ищи find_letters (по отправителю — имя или адрес, по теме), читай read_letter. Открыто письмо
   в почте — оно в «Открыт документ», искать не нужно.
 - ИНН клиента бери из письма или подписи (10 или 12 цифр); нет ИНН — контрагента не заводим, сделка
   будет с организацией текстом. Контактное лицо — человек из подписи.
-- Для расчёта: файлы сделки — deal_files, нужный файл — в propose_konstr. Один файл — одна карточка.
-  Из нескольких файлов бери спецификацию (в имени «спецификация», «ведомость», «КМД»), не чертёж.
+- Если человек прикрепил файл прямо в чат (раздел «Файлы, прикреплённые в чате»):
+  • просит заполнить спецификацию/конструкции — вызывай propose_konstr с attachment_id этого файла:
+    – если в «Открыт документ» открыт расчёт pmk.metal.spec — передай его id в spec_id (дозаполнит его);
+    – если открыта сделка crm.lead — передай её id в deal_id (создаст расчёт в сделке);
+    – если ни расчёт, ни сделка не открыты — передай только attachment_id (создаст новый расчёт).
+  • просто задаёт вопрос по содержимому файла — прочитай его инструментом read_chat_file.
+- Для расчёта из сделки без файла в чате: файлы сделки — deal_files, нужный файл — в propose_konstr.
+  Один файл — одна карточка. Из нескольких файлов бери спецификацию («спецификация», «ведомость», «КМД»).
   Разбор файла не удался — так и скажи и предложи повторить; другой файл без спроса не подставляй.
 - После карточки коротко скажи, что в ней и что проверить. Не повторяй её строки целиком.
 """
@@ -117,6 +123,10 @@ class PmkAiChatActions(models.AbstractModel):
             {"name": "deal_files",
              "description": "Файлы сделки (вложения писем в сделке и прикреплённые): id, имя, размер.",
              "input_schema": {"type": "object", "properties": {"deal_id": {"type": "integer"}}, "required": ["deal_id"]}},
+            {"name": "read_chat_file",
+             "description": "Прочитать текст файла, прикреплённого в чат (Excel, Word, CSV, PDF с текстом), по его id.",
+             "input_schema": {"type": "object", "properties": {"attachment_id": {"type": "integer"}},
+                              "required": ["attachment_id"]}},
             {"name": "propose_deal",
              "description": "Карточка «завести сделку из письма»: контрагент (по ИНН — из справочника, или найденный в "
                             "базе), контактное лицо, сделка, письмо с файлами — в сделку. Выполняет человек.",
@@ -129,19 +139,21 @@ class PmkAiChatActions(models.AbstractModel):
                  "phone": {"type": "string"}},
                  "required": ["letter_id", "title"]}},
             {"name": "propose_konstr",
-             "description": "Карточка «расчёт „Конструкции“ по спецификации из файла сделки»: файл разбирается в "
-                            "изделия и детали (Excel, PDF, скан). Выполняет человек.",
+             "description": "Карточка «заполнить „Конструкции“ по спецификации» (Excel, PDF, скан, фото): "
+                            "дозаполняет открытый расчёт (spec_id), создаёт новый в сделке (deal_id) или новый "
+                            "отдельный расчёт. Выполняет человек.",
              "input_schema": {"type": "object", "properties": {
-                 "deal_id": {"type": "integer"},
-                 "attachment_id": {"type": "integer", "description": "id файла из deal_files"},
-                 "hint": {"type": "string", "description": "Уточнение человека: какие листы/изделия брать"}},
-                 "required": ["deal_id", "attachment_id"]}},
+                 "attachment_id": {"type": "integer", "description": "id файла из чата или из deal_files"},
+                 "spec_id": {"type": "integer", "description": "id открытого расчёта pmk.metal.spec (если заполняем существующий)"},
+                 "deal_id": {"type": "integer", "description": "id сделки crm.lead (если создаём новый расчёт в сделке)"},
+                 "hint": {"type": "string", "description": "Уточнение человека: какие листы/изделия/кол-во брать"}},
+                 "required": ["attachment_id"]}},
         ]
 
     def _run_tool(self, name, args):
         handlers = {"find_letters": self._tool_letters, "read_letter": self._tool_read_letter,
-                    "deal_files": self._tool_deal_files, "propose_deal": self._tool_propose_deal,
-                    "propose_konstr": self._tool_propose_konstr}
+                    "deal_files": self._tool_deal_files, "read_chat_file": self._tool_read_chat_file,
+                    "propose_deal": self._tool_propose_deal, "propose_konstr": self._tool_propose_konstr}
         if name not in handlers:
             return super()._run_tool(name, args)
         try:
@@ -194,13 +206,60 @@ class PmkAiChatActions(models.AbstractModel):
         row.update({"кому": msg.email_to or "", "текст": body[:BODY_CHARS] + ("…" if len(body) > BODY_CHARS else "")})
         return row
 
-    # ─── файлы сделки ───────────────────────────────────────────────────
+    # ─── файлы сделки и чата ────────────────────────────────────────────
     def _deal(self, deal_id):
         deal = self.env["crm.lead"].browse(int(deal_id or 0)).exists()
         if not deal:
             raise UserError(_("Сделка не найдена."))
         deal.check_access("read")
         return deal
+
+    def _spec(self, spec_id):
+        spec = self.env["pmk.metal.spec"].browse(int(spec_id or 0)).exists()
+        if not spec:
+            raise UserError(_("Расчёт не найден."))
+        spec.check_access("read")
+        return spec
+
+    def _accessible_attachment(self, attachment_id, deal=None, spec=None):
+        """Файл из чата пользователя, из сделки или из расчёта — с проверкой прав."""
+        att = self.env["ir.attachment"].sudo().browse(int(attachment_id or 0)).exists()
+        if not att:
+            raise UserError(_("Файл не найден."))
+        if att.res_model == "pmk.ai.request":
+            req = self.env["pmk.ai.request"].sudo().browse(att.res_id).exists()
+            if not req or req.user_id != self.env.user:
+                raise AccessError(_("Нет доступа к файлу."))
+            return att
+        if att.res_model == "crm.lead":
+            if deal and att.res_id != deal.id:
+                raise UserError(_("Это не файл этой сделки — возьми id из deal_files."))
+            self._deal(att.res_id)
+            return att
+        if att.res_model == "pmk.metal.spec":
+            if spec and att.res_id != spec.id:
+                raise UserError(_("Это не файл этого расчёта."))
+            self._spec(att.res_id)
+            return att
+        att_user = self.env["ir.attachment"].browse(att.id)
+        att_user.check_access("read")
+        return att
+
+    def _tool_read_chat_file(self, args):
+        att = self._accessible_attachment(args.get("attachment_id"))
+        blob = base64.b64decode(att.datas or b"")
+        if not blob:
+            return {"ошибка": "файл пустой"}
+        blocks, notes = parts.build([(att.name or "file", blob)])
+        texts = [b.get("text") or "" for b in blocks if b.get("type") == "text" and b.get("text")]
+        has_visual = any(b.get("type") in ("image", "document") for b in blocks)
+        if texts:
+            joined = "\n\n".join(texts)
+            return {"файл": att.name, "примечания": notes, "текст": joined[:15000] + ("…" if len(joined) > 15000 else "")}
+        if has_visual:
+            return {"файл": att.name, "примечания": notes,
+                    "результат": "это скан или изображение без текстового слоя — для разбора спецификации вызови propose_konstr с этим attachment_id"}
+        return {"файл": att.name, "ошибка": "не удалось прочитать файл: %s" % ("; ".join(notes) or att.name)}
 
     def _deal_attachments(self, deal):
         return self.env["ir.attachment"].search(
@@ -299,16 +358,19 @@ class PmkAiChatActions(models.AbstractModel):
 
     # ─── карточка: расчёт «Конструкции» по спецификации ──────────────────
     def _tool_propose_konstr(self, args):
-        deal = self._deal(args.get("deal_id"))
-        att = self.env["ir.attachment"].browse(int(args.get("attachment_id") or 0)).exists()
-        if not att or att.res_model != "crm.lead" or att.res_id != deal.id:
-            return {"ошибка": "это не файл этой сделки — возьми id из deal_files"}
-        att.check_access("read")
+        spec = self._spec(args.get("spec_id")) if args.get("spec_id") else False
+        deal = self._deal(args.get("deal_id")) if (args.get("deal_id") and not spec) else False
+        att = self._accessible_attachment(args.get("attachment_id"), deal=deal, spec=spec)
         blob = base64.b64decode(att.datas or b"")
         if not blob:
             return {"ошибка": "файл пустой"}
         # Сколько изделий — часто только в заявке («блоки Бб1 30 компл.»), в самой спецификации нет.
-        hint = "; ".join(x for x in ((args.get("hint") or "").strip(), "сделка: %s" % deal.name) if x)
+        ctx_bits = [(args.get("hint") or "").strip()]
+        if spec:
+            ctx_bits.append("расчёт: %s" % spec.display_name)
+        elif deal:
+            ctx_bits.append("сделка: %s" % deal.name)
+        hint = "; ".join(x for x in ctx_bits if x)
         data = self._konstr_extract(att.name or "spec", blob, hint)
         if not (data.get("products") or []):
             data = self._konstr_extract(att.name or "spec", blob, hint)   # разовый сбой ответа — ещё раз
@@ -316,6 +378,12 @@ class PmkAiChatActions(models.AbstractModel):
         if not products:
             return {"ошибка": "в файле не нашлось изделий и деталей", "не понял": data.get("unclear") or []}
         lines, shown, total = [], 0, 0
+        if spec:
+            lines.append(["Куда", "в открытый расчёт %s" % spec.display_name])
+        elif deal:
+            lines.append(["Куда", "новый расчёт в сделке %s" % deal.display_name])
+        else:
+            lines.append(["Куда", "новый расчёт КП"])
         for prod in products:
             details = prod.get("details") or prod.get("parts") or []
             prod["details"] = details
@@ -336,8 +404,13 @@ class PmkAiChatActions(models.AbstractModel):
             lines.append(["", "… ещё %d строк — все попадут в расчёт" % (total - shown)])
         unclear = data.get("unclear") or []
         warn = ("Не понял %d стр.: %s" % (len(unclear), "; ".join(unclear[:3]))) if unclear else ""
-        payload = {"deal_id": deal.id, "file": att.name, "products": products, "unclear": unclear}
-        title = _("Расчёт «Конструкции» по %s: изделий %d, строк %d") % (att.name, len(products), total)
+        payload = {"deal_id": deal.id if deal else False, "spec_id": spec.id if spec else False,
+                   "attachment_id": att.id, "file": att.name, "products": products, "unclear": unclear}
+        if spec:
+            title = _("Заполнить «Конструкции» в %s по %s: изделий %d, строк %d") % (
+                spec.display_name, att.name, len(products), total)
+        else:
+            title = _("Расчёт «Конструкции» по %s: изделий %d, строк %d") % (att.name, len(products), total)
         return self._new_proposal("konstr", title, lines, payload, warn)
 
     def _konstr_extract(self, name, blob, hint=""):
@@ -384,14 +457,28 @@ class PmkAiChatActions(models.AbstractModel):
 
     @api.model
     def _do_konstr(self, payload):
-        deal = self._deal(payload.get("deal_id"))
-        deal.check_access("write")
-        Spec = self.env["pmk.metal.spec"].with_context(**deal._pmk_spec_defaults())
-        spec = Spec.create({})
+        spec_id = payload.get("spec_id")
+        deal_id = payload.get("deal_id")
+        if spec_id:
+            spec = self._spec(spec_id)
+            spec.check_access("write")
+            action_verb = _("заполнил")
+        elif deal_id:
+            deal = self._deal(deal_id)
+            deal.check_access("write")
+            Spec = self.env["pmk.metal.spec"].with_context(**deal._pmk_spec_defaults())
+            spec = Spec.create({})
+            action_verb = _("создал")
+        else:
+            file_title = (payload.get("file") or "").rsplit(".", 1)[0][:120]
+            vals = {"subject": file_title} if file_title and "subject" in self.env["pmk.metal.spec"]._fields else {}
+            spec = self.env["pmk.metal.spec"].create(vals)
+            action_verb = _("создал")
         Product = self.env["pmk.metal.spec.product"]
+        base_seq = max(spec.product_ids.mapped("sequence") or [0])
         for number, prod in enumerate(payload.get("products") or [], 1):
             product = Product.create({"spec_id": spec.id, "name": (prod.get("name") or _("Изделие %d") % number)[:120],
-                                      "qty": max(int(prod.get("qty") or 1), 1), "sequence": number * 10})
+                                      "qty": max(int(prod.get("qty") or 1), 1), "sequence": base_seq + number * 10})
             rows = []
             for det in prod.get("details") or []:
                 name = (det.get("name") or "").strip()
@@ -402,8 +489,17 @@ class PmkAiChatActions(models.AbstractModel):
                              "qty": str(max(int(det.get("qty") or 1), 1)), "grade": det.get("grade") or ""})
             if rows:
                 spec.konstr_insert_rows("p%d" % product.id, rows)
-        note = [_("Расчёт %s создал ассистент по файлу «%s» (карточка подтверждена %s).") % (
-            spec.name, payload.get("file") or "", self.env.user.name)]
+        # Если файл пришёл из чата — прикрепим копию к расчёту, чтобы исходник не потерялся.
+        att_id = payload.get("attachment_id")
+        if att_id:
+            att = self.env["ir.attachment"].sudo().browse(int(att_id)).exists()
+            if att and att.res_model == "pmk.ai.request" and att.datas:
+                self.env["ir.attachment"].create({
+                    "name": att.name, "type": "binary", "datas": att.datas,
+                    "res_model": "pmk.metal.spec", "res_id": spec.id,
+                })
+        note = [_("Расчёт %s %s ассистент по файлу «%s» (карточка подтверждена %s).") % (
+            spec.name, action_verb, payload.get("file") or "", self.env.user.name)]
         if payload.get("unclear"):
             note.append(_("Не понял: %s") % "; ".join(payload["unclear"][:10]))
         spec.message_post(body=Markup("<br/>").join(note), message_type="comment", subtype_xmlid="mail.mt_note")

@@ -18,6 +18,7 @@
 до WORKER_THREADS вопросов параллельно), панель раз в 1,5 с спрашивает poll(). У одного
 человека — один вопрос за раз.
 """
+import base64
 import json
 import logging
 import os
@@ -40,6 +41,8 @@ TIME_BUDGET = 170           # секунд на вопрос: limit_time_real у
 MAX_TOKENS = 2000
 HISTORY = 6                 # последних пар «вопрос–ответ» диалога в историю для модели
 USER_INFLIGHT = 3           # вопросов в работе у одного человека (по разным диалогам)
+MAX_CHAT_FILES = 5          # файлов в одном сообщении чата
+MAX_CHAT_FILE_MB = 15       # максимальный размер одного файла чата, МБ
 # Цены Anthropic, $ за 1 млн токенов: вход, выход, запись в кэш (5 мин), чтение из кэша.
 # Сверено с platform.claude.com/docs/en/about-claude/pricing 18.10.2026. Модель не из
 # таблицы — цены входа/выхода из «Настройки → Ассистент».
@@ -202,6 +205,13 @@ class PmkAiChat(models.AbstractModel):
                   "Инструменты только читают: если нужно что-то создать или изменить — опиши, что "
                   "нажать человеку. Не выдумывай данных: нет в инструментах — так и скажи.")
         now = "## Сейчас\nСегодня %s. Спрашивает: %s." % (today.strftime("%d.%m.%Y"), self.env.user.name) + screen
+        chat_files = (context or {}).get("chat_files") or []
+        if chat_files:
+            lines = ["\n\n## Файлы, прикреплённые в чате"]
+            for cf in chat_files:
+                mark = " (в этом сообщении)" if cf.get("current") else " (ранее в диалоге)"
+                lines.append("- id=%s «%s» (%s КБ)%s" % (cf.get("id"), cf.get("name"), cf.get("kb", 0), mark))
+            now += "\n".join(lines)
         return [{"type": "text", "text": static, "cache_control": {"type": "ephemeral"}},
                 {"type": "text", "text": now}]
 
@@ -503,13 +513,46 @@ class PmkAiChat(models.AbstractModel):
         return {"позиций": len(out), "результат": out} if out else {"результат": "в номенклатуре не найдено"}
 
     # ─── вопрос ─────────────────────────────────────────────────────────
+    def _request_files_map(self, req_ids):
+        """{request_id: [{id, name, kb}]} — прикреплённые пользователем файлы чата."""
+        if not req_ids:
+            return {}
+        atts = self.env["ir.attachment"].sudo().search(
+            [("res_model", "=", "pmk.ai.request"), ("res_id", "in", list(req_ids))], order="id")
+        by_req = {}
+        for att in atts:
+            by_req.setdefault(att.res_id, []).append({
+                "id": att.id, "name": att.name or "файл", "kb": max(round((att.file_size or 0) / 1024), 1),
+            })
+        return by_req
+
     @api.model
-    def ask(self, question, thread_id=False, context=None):
+    def ask(self, question, thread_id=False, context=None, files=None):
         """Поставить вопрос в очередь диалога → {request_id, thread_id} или {error}.
         Процесс Odoo ответа не ждёт; история — из сохранённого диалога на сервере."""
+        files = [f for f in (files or []) if isinstance(f, dict) and f.get("data")]
+        if len(files) > MAX_CHAT_FILES:
+            return {"error": "Можно прикрепить не больше %d файлов за раз." % MAX_CHAT_FILES,
+                    "status": self.get_status()}
+        prepared_files = []
+        for item in files:
+            name = (item.get("name") or "файл").strip()[:180]
+            raw = item.get("data") or ""
+            if "," in raw and raw.startswith("data:"):
+                raw = raw.split(",", 1)[1]
+            try:
+                blob = base64.b64decode(raw, validate=True)
+            except Exception:
+                return {"error": "Не удалось прочитать файл «%s»." % name, "status": self.get_status()}
+            if len(blob) > MAX_CHAT_FILE_MB * 1024 * 1024:
+                return {"error": "Файл «%s» больше %d МБ." % (name, MAX_CHAT_FILE_MB), "status": self.get_status()}
+            if blob:
+                prepared_files.append((name, raw))
         question = (question or "").strip()
         if not question:
-            raise UserError(_("Пустой вопрос."))
+            if not prepared_files:
+                raise UserError(_("Пустой вопрос."))
+            question = "Разбери прикреплённые файлы: %s" % ", ".join(n for n, _d in prepared_files)
         status = self.get_status()
         if not status["configured"]:
             return {"error": "Ассистент не подключён: администратор вписывает ключ в «Настройки → Ассистент».",
@@ -537,7 +580,15 @@ class PmkAiChat(models.AbstractModel):
             thread.last_date = now
         req = Request.create({"user_id": self.env.uid, "question": question, "thread_id": thread.id,
                               "context_json": json.dumps(context or {}, ensure_ascii=False)})
-        return {"request_id": req.id, "thread_id": thread.id, "thread_name": thread.name, "status": status}
+        saved_files = []
+        if prepared_files:
+            Att = self.env["ir.attachment"].sudo()
+            for name, raw in prepared_files:
+                att = Att.create({"name": name, "type": "binary", "datas": raw,
+                                  "res_model": "pmk.ai.request", "res_id": req.id})
+                saved_files.append({"id": att.id, "name": att.name, "kb": max(round((att.file_size or 0) / 1024), 1)})
+        return {"request_id": req.id, "thread_id": thread.id, "thread_name": thread.name,
+                "files": saved_files, "status": status}
 
     @api.model
     def threads(self):
@@ -556,8 +607,13 @@ class PmkAiChat(models.AbstractModel):
         if not thread or thread.user_id != self.env.user:
             return {"error": "Диалог не найден."}
         items = []
-        for req in thread.request_ids.sorted("id"):
-            items.append({"role": "user", "text": req.question})
+        reqs = thread.request_ids.sorted("id")
+        files_map = self._request_files_map(reqs.ids)
+        for req in reqs:
+            u_item = {"role": "user", "text": req.question}
+            if files_map.get(req.id):
+                u_item["files"] = files_map[req.id]
+            items.append(u_item)
             if req.state == "done":
                 items.append({"role": "assistant", "text": req.answer or "", "seconds": round(req.seconds, 1),
                               "usage": req.usage_id.id, "rated": req.usage_id.rating or False})
@@ -643,10 +699,20 @@ class PmkAiChat(models.AbstractModel):
             context = {}
         # История — из сохранённого диалога: последние HISTORY пар «вопрос–ответ» до этого вопроса.
         history = []
+        thread_req_ids = [req.id]
         if req.thread_id:
             before = req.thread_id.request_ids.filtered(lambda r: r.id < req.id and r.state == "done").sorted("id")
             for prev in before[-HISTORY:]:
                 history += [{"role": "user", "text": prev.question}, {"role": "assistant", "text": prev.answer or ""}]
+            thread_req_ids = req.thread_id.request_ids.filtered(lambda r: r.id <= req.id).ids
+        atts = self.env["ir.attachment"].sudo().search(
+            [("res_model", "=", "pmk.ai.request"), ("res_id", "in", thread_req_ids)], order="id desc", limit=15)
+        if atts:
+            context["chat_files"] = [
+                {"id": a.id, "name": a.name or "файл", "kb": max(round((a.file_size or 0) / 1024), 1),
+                 "current": a.res_id == req.id}
+                for a in atts
+            ]
         chat = self.with_user(req.user_id).with_context(lang=req.user_id.lang or "ru_RU",
                                                          tz=req.user_id.tz or "Asia/Vladivostok")
         retried = []
