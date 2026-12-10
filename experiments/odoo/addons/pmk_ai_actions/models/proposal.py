@@ -17,7 +17,8 @@ from odoo.exceptions import AccessError, UserError
 
 _logger = logging.getLogger(__name__)
 
-KINDS = [("deal", "Сделка из письма"), ("konstr", "Расчёт по спецификации")]
+KINDS = [("deal", "Сделка из письма"), ("konstr", "Расчёт по спецификации"),
+         ("supplier_invoice", "Счёт поставщика")]
 STATES = [("proposed", "Предложено"), ("done", "Выполнено"), ("cancelled", "Отменено"), ("failed", "Не вышло")]
 
 

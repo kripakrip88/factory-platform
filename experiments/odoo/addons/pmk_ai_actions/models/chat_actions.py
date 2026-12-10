@@ -38,8 +38,9 @@ ACTIONS_RULES = """
 
 ## Действия (карточки с подтверждением)
 Создавать и менять сам ты НЕ можешь. Можешь подготовить карточку «Сделаю: …» инструментами
-propose_deal (сделка и контрагент из письма) и propose_konstr (расчёт «Конструкции» по спецификации
-из файла чата, сделки или расчёта). Карточка показывается человеку с кнопкой «Выполнить» — пока он не
+propose_deal (сделка и контрагент из письма), propose_konstr (расчёт «Конструкции» по спецификации
+из файла чата, сделки или расчёта) и propose_supplier_invoice (счёт поставщика по письму или файлу
+из чата — сразу ставится на распознавание цен). Карточка показывается человеку с кнопкой «Выполнить» — пока он не
 нажал, ничего не сделано: так и пиши («подготовил карточку — нажмите «Выполнить»»), не «создал».
 - Письмо ищи find_letters (по отправителю — имя или адрес, по теме), читай read_letter. Открыто письмо
   в почте — оно в «Открыт документ», искать не нужно.
@@ -148,12 +149,20 @@ class PmkAiChatActions(models.AbstractModel):
                  "deal_id": {"type": "integer", "description": "id сделки crm.lead (если создаём новый расчёт в сделке)"},
                  "hint": {"type": "string", "description": "Уточнение человека: какие листы/изделия/кол-во брать"}},
                  "required": ["attachment_id"]}},
+            {"name": "propose_supplier_invoice",
+             "description": "Карточка «создать и распознать счёт поставщика (pmk.supplier.invoice)» по письму из "
+                            "почты (letter_id) или по файлу, прикреплённому в чат (attachment_id). После нажатия "
+                            "«Выполнить» документ создаётся и сразу распознаётся фоновым ассистентом.",
+             "input_schema": {"type": "object", "properties": {
+                 "letter_id": {"type": "integer", "description": "id письма из find_letters (если счёт во вложении письма)"},
+                 "attachment_id": {"type": "integer", "description": "id файла из чата (если счёт прикрепили в чат)"}}}},
         ]
 
     def _run_tool(self, name, args):
         handlers = {"find_letters": self._tool_letters, "read_letter": self._tool_read_letter,
                     "deal_files": self._tool_deal_files, "read_chat_file": self._tool_read_chat_file,
-                    "propose_deal": self._tool_propose_deal, "propose_konstr": self._tool_propose_konstr}
+                    "propose_deal": self._tool_propose_deal, "propose_konstr": self._tool_propose_konstr,
+                    "propose_supplier_invoice": self._tool_propose_supplier_invoice}
         if name not in handlers:
             return super()._run_tool(name, args)
         try:
@@ -504,6 +513,90 @@ class PmkAiChatActions(models.AbstractModel):
             note.append(_("Не понял: %s") % "; ".join(payload["unclear"][:10]))
         spec.message_post(body=Markup("<br/>").join(note), message_type="comment", subtype_xmlid="mail.mt_note")
         return "pmk.metal.spec", spec.id, spec.display_name
+
+    # ─── карточка: счёт поставщика (из письма или файла чата) ───────────
+    def _tool_propose_supplier_invoice(self, args):
+        if "pmk.supplier.invoice" not in self.env:
+            return {"ошибка": "модуль счетов поставщиков не установлен"}
+        letter_id = args.get("letter_id")
+        attachment_id = args.get("attachment_id")
+        if not letter_id and not attachment_id:
+            return {"ошибка": "нужен letter_id (письмо) или attachment_id (файл из чата)"}
+        Inv = self.env["pmk.supplier.invoice"]
+        Inv.check_access("create")
+        lines, warn = [], ""
+        if letter_id:
+            msg = self._letter(letter_id)
+            existing = Inv.sudo().search([("message_id", "=", msg.id)], limit=1)
+            if existing:
+                st_label = dict(existing._fields["state"]._description_selection(self.env)).get(existing.state, existing.state)
+                if existing.state in ("review", "applied", "running", "queued"):
+                    return {
+                        "ошибка": "по этому письму уже есть счёт поставщика %s (%s)" % (existing.display_name, st_label),
+                        "счёт": {"model": "pmk.supplier.invoice", "id": existing.id, "название": existing.display_name,
+                                 "состояние": st_label},
+                    }
+                warn = "По письму уже есть %s (%s) — перезапущу его распознавание." % (existing.name, st_label)
+            files = msg._pmk_name_list() if hasattr(msg, "_pmk_name_list") else []
+            if not files:
+                return {"ошибка": "в этом письме нет вложений со счётом"}
+            lines.append(["Письмо", "«%s»" % (msg.subject or "")[:90]])
+            lines.append(["От кого", (msg.email_from or "")[:90]])
+            lines.append(["Файлы", ", ".join(files[:5])])
+            lines.append(["Действие", "создать счёт поставщика и отправить на распознавание" if not existing
+                          else "перезапустить распознавание %s" % existing.name])
+            payload = {"letter_id": msg.id}
+            title = _("Счёт поставщика по письму «%s»") % (msg.subject or files[0])[:80]
+            return self._new_proposal("supplier_invoice", title, lines, payload, warn)
+        att = self._accessible_attachment(attachment_id)
+        if not att.datas:
+            return {"ошибка": "файл пустой"}
+        lines.append(["Файл", att.name or "счёт.pdf"])
+        lines.append(["Действие", "создать счёт поставщика и отправить на распознавание"])
+        payload = {"attachment_id": att.id, "file": att.name or "счёт.pdf"}
+        title = _("Счёт поставщика по файлу «%s»") % (att.name or "счёт.pdf")[:80]
+        return self._new_proposal("supplier_invoice", title, lines, payload, warn)
+
+    @api.model
+    def _do_supplier_invoice(self, payload):
+        Inv = self.env["pmk.supplier.invoice"]
+        Inv.check_access("create")
+        if payload.get("letter_id"):
+            msg = self._letter(payload["letter_id"])
+            existing = Inv.sudo().search([("message_id", "=", msg.id)], limit=1)
+            if existing:
+                existing_user = Inv.browse(existing.id)
+                existing_user.check_access("write")
+                if existing_user.state in ("error", "draft", "skipped"):
+                    existing_user.action_recognize()
+                return "pmk.supplier.invoice", existing_user.id, existing_user.display_name
+            inv = Inv.create({
+                "message_id": msg.id,
+                "subject": (msg.subject or "")[:250],
+                "email_from": (msg.email_from or "")[:250],
+                "state": "queued",
+            })
+            inv.message_post(
+                body=_("Счёт поставщика создал ассистент по просьбе %s (карточка подтверждена) — поставлен на распознавание.")
+                % self.env.user.name,
+                message_type="comment", subtype_xmlid="mail.mt_note",
+            )
+            return "pmk.supplier.invoice", inv.id, inv.display_name
+        att = self._accessible_attachment(payload.get("attachment_id"))
+        if not att.datas:
+            raise UserError(_("Файл пустой."))
+        inv = Inv.create({
+            "file": att.datas,
+            "file_name": att.name or payload.get("file") or "счёт.pdf",
+            "subject": (att.name or payload.get("file") or "")[:250],
+            "state": "queued",
+        })
+        inv.message_post(
+            body=_("Счёт поставщика создал ассистент из файла «%s» по просьбе %s — поставлен на распознавание.")
+            % (inv.file_name, self.env.user.name),
+            message_type="comment", subtype_xmlid="mail.mt_note",
+        )
+        return "pmk.supplier.invoice", inv.id, inv.display_name
 
 
 def _num(value):
