@@ -16,10 +16,21 @@
 $pmk-next-r: 18px;
 
 // Когда открыта новая почта — прячем пустую вторую строку подменю Odoo,
-// потому что переключение ящиков (выпадашкой), «Написать», поиск и фильтры
-// переехали прямо в эту единую строку подменю (.o_mail_client_topbar).
-body:has(.o_mail_client.pmk-next) header.o_navbar .o_menu_sections {
-    display: none !important;
+// убираем нижний отступ у .o_main_navbar и стыкуем .o_mail_client_topbar на -1px
+// под активной вкладкой «Почта» — бесшовный переход, как на всех остальных разделах.
+body:has(.o_mail_client.pmk-next) {
+    header.o_navbar {
+        position: relative;
+        z-index: 2;
+    }
+
+    header.o_navbar .o_main_navbar {
+        padding-bottom: 0 !important;
+    }
+
+    header.o_navbar .o_menu_sections {
+        display: none !important;
+    }
 }
 
 .o_mail_client.pmk-next {
@@ -27,12 +38,35 @@ body:has(.o_mail_client.pmk-next) header.o_navbar .o_menu_sections {
     background-color: var(--pmk-next-page);
 
     > .o_mail_client_topbar {
-        margin: 4px 8px 0;
+        position: relative;
+        z-index: 1;
+        margin: -1px 16px 0;
         padding: 5px 10px !important;
         background-color: var(--mc-panel-bg) !important;
         border: 1px solid var(--mc-border);
         border-radius: 12px;
         gap: 6px !important;
+
+        // Единый радиус 9px и высота 32px для всех элементов строки подменю.
+        .pmk-next-box-btn,
+        > button.btn-primary,
+        .o_mail_client_filter_toggle,
+        .o_mail_client_view_toggle {
+            height: 32px;
+            border-radius: 9px !important;
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .o_mail_client_search input {
+            height: 32px;
+            border-radius: 9px !important;
+        }
+
+        // «Непрочитанные» и «Ждут ответа» уже есть внутри выпадашки «Фильтр ▾» — убираем дубли.
+        .o_mail_client_chip:not(.o_mail_client_filter_toggle) {
+            display: none !important;
+        }
 
         // Убираем тяжёлую чёрную заливку у «Написать» — спокойная светлая кнопка.
         > button.btn-primary {
@@ -40,9 +74,8 @@ body:has(.o_mail_client.pmk-next) header.o_navbar .o_menu_sections {
             color: inherit !important;
             border: 1px solid var(--mc-border) !important;
             box-shadow: none !important;
-            border-radius: 9px;
             font-weight: 500;
-            padding: 4px 11px;
+            padding: 0 11px;
 
             &:hover {
                 background-color: var(--mc-hover-bg) !important;
