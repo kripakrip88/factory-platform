@@ -576,7 +576,9 @@
     <field name="inherit_id" ref="pmk_calc.view_metal_spec_form"/>
     <field name="priority">90</field>
     <field name="arch" type="xml">
-      <xpath expr="//div[@name='pmk_doc_top']" position="after">
+      <!-- Итоги и «Проверка» перенесены внутрь карточки шапки .pmk-doc-top на место
+           скрытых ползунков «Категории изделий» (Антон 10.12.2026). -->
+      <xpath expr="//div[@name='pmk_doc_top']" position="inside">
         <div class="pmk-spec-aside" name="pmk_spec_aside">
           <div class="pmk-spec-aside__title">Итог</div>
         </div>

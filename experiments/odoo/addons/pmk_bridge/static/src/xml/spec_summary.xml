@@ -10,14 +10,14 @@
         <colgroup>
           <col t-if="canEdit" style="width: 26px"/>
           <!-- 28.10.2026: справа колонка «Итог» — служебные колонки уже, «Изделию» место. -->
-          <col/><col style="width: 116px"/><col style="width: 68px"/><col style="width: 96px"/>
+          <col/><col style="width: 152px"/><col style="width: 68px"/><col style="width: 96px"/>
           <col style="width: 108px"/><col style="width: 116px"/>
-          <col t-if="canEdit" style="width: 160px"/>
+          <col t-if="canEdit" style="width: 68px"/>
         </colgroup>
         <thead t-if="summary.rows.length">
           <tr>
             <th t-if="canEdit"/>
-            <th>Изделие</th><th>Откуда</th><th class="text-end">Кол-во</th><th class="text-end">Вес, кг</th>
+            <th>Изделие</th><th>Категория</th><th class="text-end">Кол-во</th><th class="text-end">Вес, кг</th>
             <th class="text-end">Цена за шт</th><th class="text-end">Сумма</th>
             <th t-if="canEdit"/>
           </tr>
@@ -36,7 +36,21 @@
                 <span t-else="" class="o_pmk_summary__nochev"/>
                 <t t-esc="row.name"/>
               </td>
-              <td><span t-att-class="'o_pmk_summary__src is-' + row.source" t-esc="sources[row.source].label"/></td>
+              <td t-on-click.stop="() => {}">
+                <select t-if="canEdit and canMove(row)"
+                        t-att-class="'o_pmk_summary__src-select is-' + row.source"
+                        aria-label="Категория изделия"
+                        title="Сменить категорию изделия"
+                        t-on-change="(ev) => this.move(row, ev)">
+                  <option t-if="!targets.some((t) => t.key === row.source)"
+                          t-att-value="row.source" selected="selected"
+                          t-esc="sources[row.source].label"/>
+                  <t t-foreach="targets" t-as="target" t-key="target.key">
+                    <option t-att-value="target.key" t-att-selected="target.key === row.source" t-esc="target.label"/>
+                  </t>
+                </select>
+                <span t-else="" t-att-class="'o_pmk_summary__src is-' + row.source" t-esc="sources[row.source].label"/>
+              </td>
               <td class="text-end" t-esc="num(row.qty)"/>
               <td class="text-end" t-esc="kg(row.weight)"/>
               <td t-att-class="{'text-end': 1, 'o_pmk_summary__noprice': !row.price_unit}"
@@ -49,13 +63,6 @@
                   <button type="button" class="btn btn-link btn-sm o_pmk_summary__del" title="Удалить из расчёта"
                           aria-label="Удалить" t-on-click="() => this.deleteRow(row)"><i class="fa fa-trash-o"/></button>
                 </span>
-                <select t-if="canMove(row)" class="form-select form-select-sm" aria-label="Перенести в"
-                        t-on-change="(ev) => this.move(row, ev)">
-                  <option value="">Перенести в…</option>
-                  <t t-foreach="targets" t-as="target" t-key="target.key">
-                    <option t-if="target.key !== row.source" t-att-value="target.key" t-esc="target.label"/>
-                  </t>
-                </select>
               </td>
             </tr>
             <tr t-if="open[row.key]" class="o_pmk_summary__detail">

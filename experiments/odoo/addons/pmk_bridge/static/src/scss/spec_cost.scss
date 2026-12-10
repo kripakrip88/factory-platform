@@ -135,12 +135,15 @@
 //   прокрутке (sticky в прокрутке .o_content).
 
 // Поля шапки — на всю ширину рамки: правая колонка карточек из неё ушла.
-.o_form_sheet:has(> .pmk-spec-aside) .pmk-doc-head {
+.o_form_sheet:has(.pmk-spec-aside) .pmk-doc-head {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.pmk-doc-top > .pmk-spec-aside,
 .o_form_sheet > .pmk-spec-aside {
-  margin: 0 0 12px;
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--pmk-border-soft, #ececec);
 
   .pmk-spec-aside__title { display: none; }
 
@@ -320,10 +323,10 @@
 // ─── «Проверка» (28.10.2026, models/spec_checks.py) ────────────────────────────
 // Список того, что не так, — вместо больших жёлтых плашек над шапкой («Нет цены», «Раскладка
 // устарела») и сигнала «В КП не попадут» в строке кнопок: одно и то же в двух местах.
-.o_form_sheet:has(> .pmk-spec-aside) > .pmk-doc-top > .pmk-price-alert:not(.pmk-pending-alert) {
+.o_form_sheet:has(.pmk-spec-aside) > .pmk-doc-top > .pmk-price-alert:not(.pmk-pending-alert) {
   display: none !important;
 }
-.o_form_view:has(.o_form_sheet > .pmk-spec-aside) .o_form_statusbar .pmk-signal {
+.o_form_view:has(.o_form_sheet .pmk-spec-aside) .o_form_statusbar .pmk-signal {
   display: none !important;
 }
 
@@ -365,6 +368,7 @@
 }
 
 // Полоса (узкий экран): «Проверка» — строкой пунктов под карточками.
+.pmk-doc-top > .pmk-spec-aside .pmk-checks,
 .o_form_sheet > .pmk-spec-aside .pmk-checks {
   flex-direction: row;
   flex-wrap: wrap;

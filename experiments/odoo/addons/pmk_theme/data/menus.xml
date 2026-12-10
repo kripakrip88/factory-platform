@@ -90,7 +90,7 @@
               parent="menu_pmk_sales" action="sale.action_quotations_with_onboarding" sequence="70"
               groups="pmk_theme.group_pmk_money"/>
     <menuitem id="menu_pmk_sales_orders" name="Счета покупателям"
-              parent="menu_pmk_sales" action="sale.action_orders" sequence="35"
+              parent="menu_pmk_sales" action="sale.action_orders" sequence="20"
               groups="-pmk_theme.group_pmk_money"/>
 
     <!-- ─── Производство ─────────────────────────────────────────────── -->
@@ -138,7 +138,7 @@
          список всех стадий с панелью показателей (бывшие «Запросы КП»).
          xml-id прежний: на него ссылаются тесты и база. -->
     <menuitem id="menu_pmk_purch_rfq" name="Заказы поставщикам"
-              parent="menu_pmk_purchase" action="purchase.purchase_rfq" sequence="40"/>
+              parent="menu_pmk_purchase" action="purchase.purchase_rfq" sequence="20"/>
     <menuitem id="menu_pmk_purch_orders" name="Подтверждённые заказы"
               parent="menu_pmk_purchase" action="purchase.purchase_form_action" sequence="45"
               groups="pmk_theme.group_pmk_removed"/>

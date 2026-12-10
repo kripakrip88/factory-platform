@@ -30,14 +30,16 @@
     <field name="name">Цены поставщиков</field>
     <field name="parent_id" ref="pmk_theme.menu_pmk_purchase"/>
     <field name="action" ref="action_supplier_prices"/>
-    <field name="sequence">20</field>
+    <field name="sequence">40</field>
   </record>
 
+  <!-- Рассылка прайсов вынесена отдельным блоком на Главную закупок (Антон 10.12.2026). -->
   <record id="menu_price_mailing" model="ir.ui.menu">
     <field name="name">Рассылка прайсов</field>
     <field name="parent_id" ref="pmk_theme.menu_pmk_purchase"/>
     <field name="action" ref="action_price_mailing"/>
-    <field name="sequence">30</field>
+    <field name="sequence">50</field>
+    <field name="group_ids" eval="[(6, 0, [ref('pmk_theme.group_pmk_removed')])]"/>
   </record>
 
   <record id="menu_supply_category" model="ir.ui.menu">

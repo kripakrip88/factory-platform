@@ -211,17 +211,19 @@ export class SpecSummaryField extends Component {
     }
 
     async move(row, ev) {
-        const target = ev.target.value;
-        ev.target.value = "";
-        if (!target) {
+        const selectEl = ev.target;
+        const target = selectEl.value;
+        if (!target || target === row.source) {
             return;
         }
         const resId = await this._ready();
         if (!resId) {
+            selectEl.value = row.source;
             return;
         }
         const res = await this.orm.call("pmk.metal.spec", "pmk_summary_move", [[resId], row.key, target]);
         if (res.error) {
+            selectEl.value = row.source;
             this.notification.add(_t("Не перенесено: %s", res.error), { type: "warning", sticky: true });
         } else {
             this.notification.add(_t("Перенесено в «%s»", res.moved), { type: "success" });

@@ -7,6 +7,6 @@
     потом все закупки. Видят «Закупки: пользователь».
   -->
   <menuitem id="menu_metal_requests" name="Заявки на металл"
-            parent="pmk_theme.menu_pmk_purchase" action="action_metal_requests" sequence="35"
+            parent="pmk_theme.menu_pmk_purchase" action="action_metal_requests" sequence="10"
             groups="purchase.group_purchase_user"/>
 </odoo>

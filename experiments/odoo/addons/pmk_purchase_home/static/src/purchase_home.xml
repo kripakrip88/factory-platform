@@ -92,7 +92,6 @@
             </div>
             <div class="o_pmk_home__note">
               С прайсом <b t-esc="d.prices.with_price"/> из <t t-esc="d.prices.total"/> поставщиков реестра<t t-if="d.prices.more">, ещё <t t-esc="d.prices.more"/> в списке</t>.
-              <t t-if="d.prices.mailing">Рассылка запросов: <a class="o_pmk_home__link" t-on-click="() => this.open('mailing')" t-esc="d.prices.mailing.text"/>.</t>
             </div>
           </div>
 
@@ -107,6 +106,23 @@
             <div t-if="!d.coverage.missing.length" class="o_pmk_home__muted">Всё, что считали, покрыто ценами.</div>
             <div t-foreach="d.coverage.missing" t-as="row" t-key="row_index" class="o_pmk_home__ml o_pmk_purch__static">
               <b t-esc="row.name"/><span t-esc="row.sub"/>
+            </div>
+          </div>
+
+          <!-- Рассылка прайсов (вынесена из подменю на Главную закупок, Антон 10.12.2026) -->
+          <div t-if="d.prices" class="o_pmk_home__box o_pmk_purch__mailing-box">
+            <h4>Рассылка прайсов <a t-on-click="() => this.open('mailing')">настроить и отправить →</a></h4>
+            <div class="o_pmk_home__note">
+              <t t-if="d.prices.mailing">Статус: <b t-esc="d.prices.mailing.text"/>.</t>
+              <t t-else="">Автоматический и ручной запрос свежих прайсов у поставщиков по почте zakaz@pmkpark.ru.</t>
+            </div>
+            <div class="o_pmk_purch__qa">
+              <button type="button" class="btn btn-secondary btn-sm" t-on-click="() => this.open('mailing')">
+                <i class="fa fa-paper-plane-o me-1" aria-hidden="true"/>Открыть рассылку прайсов
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" t-on-click="() => this.open('suppliers')">
+                Реестр поставщиков
+              </button>
             </div>
           </div>
         </div>

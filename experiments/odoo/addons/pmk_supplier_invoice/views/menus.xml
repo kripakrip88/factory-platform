@@ -5,6 +5,6 @@
     <field name="name">Счета поставщиков</field>
     <field name="parent_id" ref="pmk_theme.menu_pmk_purchase"/>
     <field name="action" ref="action_supplier_invoice"/>
-    <field name="sequence">22</field>
+    <field name="sequence">30</field>
   </record>
 </odoo>

@@ -137,9 +137,11 @@ class MetalSpecEntry(models.Model):
         m = RAL_RE.search(low)
         if m:
             coating = Coating.search([("ral_code", "=", m.group(1))], limit=1)
-            if not coating:
-                raise UserError(_("цвета RAL %s нет в справочнике «Цвета доборки (RAL)»") % m.group(1))
-            return coating, low[:m.start()] + " " + low[m.end():]
+            if coating:
+                return coating, low[:m.start()] + " " + low[m.end():]
+            # Неизвестный RAL не блокирует перенос (Антон 10.12.2026): оставляем
+            # код RAL в названии позиции, а покрытие ставится по умолчанию.
+            return Coating, low
         for m in INT_RE.finditer(low):
             if len(m.group(1)) == 4:
                 coating = Coating.search([("ral_code", "=", m.group(1))], limit=1)

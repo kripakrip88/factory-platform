@@ -14,7 +14,9 @@
     <field name="active" eval="True"/>
     <field name="arch" type="xml">
       <xpath expr="//div[hasclass('pmk-doc-head')]" position="after">
-        <div class="pmk-spec-cats" name="pmk_spec_cats">
+        <!-- Ползунки скрыты (10.12.2026): категории включаются автоматически при
+             выборе категории в столбце «Категория» или вводе строки в «Металлоизделиях». -->
+        <div class="pmk-spec-cats" name="pmk_spec_cats" invisible="1">
           <span class="pmk-spec-cats__label">Категории изделий</span>
           <span class="pmk-spec-cats__item"><field name="cat_metal" widget="boolean_toggle" nolabel="1"/><label for="cat_metal"/></span>
           <span class="pmk-spec-cats__item"><field name="cat_dobor" widget="boolean_toggle" nolabel="1"/><label for="cat_dobor"/><span class="pmk-cat-draft" invisible="cat_dobor or not dobor_order_ids">черновик</span></span>
