@@ -965,14 +965,36 @@ class MailClientAccount(models.Model):
                 connection.select(folder.imap_path, readonly=True)
                 for message in pending.filtered(lambda m: m.folder_id == folder):
                     try:
-                        if message._fetch_body_with(connection):
-                            done += 1
+                        with cr.savepoint():
+                            # Защита от гонки с ассистентом / браузером (10.12.2026):
+                            # если письмо уже заблокировано или дочитано соседом — пропускаем
+                            # без отката всей пачки и без ERROR в логе.
+                            cr.execute(
+                                "SELECT body_state FROM mail_client_message "
+                                "WHERE id = %s FOR NO KEY UPDATE NOWAIT",
+                                (message.id,),
+                            )
+                            row = cr.fetchone()
+                            if not row or row[0] != 'header_only':
+                                continue
+                            if message._fetch_body_with(connection):
+                                done += 1
+                    except (psycopg2.errors.LockNotAvailable, psycopg2.errors.UniqueViolation):
+                        _logger.debug(
+                            "Mail Client: prefetch UID %s skipped (concurrently fetched)",
+                            message.imap_uid,
+                        )
+                        continue
                     except ImapError as exc:
                         # Одно письмо (удалено на сервере, битая структура) не
                         # останавливает пачку: 'failed' — откроется по щелчку,
                         # get_message_detail читает 'failed' заново.
                         _logger.info("Mail Client: prefetch UID %s failed: %s", message.imap_uid, exc)
-                        message.write({'body_state': 'failed'})
+                        try:
+                            with cr.savepoint():
+                                message.write({'body_state': 'failed'})
+                        except psycopg2.errors.LockNotAvailable:
+                            continue
                 cr.commit()
         except (ImapError, UserError) as exc:
             _logger.warning("Mail Client: body prefetch failed for %s: %s", self.email, exc)

@@ -3,6 +3,10 @@
 С v1.0.0 версии тегаются по semver `vMAJOR.MINOR.PATCH` (см. CLAUDE.md). Каждый
 деплой в develop = тег + запись здесь. Откат: `git checkout vX.Y.Z` → деплой.
 
+## v1.132.0 — 2026-12-10
+
+- **Почта (`mail_client`):** устранена гонка при фоновой предзагрузке текстов/вложений (`_prefetch_bodies`) с ассистентом и браузером — каждое письмо обёрнуто в `cr.savepoint()` с неблокирующей проверкой `FOR NO KEY UPDATE NOWAIT` и перехватом `LockNotAvailable` / `UniqueViolation` (убраны ~15–20 ежедневных ошибок `ERROR` и откаты пачек на `pmkpark@mail.ru`).
+
 ## v1.131.0 — 2026-12-10
 
 - **Расчёт КП (`pmk_bridge`, `pmk_calc`):**
