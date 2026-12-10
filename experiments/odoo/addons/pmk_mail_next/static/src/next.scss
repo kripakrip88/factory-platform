@@ -16,16 +16,18 @@
 $pmk-next-r: 18px;
 
 // Когда открыта новая почта — прячем пустую вторую строку подменю Odoo,
-// убираем нижний отступ у .o_main_navbar и стыкуем .o_mail_client_topbar на -1px
-// под активной вкладкой «Почта» — бесшовный переход, как на всех остальных разделах.
+// убираем нижний отступ у .o_main_navbar и стыкуем .o_mail_client_topbar на -1px:
+// сам .o_mail_client_topbar выше серого фона шапки (виден полный верхний контур),
+// а активная вкладка «Почта» (z-index: 3) перекрывает линию только под собой.
 body:has(.o_mail_client.pmk-next) {
     header.o_navbar {
         position: relative;
-        z-index: 2;
+        z-index: auto;
     }
 
     header.o_navbar .o_main_navbar {
         padding-bottom: 0 !important;
+        overflow: visible !important;
     }
 
     header.o_navbar .o_menu_sections {
@@ -39,11 +41,11 @@ body:has(.o_mail_client.pmk-next) {
 
     > .o_mail_client_topbar {
         position: relative;
-        z-index: 1;
+        z-index: 2;
         margin: -1px 8px 0;
         padding: 5px 10px !important;
         background-color: var(--mc-panel-bg) !important;
-        border: 1px solid var(--mc-border);
+        border: 1px solid #cfd3dc;
         border-radius: 10px;
         gap: 6px !important;
 
@@ -535,6 +537,10 @@ body:has(.o_mail_client.pmk-next) {
 @media screen {
     body.o_nexus_dark .o_mail_client.pmk-next {
         --pmk-next-page: #1c1e22;
+
+        > .o_mail_client_topbar {
+            border-color: var(--mc-border);
+        }
 
         .o_mail_client_folders:not(.o_mail_client_rail) .o_mail_client_folder {
             > .badge,
