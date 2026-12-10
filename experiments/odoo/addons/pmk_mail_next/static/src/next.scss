@@ -82,10 +82,96 @@ $pmk-next-r: 18px;
     // в левой панели остаются только папки этого ящика — заголовок ящика
     // со стрелкой сворачивания убираем, чтобы разгрузить панель.
     &.pmk-next--single-box .o_mail_client_folders {
-        padding-top: 6px;
-
         button.o_mail_client_account_header {
             display: none !important;
+        }
+    }
+
+    // --- боковое меню папок (10.12.2026) --------------------------------------
+    // Чистая карточка с равным padding, без загнутой левой полосы на скруглённой
+    // пилюле, единая спокойная система счётчиков и разделитель перед служебными.
+    .o_mail_client_folders:not(.o_mail_client_rail) {
+        padding: 8px;
+
+        ul.list-unstyled {
+            margin-bottom: 0 !important;
+        }
+
+        .o_mail_client_folder {
+            border-radius: 10px;
+            margin: 1px 0;
+            padding: 6px 10px 6px calc(10px + var(--mc-depth, 0) * 14px);
+            font-size: 13.5px;
+            line-height: 1.35;
+            font-weight: 400;
+            box-shadow: none !important;
+            transition: background-color .12s ease;
+
+            > i.fa {
+                color: var(--#{$prefix}secondary-color);
+                opacity: .78;
+                font-size: 13px;
+                margin-right: 8px !important;
+                transition: color .12s ease, opacity .12s ease;
+            }
+
+            &:hover {
+                background-color: var(--mc-hover-bg);
+
+                > i.fa {
+                    color: inherit;
+                    opacity: 1;
+                }
+            }
+
+            &.active {
+                background-color: var(--mc-hover-bg);
+                color: inherit;
+                font-weight: 600;
+                box-shadow: none !important;
+
+                > i.fa {
+                    color: inherit;
+                    opacity: 1;
+                }
+            }
+
+            > .badge {
+                background-color: rgba(22, 25, 28, .07) !important;
+                color: inherit !important;
+                font-weight: 600;
+                font-size: 11.5px;
+                line-height: 1.3;
+                padding: 2px 7px;
+                border-radius: 999px;
+                font-variant-numeric: tabular-nums;
+            }
+
+            &.active > .badge {
+                background-color: rgba(22, 25, 28, .12) !important;
+            }
+
+            > .o_mail_client_count_quiet {
+                font-size: 11.5px;
+                font-weight: 500;
+                color: var(--#{$prefix}secondary-color);
+                padding: 0 4px;
+                font-variant-numeric: tabular-nums;
+            }
+        }
+
+        // Разделители перед служебными папками (Архив / Спам / Корзина) и «Ещё папки».
+        li:has(> .o_mail_client_folder > .fa-archive),
+        li:not(:has(> .o_mail_client_folder > .fa-archive)) + li:has(> .o_mail_client_folder > .fa-ban),
+        li:has(> .o_mail_client_more_toggle) {
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px solid var(--mc-border);
+        }
+
+        .o_mail_client_more_toggle {
+            color: var(--#{$prefix}secondary-color);
+            font-size: 12.5px;
         }
     }
 
@@ -100,6 +186,15 @@ $pmk-next-r: 18px;
 @media screen {
     body.o_nexus_dark .o_mail_client.pmk-next {
         --pmk-next-page: #1c1e22;
+
+        .o_mail_client_folders:not(.o_mail_client_rail) .o_mail_client_folder {
+            > .badge {
+                background-color: rgba(255, 255, 255, .1) !important;
+            }
+            &.active > .badge {
+                background-color: rgba(255, 255, 255, .16) !important;
+            }
+        }
     }
 }
 
