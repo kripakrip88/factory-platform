@@ -9,6 +9,8 @@ import { Component, onWillStart, status, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useHomeMotion } from "@pmk_sales_home/home_motion";
 
+let _refHomeCache = null;
+
 export class PmkRefHome extends Component {
     static template = "pmk_ref_home.Home";
     static props = ["*"];
@@ -17,15 +19,24 @@ export class PmkRefHome extends Component {
         this.orm = this.env.services.orm;
         this.action = this.env.services.action;
         this.notification = this.env.services.notification;
-        this.state = useState({ data: null, loading: true, query: "" });
+        this.state = useState({ data: _refHomeCache, loading: !_refHomeCache, query: "" });
         this.motion = useHomeMotion();
-        onWillStart(() => this.load());
+        onWillStart(() => {
+            if (_refHomeCache) {
+                this.load({ silent: true });
+                return;
+            }
+            return this.load();
+        });
     }
 
-    async load() {
-        this.state.loading = true;
+    async load({ silent = false } = {}) {
+        if (!silent) {
+            this.state.loading = true;
+        }
         const before = this.motion.before();
         const data = await this.orm.call("pmk.ref.home", "get_dashboard", []);
+        _refHomeCache = data;
         if (status(this) !== "destroyed") {
             this.motion.after(before);
             this.state.data = data;

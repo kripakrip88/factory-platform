@@ -25,7 +25,9 @@
  */
 import { registry } from "@web/core/registry";
 import { _t } from "@web/core/l10n/translation";
-import { useEffect } from "@odoo/owl";
+import { status, useEffect } from "@odoo/owl";
+
+const _mailNextCache = new Map();
 
 import { MailClientInbox } from "@mail_client/mail_client_action";
 import { FolderTree } from "@mail_client/panes/folder_tree";
@@ -455,6 +457,82 @@ export class NextMailInbox extends MailClientInbox {
         super.setup();
         this.orm = nextOrm(this.orm);
         this.state.selectedMailbox = "";
+        const params = this.props.action?.params || {};
+        const key = (params.pmk_mailbox || "").trim().toLowerCase() || "__default__";
+        this._cacheKey = key;
+        const cached = !params.pmk_message_id && !params.pmk_compose_id ? _mailNextCache.get(key) : null;
+        if (cached && cached.accounts?.length && cached.activeFolderId) {
+            this.state.accounts = cached.accounts;
+            this.state.activeFolderId = cached.activeFolderId;
+            this.state.messages = cached.messages || [];
+            this.state.digests = cached.digests || [];
+            this.state.drafts = cached.drafts || [];
+            this.state.hasMore = Boolean(cached.hasMore);
+            this._hydratedFromCache = true;
+            this._bgStarted = false;
+        }
+    }
+
+    _saveCache() {
+        if (!this._cacheKey || !this.state.accounts?.length || !this.state.activeFolderId) {
+            return;
+        }
+        if (this.state.search) {
+            return;
+        }
+        _mailNextCache.set(this._cacheKey, {
+            accounts: this.state.accounts,
+            activeFolderId: this.state.activeFolderId,
+            messages: this.state.messages,
+            digests: this.state.digests,
+            drafts: this.state.drafts,
+            hasMore: this.state.hasMore,
+        });
+    }
+
+    async loadAccounts() {
+        if (this._hydratedFromCache) {
+            return;
+        }
+        await super.loadAccounts();
+        this._saveCache();
+    }
+
+    async selectFolder(folderId) {
+        if (this._hydratedFromCache) {
+            this._hydratedFromCache = false;
+            if (!this._bgStarted) {
+                this._bgStarted = true;
+                this._backgroundRefresh();
+            }
+            return;
+        }
+        this.state.activeFolderId = folderId;
+        this.state.unified = false;
+        this.clearSelection();
+        this.resetSearchState();
+        this.leaveReader();
+        // Параллельно вместо последовательного водопада — минус один полный RTT.
+        await Promise.all([
+            this.loadMessages({ reset: true }),
+            this.loadDrafts(),
+        ]);
+        this._saveCache();
+    }
+
+    async _backgroundRefresh() {
+        try {
+            await Promise.all([
+                super.loadAccounts(),
+                this.loadMessages({ reset: true }),
+                this.loadDrafts(),
+            ]);
+            if (status(this) !== "destroyed") {
+                this._saveCache();
+            }
+        } catch {
+            // Фоновое обновление не должно ронять уже показанный экран.
+        }
     }
 
     async rowDelete(messageId) {

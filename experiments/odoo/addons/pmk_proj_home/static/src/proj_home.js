@@ -1,7 +1,9 @@
 /** @odoo-module **/
-import { Component, onWillStart, useState } from "@odoo/owl";
+import { Component, onWillStart, status, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
+
+let _projHomeCache = null;
 
 const EMPTY = {
     hello: "",
@@ -19,20 +21,34 @@ export class PmkProjHome extends Component {
     setup() {
         this.orm = useService("orm");
         this.action = useService("action");
-        this.state = useState({ data: null, loading: true });
-        onWillStart(() => this.load());
+        this.state = useState({ data: _projHomeCache, loading: !_projHomeCache });
+        onWillStart(() => {
+            if (_projHomeCache) {
+                this.load({ silent: true });
+                return;
+            }
+            return this.load();
+        });
     }
 
     get d() {
         return this.state.data || EMPTY;
     }
 
-    async load() {
-        this.state.loading = true;
+    async load({ silent = false } = {}) {
+        if (!silent) {
+            this.state.loading = true;
+        }
         try {
-            this.state.data = await this.orm.call("pmk.proj.home", "get_data", []);
+            const data = await this.orm.call("pmk.proj.home", "get_data", []);
+            _projHomeCache = data;
+            if (status(this) !== "destroyed") {
+                this.state.data = data;
+            }
         } finally {
-            this.state.loading = false;
+            if (status(this) !== "destroyed") {
+                this.state.loading = false;
+            }
         }
     }
 
