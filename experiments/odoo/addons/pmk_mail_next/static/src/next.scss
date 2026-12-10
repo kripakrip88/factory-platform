@@ -79,6 +79,65 @@ $pmk-next-r: 18px;
         border: 1px solid var(--mc-border);
         border-radius: $pmk-next-r;
         background-color: var(--mc-panel-bg);
+
+        // Свёрнутая строка ответа: без «рамки в рамке» — сама карточка и есть
+        // единая капсула ответа с ровными отступами и аккуратными кнопками справа.
+        &:has(> .o_mail_client_reply_bar) {
+            padding: 5px 8px;
+        }
+
+        .o_mail_client_reply_bar {
+            gap: 4px;
+
+            .o_mail_client_reply_stub {
+                border: 0 !important;
+                box-shadow: none !important;
+                background-color: transparent !important;
+                min-height: 34px;
+                padding: 6px 12px;
+                border-radius: 12px;
+                color: var(--#{$prefix}secondary-color);
+                font-size: 13.5px;
+                font-weight: 500;
+                transition: background-color .12s ease, color .12s ease;
+
+                &:hover {
+                    background-color: var(--mc-hover-bg) !important;
+                    color: inherit;
+                }
+            }
+
+            > .btn:not(.o_mail_client_reply_stub) {
+                border-radius: 10px;
+                padding: 6px 11px;
+                font-size: 13px;
+                font-weight: 500;
+                color: var(--#{$prefix}secondary-color);
+                text-decoration: none;
+                transition: background-color .12s ease, color .12s ease;
+
+                &:hover {
+                    background-color: var(--mc-hover-bg);
+                    color: inherit;
+                }
+            }
+
+            // Тонкий разделитель между полем «Ответить» и кнопками «Всем / Переслать».
+            > .o_mail_client_reply_stub + .btn {
+                position: relative;
+                margin-left: 6px;
+
+                &::before {
+                    content: "";
+                    position: absolute;
+                    left: -5px;
+                    top: 7px;
+                    bottom: 7px;
+                    width: 1px;
+                    background-color: var(--mc-border);
+                }
+            }
+        }
     }
 
     // Пустое окно чтения («выберите письмо») — тоже рамкой.
