@@ -8,6 +8,7 @@
   -->
   <record id="menu_pmk_mail_root" model="ir.ui.menu">
     <field name="name">Почта</field>
+    <field name="action" ref="pmk_mail_next.action_mail_next_sale"/>
     <field name="sequence">5</field>
   </record>
 
@@ -21,7 +22,7 @@
     <field name="parent_id" ref="pmk_mail_next.menu_pmk_mail_root"/>
     <field name="action" ref="pmk_mail_next.action_mail_next_sale"/>
     <field name="sequence">10</field>
-    <field name="group_ids" eval="[Command.clear()]"/>
+    <field name="group_ids" eval="[Command.set([ref('pmk_theme.group_pmk_removed')])]"/>
   </record>
 
   <record id="action_mail_next_purchase" model="ir.actions.client">
@@ -34,6 +35,6 @@
     <field name="parent_id" ref="pmk_mail_next.menu_pmk_mail_root"/>
     <field name="action" ref="pmk_mail_next.action_mail_next_purchase"/>
     <field name="sequence">20</field>
-    <field name="group_ids" eval="[Command.clear()]"/>
+    <field name="group_ids" eval="[Command.set([ref('pmk_theme.group_pmk_removed')])]"/>
   </record>
 </odoo>

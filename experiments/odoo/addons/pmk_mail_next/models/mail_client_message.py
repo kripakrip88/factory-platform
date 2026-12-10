@@ -75,6 +75,14 @@ class MailClientMessage(models.Model):
     # ------------------------------------------------------------------
     # письмо
     # ------------------------------------------------------------------
+    def _block_remote_assets(self, html):
+        # В новой почте внешние изображения не блокируем (Антон 10.12.2026:
+        # жёлтая плашка блокировки только мешает работе). Безопасность HTML
+        # сохраняем через _pmk_block_assets(..., allow_remote=True).
+        if self._pmk_next() and hasattr(self, "_pmk_block_assets"):
+            return self._pmk_block_assets(html, allow_remote=True)
+        return super()._block_remote_assets(html)
+
     @api.model
     def get_message_detail(self, message_id):
         result = super().get_message_detail(message_id)
@@ -83,6 +91,7 @@ class MailClientMessage(models.Model):
         # Доступ проверил super(). Сделка — та же, что у строки списка:
         # сделка письма или самая новая сделка его переписки.
         message = self.browse(message_id)
+        result["has_blocked_images"] = False
         result["pmk_lead"] = message._pmk_thread_leads().get(message_id, False)
         result.update(message._pmk_next_head())
         if result.get("body"):
