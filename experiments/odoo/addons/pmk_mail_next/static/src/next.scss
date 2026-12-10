@@ -40,11 +40,11 @@ body:has(.o_mail_client.pmk-next) {
     > .o_mail_client_topbar {
         position: relative;
         z-index: 1;
-        margin: -1px 16px 0;
+        margin: -1px 8px 0;
         padding: 5px 10px !important;
         background-color: var(--mc-panel-bg) !important;
         border: 1px solid var(--mc-border);
-        border-radius: 12px;
+        border-radius: 10px;
         gap: 6px !important;
 
         // Единый радиус 9px и высота 32px для всех элементов строки подменю.
