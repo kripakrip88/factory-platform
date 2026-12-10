@@ -289,10 +289,18 @@ body:has(.o_mail_client.pmk-next) header.o_navbar .o_menu_sections {
         }
     }
 
-    // Левое меню папок — flex-колонка, чтобы кнопка сворачивания прижималась к низу.
+    // Левое меню папок — flex-колонка на всю высоту, чтобы кнопка сворачивания
+    // всегда была прижата к самому низу на одном уровне в обоих режимах.
     .o_mail_client_folders {
         display: flex;
         flex-direction: column;
+        height: 100%;
+
+        > ul.list-unstyled {
+            flex: 1 1 auto;
+            overflow-y: auto;
+            min-height: 0;
+        }
     }
 
     // Узкий режим бокового меню (rail — иконки + бейджи).
@@ -339,6 +347,7 @@ body:has(.o_mail_client.pmk-next) header.o_navbar .o_menu_sections {
 
         .pmk-next-fold-toggle {
             margin-top: auto;
+            flex-shrink: 0;
             width: 40px;
             height: 36px;
             padding: 0 !important;
@@ -347,20 +356,26 @@ body:has(.o_mail_client.pmk-next) header.o_navbar .o_menu_sections {
             justify-content: center;
             border-radius: 10px;
             color: var(--#{$prefix}secondary-color);
+            outline: none !important;
+            box-shadow: none !important;
         }
     }
 
-    // Кнопка сворачивания внизу развёрнутого бокового меню.
+    // Кнопка сворачивания внизу развёрнутого бокового меню — на том же уровне, что и в rail.
     .o_mail_client_folders:not(.o_mail_client_rail) .pmk-next-fold-toggle {
         margin-top: auto;
-        padding: 7px 10px !important;
+        flex-shrink: 0;
+        height: 36px;
+        padding: 0 10px !important;
         border-top: 1px solid var(--mc-border);
-        border-radius: 8px;
+        border-radius: 10px;
         color: var(--#{$prefix}secondary-color);
         font-size: 12.5px;
         display: flex;
         align-items: center;
         text-decoration: none;
+        outline: none !important;
+        box-shadow: none !important;
 
         &:hover {
             color: inherit;
