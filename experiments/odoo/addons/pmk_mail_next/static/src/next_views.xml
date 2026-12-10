@@ -18,6 +18,21 @@
        t-inherit="mail_client.MessageList"
        t-inherit-mode="primary">
         <xpath expr="//div[hasclass('o_mail_client_view_switch')]" position="replace"/>
+        <!-- Пункт 5: панель быстрых действий над списком (как в Mail.ru) когда ничего не выбрано. -->
+        <xpath expr="//div[hasclass('o_mail_client_list_header')]" position="after">
+            <div class="pmk-next-list-bar" t-if="!props.selectedIds.length and props.messages.length">
+                <button type="button" class="btn btn-link btn-sm pmk-next-list-bar-btn"
+                        t-on-click="() => props.onToggleAll()">
+                    <i class="fa fa-check-circle-o" aria-hidden="true"/> Выделить всё
+                </button>
+                <button type="button" class="btn btn-link btn-sm pmk-next-list-bar-btn"
+                        t-if="hasUnreadInList and props.onMarkAllRead"
+                        t-att-disabled="props.busy"
+                        t-on-click="() => props.onMarkAllRead()">
+                    <i class="fa fa-envelope-open-o" aria-hidden="true"/> Отметить все прочитанными
+                </button>
+            </div>
+        </xpath>
         <xpath expr="//div[hasclass('o_mail_client_row')][@t-else]/label[hasclass('o_mail_client_lead_avatar')]" position="replace"/>
         <xpath expr="//div[hasclass('o_mail_client_row')][@t-else]/div[hasclass('o_mail_client_row_main')]" position="replace">
             <div class="o_mail_client_row_main pmk-next-rowmain">
@@ -81,14 +96,57 @@
                     <span t-elif="message.awaiting === 'client'" class="pmk-next-await"
                           t-att-title="awaitTitle(message.awaiting)">ждём клиента</span>
                 </div>
+                <div class="pmk-next-row-meta">
+                    <span class="pmk-next-r-marks">
+                        <i t-if="message.flag_flagged" class="fa fa-star text-warning" aria-label="Отмечено"/>
+                        <i t-if="message.has_attachment" class="fa fa-paperclip"
+                           t-att-title="attachmentTitle(message)" aria-hidden="true"/>
+                    </span>
+                    <small class="o_mail_client_date pmk-next-r-date" t-esc="formatDate(message.date)"/>
+                </div>
             </div>
+        </xpath>
+        <!-- Пункт 3: кнопка «Удалить» в hover-действиях строки письма. -->
+        <xpath expr="//span[hasclass('o_mail_client_row_actions')]" position="inside">
+            <button type="button" class="btn btn-sm o_mail_client_row_action pmk-next-row-del"
+                    t-if="props.onRowDelete"
+                    title="Удалить" aria-label="Удалить"
+                    t-on-click.stop="() => this.onRowDelete(message)">
+                <i class="fa fa-fw fa-trash-o" aria-hidden="true"/>
+            </button>
         </xpath>
     </t>
 
-    <!-- Дерево папок новой почты: кнопка сворачивания/разворачивания в самом низу меню. -->
+    <!-- Дерево папок новой почты: стрелочка сворачивания подпапок «Входящих» и кнопка «Свернуть» внизу. -->
     <t t-name="pmk_mail_next.FolderTree"
        t-inherit="mail_client.FolderTree"
        t-inherit-mode="primary">
+        <xpath expr="//li[@t-foreach='layout.main']/t[@t-call='mail_client.FolderButton']" position="replace">
+            <t t-set="folder" t-value="entry.folder"/>
+            <button class="o_mail_client_folder btn btn-link w-100 text-start d-flex align-items-center"
+                    t-att-class="isActive(folder.id) ? 'active' : ''"
+                    t-att-style="depthStyle(entry.depth)"
+                    t-att-title="folderTitle(entry)"
+                    t-att-aria-current="isActive(folder.id) ? 'true' : false"
+                    t-on-click="() => props.onSelectFolder(folder.id)">
+                <span t-if="folder.role === 'inbox' and hasInboxChildren(account)"
+                      class="pmk-next-inbox-caret"
+                      t-att-title="state.inboxCollapsed ? 'Показать подпапки' : 'Свернуть подпапки'"
+                      t-on-click.stop="() => this.toggleInboxChildren()">
+                    <i class="fa" t-att-class="state.inboxCollapsed ? 'fa-angle-right' : 'fa-angle-down'" aria-hidden="true"/>
+                </span>
+                <i class="fa fa-fw me-2" t-att-class="iconFor(folder.role)"/>
+                <span class="text-truncate flex-grow-1"><t t-esc="folder.name"/></span>
+                <span t-if="folder.unread and folder.quiet and !['spam', 'trash'].includes(folder.role)"
+                      class="o_mail_client_count_quiet ms-2">
+                    <t t-esc="folder.unread"/>
+                </span>
+                <span t-elif="folder.unread and !['spam', 'trash'].includes(folder.role)"
+                      class="badge rounded-pill text-bg-primary ms-2">
+                    <t t-esc="folder.unread"/>
+                </span>
+            </button>
+        </xpath>
         <xpath expr="//div[hasclass('o_mail_client_folders')]" position="inside">
             <button t-if="props.onToggleFolders and !props.drawer" type="button"
                     class="o_mail_client_folder pmk-next-fold-toggle btn btn-link"
@@ -136,6 +194,10 @@
         <xpath expr="//FolderTree" position="attributes">
             <attribute name="accounts">nextVisibleAccounts</attribute>
             <attribute name="onToggleFolders">() => this.toggleFolders()</attribute>
+        </xpath>
+        <xpath expr="//MessageList" position="attributes">
+            <attribute name="onRowDelete">(id) => this.rowDelete(id)</attribute>
+            <attribute name="onMarkAllRead">() => this.markAllRead()</attribute>
         </xpath>
     </t>
 

@@ -283,12 +283,27 @@ export class NextReadingPane extends ReadingPane {
 // ---------------------------------------------------------------------------
 export class NextMessageList extends MessageList {
     static template = "pmk_mail_next.MessageList";
+    static props = {
+        ...MessageList.props,
+        onRowDelete: { type: Function, optional: true },
+        onMarkAllRead: { type: Function, optional: true },
+    };
 
     setup() {
         super.setup();
-        // Строка-карточка — только «удобный» вид; выбор вида у старой почты
-        // (mail_client.list_view) не трогаем, переключателя здесь нет.
+        // Строка-карточка — только «удобный» вид; в полноэкранном режиме (o_mc_full)
+        // автоматически включается однострочный вид как в Mail.ru (CSS).
         this.state.view = "comfortable";
+    }
+
+    get hasUnreadInList() {
+        return (this.props.messages || []).some((m) => !m.flag_seen);
+    }
+
+    onRowDelete(message) {
+        if (this.props.onRowDelete) {
+            this.props.onRowDelete(message.id);
+        }
     }
 
     nextDealLabel(lead) {
@@ -320,15 +335,101 @@ export class NextMessageList extends MessageList {
 }
 
 // ---------------------------------------------------------------------------
-// Левая панель: когда ящик выбран вкладкой верхнего меню (pmk_mailbox),
-// показываем только его папки и не даём свернуть единственный ящик.
+// Левая панель: один ящик, сворачиваемая ветка «Входящих», рабочие подпапки
+// на виду и кнопка сворачивания внизу.
 // ---------------------------------------------------------------------------
+const INBOX_FOLD_KEY = "pmk_mail_next.inbox_collapsed";
+
 export class NextFolderTree extends FolderTree {
     static template = "pmk_mail_next.FolderTree";
     static props = {
         ...FolderTree.props,
         onToggleFolders: { type: Function, optional: true },
     };
+
+    setup() {
+        super.setup();
+        let folded = false;
+        try {
+            folded = window.localStorage.getItem(INBOX_FOLD_KEY) === "1";
+        } catch {
+            folded = false;
+        }
+        this.state.inboxCollapsed = folded;
+    }
+
+    toggleInboxChildren() {
+        this.state.inboxCollapsed = !this.state.inboxCollapsed;
+        try {
+            window.localStorage.setItem(INBOX_FOLD_KEY, this.state.inboxCollapsed ? "1" : "0");
+        } catch {
+            // ignore storage errors
+        }
+    }
+
+    hasInboxChildren(account) {
+        const folders = account?.folders || [];
+        const inbox = folders.find((f) => f.role === "inbox");
+        if (!inbox) {
+            return false;
+        }
+        return folders.some((f) => f.parent_id === inbox.id);
+    }
+
+    layoutFor(account) {
+        const base = super.layoutFor(account);
+        const folders = account?.folders || [];
+        const inbox = folders.find((f) => f.role === "inbox");
+        if (!inbox) {
+            return base;
+        }
+        // Пункт 6: рабочие (не тихие) подпапки «Входящих» не прячем в «Ещё папки».
+        const promoted = [];
+        const restMore = [];
+        for (const entry of base.more || []) {
+            const f = entry.folder;
+            if (f.parent_id === inbox.id && !f.quiet) {
+                promoted.push({ folder: f, depth: 1 });
+            } else {
+                restMore.push(entry);
+            }
+        }
+        let main = (base.main || []).slice();
+        if (promoted.length) {
+            const inboxIdx = main.findIndex((e) => e.folder.id === inbox.id);
+            if (inboxIdx >= 0) {
+                let insertAt = inboxIdx + 1;
+                while (insertAt < main.length && main[insertAt].depth > 0) {
+                    insertAt += 1;
+                }
+                main.splice(insertAt, 0, ...promoted);
+            }
+        }
+        // Пункт 2: сворачиваемая ветка подпапок «Входящих» (активную подпапку оставляем видимой).
+        if (this.state.inboxCollapsed) {
+            const inboxIdx = main.findIndex((e) => e.folder.id === inbox.id);
+            if (inboxIdx >= 0) {
+                const filtered = [];
+                let insideInbox = false;
+                for (let i = 0; i < main.length; i++) {
+                    const entry = main[i];
+                    if (i === inboxIdx) {
+                        insideInbox = true;
+                        filtered.push(entry);
+                    } else if (insideInbox && entry.depth > 0) {
+                        if (this.isActive(entry.folder.id)) {
+                            filtered.push(entry);
+                        }
+                    } else {
+                        insideInbox = false;
+                        filtered.push(entry);
+                    }
+                }
+                main = filtered;
+            }
+        }
+        return { main, more: restMore };
+    }
 
     isCollapsed(accountId) {
         if (this.props.accounts.length === 1) {
@@ -354,6 +455,38 @@ export class NextMailInbox extends MailClientInbox {
         super.setup();
         this.orm = nextOrm(this.orm);
         this.state.selectedMailbox = "";
+    }
+
+    async rowDelete(messageId) {
+        if (!messageId || this.state.bulkBusy) {
+            return;
+        }
+        const prev = this.state.selectedIds.slice();
+        this.state.selectedIds = [messageId];
+        try {
+            await this.bulkDelete();
+        } finally {
+            this.state.selectedIds = prev.filter((id) => id !== messageId);
+        }
+    }
+
+    async markAllRead() {
+        if (this.state.bulkBusy) {
+            return;
+        }
+        const unreadIds = (this.state.messages || [])
+            .filter((m) => !m.flag_seen)
+            .map((m) => m.id);
+        if (!unreadIds.length) {
+            return;
+        }
+        const prev = this.state.selectedIds.slice();
+        this.state.selectedIds = unreadIds;
+        try {
+            await this.bulkSeen(true);
+        } finally {
+            this.state.selectedIds = prev;
+        }
     }
 
     get nextMailboxEmail() {
