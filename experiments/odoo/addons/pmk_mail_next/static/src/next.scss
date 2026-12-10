@@ -17,8 +17,9 @@ $pmk-next-r: 18px;
 
 // Когда открыта новая почта — прячем пустую вторую строку подменю Odoo,
 // убираем нижний отступ у .o_main_navbar и стыкуем .o_mail_client_topbar на -1px:
-// сам .o_mail_client_topbar выше серого фона шапки (виден полный верхний контур),
-// а активная вкладка «Почта» (z-index: 3) перекрывает линию только под собой.
+// снимаем overflow: hidden с .o_action_manager, чтобы верхняя граница topbar
+// не обрезалась, а .pmk_apps_bar (z-index: 2) и активная вкладка «Почта»
+// лежали поверх topbar (z-index: 1), как в остальных разделах (.o_menu_sections).
 body:has(.o_mail_client.pmk-next) {
     header.o_navbar {
         position: relative;
@@ -33,36 +34,51 @@ body:has(.o_mail_client.pmk-next) {
     header.o_navbar .o_menu_sections {
         display: none !important;
     }
+
+    .o_action_manager {
+        overflow: visible !important;
+        min-height: 0 !important;
+        flex: 1 1 0 !important;
+    }
 }
 
 .o_mail_client.pmk-next {
     --pmk-next-page: #f3f3f3;
     background-color: var(--pmk-next-page);
+    overflow: visible !important;
+    min-height: 0;
 
     > .o_mail_client_topbar {
         position: relative;
-        z-index: 2;
-        margin: -1px 8px 0;
-        padding: 5px 10px !important;
-        background-color: var(--mc-panel-bg) !important;
-        border: 1px solid #cfd3dc;
+        z-index: 1;
+        margin: -1px 16px 0;
+        height: 36px;
+        min-height: 36px;
+        padding: 3px 6px !important;
+        background-color: var(--pmk-nav-card, var(--mc-panel-bg)) !important;
+        border: 1px solid var(--pmk-border, #cfd3dc);
         border-radius: 10px;
         gap: 6px !important;
 
-        // Единый радиус 9px и высота 32px для всех элементов строки подменю.
+        // Высота 28px (+ 3px padding × 2 + 1px border × 2 = ровно 36px, как .o_menu_sections).
         .pmk-next-box-btn,
         > button.btn-primary,
         .o_mail_client_filter_toggle,
         .o_mail_client_view_toggle {
-            height: 32px;
-            border-radius: 9px !important;
+            height: 28px;
+            border-radius: 7px !important;
             display: inline-flex;
             align-items: center;
+            font-size: 12.5px;
+            line-height: 1;
         }
 
         .o_mail_client_search input {
-            height: 32px;
-            border-radius: 9px !important;
+            height: 28px;
+            border-radius: 7px !important;
+            font-size: 12.5px;
+            padding-top: 2px;
+            padding-bottom: 2px;
         }
 
         // «Непрочитанные» и «Ждут ответа» уже есть внутри выпадашки «Фильтр ▾» — убираем дубли.
@@ -77,7 +93,7 @@ body:has(.o_mail_client.pmk-next) {
             border: 1px solid var(--mc-border) !important;
             box-shadow: none !important;
             font-weight: 500;
-            padding: 0 11px;
+            padding: 0 10px;
 
             &:hover {
                 background-color: var(--mc-hover-bg) !important;
@@ -92,12 +108,12 @@ body:has(.o_mail_client.pmk-next) {
         align-items: center;
         gap: 6px;
         max-width: 240px;
-        padding: 4px 10px;
+        padding: 0 9px;
         border: 1px solid var(--mc-border);
-        border-radius: 9px;
+        border-radius: 7px;
         background-color: var(--mc-hover-bg);
         color: inherit;
-        font-size: 13px;
+        font-size: 12.5px;
         font-weight: 600;
         white-space: nowrap;
 
@@ -107,14 +123,17 @@ body:has(.o_mail_client.pmk-next) {
 
         .pmk-next-box-caret {
             color: var(--#{$prefix}secondary-color);
-            font-size: 12px;
+            font-size: 11px;
             margin-left: 2px;
         }
     }
 
     .o_mail_client_body {
         gap: 8px;
-        padding: 8px;
+        padding: 8px 16px;
+        min-height: 0;
+        flex: 1 1 0;
+        overflow: hidden;
     }
 
     .o_mail_client_folders,
