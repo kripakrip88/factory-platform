@@ -63,10 +63,19 @@ $pmk-next-r: 18px;
 
     .o_mail_client_reading_scroll {
         background-color: transparent;
+
+        // В ленте переписки карточки при прокрутке мягко растворяются у верхней
+        // и нижней панелей вместо жёсткого обрезания по аватарке и тексту.
+        &:has(.pmk-next-conv) {
+            padding-top: 10px;
+            padding-bottom: 18px;
+            -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 20px), transparent 100%);
+            mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 20px), transparent 100%);
+        }
     }
 
     .o_mail_client_reply_dock {
-        margin-top: 8px;
+        margin-top: 4px;
         border: 1px solid var(--mc-border);
         border-radius: $pmk-next-r;
         background-color: var(--mc-panel-bg);
