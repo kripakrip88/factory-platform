@@ -27,15 +27,17 @@ import os
 import re
 import time
 
+import psycopg2
 from markupsafe import Markup, escape
 
 from odoo import _, api, fields, models
-from odoo.tools import html2plaintext
+from odoo.tools import config, html2plaintext
 
 from odoo.addons.pmk_ai.tools import claude
 from ..tools import parts
 
 _logger = logging.getLogger(__name__)
+CONCURRENCY_ERRORS = (psycopg2.errors.SerializationFailure, psycopg2.errors.DeadlockDetected)
 
 RULES_FILE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "knowledge", "triage.md")
 MAX_BODY_CHARS = 15000
@@ -185,8 +187,15 @@ class MailTriage(models.Model):
         start = time.time()
         try:
             me._run()
+        except CONCURRENCY_ERRORS:
+            raise
         except Exception as exc:  # noqa: BLE001 — одно письмо не валит фон
             _logger.exception("pmk_ai_mail: письмо %s", triage.message_id.id)
+            if isinstance(exc, psycopg2.Error) and not config["test_enable"]:
+                self.env.cr.rollback()
+                triage = self.sudo().browse(triage_id).exists()
+                if not triage:
+                    return
             triage.write({"state": "error", "error": "%s: %s" % (exc.__class__.__name__, exc)})
         triage.seconds = time.time() - start
 
@@ -273,24 +282,47 @@ class MailTriage(models.Model):
             rules += "\n".join(lines)
         return [{"type": "text", "text": rules, "cache_control": {"type": "ephemeral"}}]
 
+    def _prepare_mail(self, msg):
+        """Скачать тело и вложения письма и зафиксировать ДО долгого вызова ИИ,
+        чтобы крон почты и разбор счетов не конфликтовали на commit()."""
+        msg_id = msg.id
+        for attempt in range(2):
+            try:
+                cur = self.env["mail.client.message"].sudo().browse(msg_id)
+                if cur.body_state != "fetched":
+                    try:
+                        cur._fetch_body()
+                    except CONCURRENCY_ERRORS:
+                        raise
+                    except Exception as exc:  # noqa: BLE001 — без текста разберём по теме и файлам
+                        _logger.warning("pmk_ai_mail: тело письма %s: %s", cur.id, exc)
+                body = html2plaintext(cur._display_body() or cur.body_html or "")[:MAX_BODY_CHARS]
+                failed = []
+                try:
+                    got, failed = cur._pmk_letter_attachments()
+                    files = [item[:2] for item in got if len(item) == 2]
+                except CONCURRENCY_ERRORS:
+                    raise
+                except Exception as exc:  # noqa: BLE001
+                    _logger.warning("pmk_ai_mail: вложения письма %s: %s", cur.id, exc)
+                    files, failed = [], [(_("вложения"), str(exc))]
+                if not config["test_enable"]:
+                    self.env.cr.commit()
+                return body, files, failed
+            except CONCURRENCY_ERRORS:
+                if config["test_enable"] or attempt == 1:
+                    raise
+                self.env.cr.rollback()
+                self.env.invalidate_all()
+        return "", [], []
+
     def _ask(self, msg):
         chat = self.env["pmk.ai.chat"].sudo()
         key = chat._param("pmk_ai.api_key")
         if not key:
             raise claude.ClaudeError(_("Не задан ключ API ассистента."))
-        if msg.body_state != "fetched":
-            try:
-                msg._fetch_body()
-            except Exception as exc:  # noqa: BLE001 — без текста разберём по теме и файлам
-                _logger.warning("pmk_ai_mail: тело письма %s: %s", msg.id, exc)
-        body = html2plaintext(msg._display_body() or msg.body_html or "")[:MAX_BODY_CHARS]
-        failed = []
-        try:
-            got, failed = msg._pmk_letter_attachments()
-            files = [item[:2] for item in got if len(item) == 2]
-        except Exception as exc:  # noqa: BLE001
-            _logger.warning("pmk_ai_mail: вложения письма %s: %s", msg.id, exc)
-            files, failed = [], [(_("вложения"), str(exc))]
+        body, files, failed = self._prepare_mail(msg)
+        msg = self.env["mail.client.message"].sudo().browse(msg.id)
         blocks, notes = parts.build(files)
         # Не скачалось — так и пишем, иначе ассистент решит «вложения нет» (20.10.2026:
         # счета Металлсервиса разобраны как «без вложения», а файл в письме был).

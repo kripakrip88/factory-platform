@@ -16,11 +16,15 @@ import logging
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+import psycopg2
+
 from odoo import SUPERUSER_ID, api
 from odoo.addons.pmk_ai.models.ai_chat import WORKER_THREADS
 from odoo.addons.pmk_ai.tools import claude
 
 _log = logging.getLogger("pmk_ai.worker")
+CONCURRENCY_ERRORS = (psycopg2.errors.SerializationFailure, psycopg2.errors.DeadlockDetected)
+CONCURRENCY_RETRIES = 3
 registry = env.registry  # noqa: F821 — env даёт odoo shell
 pool = ThreadPoolExecutor(WORKER_THREADS)
 inflight = set()
@@ -29,12 +33,35 @@ warm_pool = ThreadPoolExecutor(1)
 warm = {"next": 0.0, "busy": False}
 
 
+def _requeue_if_running(model, record_id):
+    """После серии конфликтов БД вернуть задачу из running в queued, не ждать 10 мин STUCK_SEC."""
+    try:
+        with registry.cursor() as cr:
+            env_r = api.Environment(cr, SUPERUSER_ID, {})
+            if model in env_r and "state" in env_r[model]._fields:
+                rec = env_r[model].browse(record_id).exists()
+                if rec and rec.state == "running":
+                    rec.write({"state": "queued"})
+    except Exception:
+        _log.exception("requeue %s %s", model, record_id)
+
+
 def handle(job):
     """job = (модель, метод, id): вопрос чата или работа модуля (разбор письма)."""
     model, method, record_id = job
     try:
-        with registry.cursor() as cr:
-            getattr(api.Environment(cr, SUPERUSER_ID, {})[model], method)(record_id)
+        for attempt in range(1, CONCURRENCY_RETRIES + 1):
+            try:
+                with registry.cursor() as cr:
+                    getattr(api.Environment(cr, SUPERUSER_ID, {})[model], method)(record_id)
+                return
+            except CONCURRENCY_ERRORS as exc:
+                _log.warning("%s %s: конфликт БД (%s, попытка %d/%d)",
+                             model, record_id, exc.__class__.__name__, attempt, CONCURRENCY_RETRIES)
+                if attempt < CONCURRENCY_RETRIES:
+                    time.sleep(0.5 * attempt)
+                else:
+                    _requeue_if_running(model, record_id)
     except Exception:
         _log.exception("%s %s", model, record_id)
     finally:

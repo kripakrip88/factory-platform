@@ -15,13 +15,16 @@ import os
 import re
 import time
 
+import psycopg2
+
 from odoo import _, api, fields, models
-from odoo.tools import html2plaintext
+from odoo.tools import config, html2plaintext
 
 from odoo.addons.pmk_ai.tools import claude
 from odoo.addons.pmk_ai_mail.tools import parts
 
 _logger = logging.getLogger(__name__)
+CONCURRENCY_ERRORS = (psycopg2.errors.SerializationFailure, psycopg2.errors.DeadlockDetected)
 
 RULES_FILE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "knowledge", "invoice.md")
 MAX_TOKENS = 6000
@@ -147,8 +150,15 @@ class SupplierInvoiceQueue(models.Model):
         start = time.time()
         try:
             inv.with_context(lang="ru_RU")._run()
+        except CONCURRENCY_ERRORS:
+            raise
         except Exception as exc:  # noqa: BLE001 — один счёт не валит фон
             _logger.exception("pmk_supplier_invoice: счёт %s", inv.id)
+            if isinstance(exc, psycopg2.Error) and not config["test_enable"]:
+                self.env.cr.rollback()
+                inv = self.sudo().browse(invoice_id).exists()
+                if not inv:
+                    return
             inv.write({"state": "error", "error": "%s: %s" % (exc.__class__.__name__, exc)})
         inv.seconds = time.time() - start
 
@@ -165,6 +175,31 @@ class SupplierInvoiceQueue(models.Model):
         got, failed = msg._pmk_letter_attachments()
         return [item[:2] for item in got if len(item) == 2], failed
 
+    def _prepare_mail(self):
+        """[(имя, байты)], failed, body — скачать до вызова ИИ и зафиксировать,
+        чтобы крон почты и разбор почты не срывали commit() после ответа ИИ."""
+        self.ensure_one()
+        if self.file:
+            return [(self.file_name or "счёт.pdf", base64.b64decode(self.file))], [], ""
+        msg_id = self.message_id.id
+        if not msg_id:
+            return [], [], ""
+        for attempt in range(2):
+            try:
+                msg = self.env["mail.client.message"].sudo().browse(msg_id)
+                got, failed = msg._pmk_letter_attachments()
+                files = [item[:2] for item in got if len(item) == 2]
+                body = html2plaintext(msg._display_body() or msg.body_html or "")[:MAX_BODY_CHARS]
+                if not config["test_enable"]:
+                    self.env.cr.commit()
+                return files, failed, body
+            except CONCURRENCY_ERRORS:
+                if config["test_enable"] or attempt == 1:
+                    raise
+                self.env.cr.rollback()
+                self.env.invalidate_all()
+        return [], [], ""
+
     def _run(self):
         self.ensure_one()
         chat = self.env["pmk.ai.chat"].sudo()
@@ -172,7 +207,7 @@ class SupplierInvoiceQueue(models.Model):
         if chat._month_usage()[0] >= budget:
             self.write({"state": "queued"})
             return
-        files, failed = self._files()
+        files, failed, body = self._prepare_mail()
         if not files and failed:
             # Не скачалось с почтового сервера — сбой, а не «не счёт»: повторить кнопкой.
             self.write({"state": "error", "error": _("Вложения не скачались с почты: %s. «Распознать заново» — "
@@ -181,7 +216,7 @@ class SupplierInvoiceQueue(models.Model):
         if not files:
             self.write({"state": "skipped", "reason": _("Файлов счёта нет.")})
             return
-        data, usage, error = self._ask(files, failed)
+        data, usage, error = self._ask(files, failed, body=body)
         vals = {"usage_id": usage.id, "data_json": json.dumps(data, ensure_ascii=False)}
         if error:
             self.write(dict(vals, state="error", error=error))
@@ -287,7 +322,7 @@ class SupplierInvoiceQueue(models.Model):
         words = [w for w in re.split(r"[^\w]+", name) if len(w) >= 5 and not w.isdigit()]
         return words[0] if words else ""
 
-    def _ask(self, files, failed):
+    def _ask(self, files, failed, body=None):
         """Ассистент читает счёт. → (data, usage, error)."""
         chat = self.env["pmk.ai.chat"].sudo()
         key = chat._param("pmk_ai.api_key")
@@ -295,15 +330,16 @@ class SupplierInvoiceQueue(models.Model):
             raise claude.ClaudeError(_("Не задан ключ API ассистента."))
         blocks, notes = parts.build(files)
         notes += ["%s — не скачан с сервера почты" % name for name, _err in failed]
-        body = ""
-        msg = self.message_id.sudo()
-        if msg:
-            if msg.body_state != "fetched":
-                try:
-                    msg._fetch_body()
-                except Exception as exc:  # noqa: BLE001
-                    _logger.warning("pmk_supplier_invoice: тело письма %s: %s", msg.id, exc)
-            body = html2plaintext(msg._display_body() or msg.body_html or "")[:MAX_BODY_CHARS]
+        if body is None:
+            body = ""
+            msg = self.message_id.sudo()
+            if msg:
+                if msg.body_state != "fetched":
+                    try:
+                        msg._fetch_body()
+                    except Exception as exc:  # noqa: BLE001
+                        _logger.warning("pmk_supplier_invoice: тело письма %s: %s", msg.id, exc)
+                body = html2plaintext(msg._display_body() or msg.body_html or "")[:MAX_BODY_CHARS]
         head = "\n".join([
             "От: %s" % (self.email_from or ""), "Тема: %s" % (self.subject or ""),
             "Вложения: %s" % ("; ".join(notes) or "нет"), "", "Текст письма:", body or "(нет)"])
