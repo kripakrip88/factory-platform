@@ -27,13 +27,15 @@ const FIRST_APPS = [
     "pmk_theme.menu_pmk_purchase",
     "pmk_laser.menu_pmk_laser",
 ];
-const LAST_APPS = ["base.menu_administration"];
+// «Настройки» (base.menu_administration) перенесены в выпадашку аватарки
+// (Антон, 10.12.2026) — из верхней полосы разделов убираем.
+const HIDDEN_APPS = ["base.menu_administration"];
 
 export function orderApps(apps) {
-    const first = FIRST_APPS.map((xmlid) => apps.find((app) => app.xmlid === xmlid)).filter(Boolean);
-    const last = LAST_APPS.map((xmlid) => apps.find((app) => app.xmlid === xmlid)).filter(Boolean);
-    const middle = apps.filter((app) => !FIRST_APPS.includes(app.xmlid) && !LAST_APPS.includes(app.xmlid));
-    return [...first, ...middle, ...last];
+    const visible = apps.filter((app) => !HIDDEN_APPS.includes(app.xmlid));
+    const first = FIRST_APPS.map((xmlid) => visible.find((app) => app.xmlid === xmlid)).filter(Boolean);
+    const middle = visible.filter((app) => !FIRST_APPS.includes(app.xmlid));
+    return [...first, ...middle];
 }
 
 patch(NavBar.prototype, {

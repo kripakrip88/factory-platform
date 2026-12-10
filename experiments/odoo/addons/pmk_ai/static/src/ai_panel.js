@@ -8,8 +8,19 @@
  * Ссылки в ответе вида [СД-0112](rec:crm.lead:12) открывают документ. Сервисы — env.services
  * (грабля шага 31: useService вешал вид).
  */
-import { Component, markup, useRef, useState } from "@odoo/owl";
+import { Component, markup, onMounted, onWillUnmount, useRef, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
+
+const HEIGHT_STORAGE_KEY = "pmk_ai_drawer_height";
+function loadDrawerHeight() {
+    try {
+        const raw = Number(window.localStorage.getItem(HEIGHT_STORAGE_KEY));
+        if (raw >= 180 && raw <= 900) return raw;
+    } catch {
+        // ignore storage errors
+    }
+    return 320;
+}
 
 const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -59,14 +70,101 @@ export class PmkAiPanel extends Component {
         this.orm = this.env.services.orm;
         this.action = this.env.services.action;
         this.state = useState({
-            open: false, busy: false, items: [], status: null, text: "", context: null, top: 46,
+            open: false, busy: false, items: [], status: null, text: "", context: null,
+            height: loadDrawerHeight(), resizing: false,
             threadId: false, threadName: "", threads: [], showList: false,
             files: [], dragging: false, fileError: "",
         });
         this.input = useRef("input");
         this.list = useRef("list");
         this.fileInput = useRef("fileInput");
+        this.btnHost = useRef("btnHost");
+        this.panHost = useRef("panHost");
         this.loaded = false;
+        this._syncQueued = false;
+        this._onUiChange = () => this.scheduleSyncHosts();
+
+        onMounted(() => {
+            // Сохраняем прямые ссылки на DOM-узлы: при переключении на «Почту»
+            // Odoo удаляет .o_menu_sections из DOM вместе с вложенным btnHost,
+            // и useRef.el обнулился бы, а прямые ссылки позволяют перенести их
+            // в .o_mail_client_topbar и обратно без потери состояния.
+            this._btnEl = this.btnHost.el;
+            this._panEl = this.panHost.el;
+            this.syncHosts();
+            this.env.bus.addEventListener("ACTION_MANAGER:UI-UPDATED", this._onUiChange);
+            this.env.bus.addEventListener("MENUS:APP-CHANGED", this._onUiChange);
+            this._mo = new MutationObserver(() => this.scheduleSyncHosts());
+            const root = document.querySelector(".o_web_client") || document.body;
+            this._mo.observe(root, { childList: true, subtree: true });
+        });
+
+        onWillUnmount(() => {
+            this.env.bus.removeEventListener("ACTION_MANAGER:UI-UPDATED", this._onUiChange);
+            this.env.bus.removeEventListener("MENUS:APP-CHANGED", this._onUiChange);
+            if (this._mo) this._mo.disconnect();
+            if (this._btnEl) this._btnEl.remove();
+            if (this._panEl) this._panEl.remove();
+            document.body.classList.remove("pmk-ai-open");
+        });
+    }
+
+    scheduleSyncHosts() {
+        if (this._syncQueued) return;
+        this._syncQueued = true;
+        requestAnimationFrame(() => {
+            this._syncQueued = false;
+            this.syncHosts();
+        });
+    }
+
+    /** Переносим кнопку «✦ Ассистент» и слот раскрытия в активную полосу 2-го уровня (подменю или topbar Почты). */
+    syncHosts() {
+        const btnEl = this._btnEl || this.btnHost.el;
+        const panEl = this._panEl || this.panHost.el;
+        if (!btnEl || !panEl) return;
+
+        const mailTopbar = document.querySelector(".o_mail_client.pmk-next > .o_mail_client_topbar");
+        const navSections = document.querySelector("header.o_navbar .o_menu_sections");
+        const targetBar = mailTopbar || (navSections && getComputedStyle(navSections).display !== "none" ? navSections : null);
+
+        document.querySelectorAll(".pmk-ai-bar-open").forEach((el) => {
+            if (el !== targetBar || !this.state.open) el.classList.remove("pmk-ai-bar-open");
+        });
+        document.body.classList.toggle("pmk-ai-open", Boolean(this.state.open && targetBar));
+
+        if (!targetBar) return;
+        if (btnEl.parentElement !== targetBar) {
+            targetBar.appendChild(btnEl);
+        }
+        if (panEl.previousElementSibling !== targetBar) {
+            targetBar.after(panEl);
+        }
+        targetBar.classList.toggle("pmk-ai-bar-open", this.state.open);
+    }
+
+    onResizeStart(ev) {
+        ev.preventDefault();
+        const startY = ev.clientY;
+        const startH = this.state.height;
+        this.state.resizing = true;
+        const onMove = (e) => {
+            const maxH = Math.max(240, Math.round(window.innerHeight * 0.72));
+            const next = Math.max(180, Math.min(maxH, Math.round(startH + (e.clientY - startY))));
+            this.state.height = next;
+        };
+        const onUp = () => {
+            this.state.resizing = false;
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            try {
+                window.localStorage.setItem(HEIGHT_STORAGE_KEY, String(this.state.height));
+            } catch {
+                // ignore storage errors
+            }
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
     }
 
     currentContext() {
@@ -86,10 +184,8 @@ export class PmkAiPanel extends Component {
 
     async toggle() {
         this.state.open = !this.state.open;
+        this.syncHosts();
         if (!this.state.open) return;
-        // Панель — под всей шапкой (у нас она в две строки: разделы и пункты раздела).
-        const nav = document.querySelector(".o_navbar");
-        this.state.top = nav ? Math.round(nav.getBoundingClientRect().bottom) : 46;
         this.state.context = this.currentContext();
         if (!this.loaded) {
             // Первое открытие во вкладке — последний диалог с сервера (после F5 и в новой вкладке).

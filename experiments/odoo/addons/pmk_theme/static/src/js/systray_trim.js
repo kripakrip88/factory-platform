@@ -17,20 +17,53 @@
 //
 // Порядок загрузки: модуль зависит от web и mail, поэтому этот файл
 // выполняется ПОСЛЕ того, как они зарегистрировали свои пункты.
+import { patch } from "@web/core/utils/patch";
 import { registry } from "@web/core/registry";
 
 const systray = registry.category("systray");
-if (systray.contains("SwitchCompanyMenu")) {
-    systray.remove("SwitchCompanyMenu");
+for (const key of ["SwitchCompanyMenu", "mail.messaging_menu", "discuss.CallMenu"]) {
+    if (systray.contains(key)) {
+        systray.remove(key);
+    }
+}
+
+// Иконка часов: прямой переход на «Мои задачи» без выпадашки (Антон, 10.12.2026).
+const activityEntry = systray.contains("mail.activity_menu") ? systray.get("mail.activity_menu") : null;
+if (activityEntry && activityEntry.Component) {
+    patch(activityEntry.Component.prototype, {
+        onBeforeOpen() {
+            this.openMyActivities();
+            queueMicrotask(() => this.dropdown && this.dropdown.close && this.dropdown.close());
+        },
+    });
 }
 
 // support — «Поддержка» (ссылка на odoo.com); shortcuts — «Shortcuts»;
 // odoo_account — «Мой аккаунт Odoo.com»; im_status — «Не в сети»/«В сети»
 // из модуля mail; separator — черта, которая после этого отделяла бы пустоту.
-// Остаются «Мои предпочтения», «Установить приложение» и «Выйти».
+// Остаются «Настройки» (для админа), «Мои предпочтения», «Установить приложение» и «Выйти».
 const userMenu = registry.category("user_menuitems");
 for (const key of ["support", "shortcuts", "separator", "odoo_account", "im_status"]) {
     if (userMenu.contains(key)) {
         userMenu.remove(key);
     }
 }
+
+userMenu.add(
+    "pmk_settings",
+    (env) => {
+        const apps = (env.services.menu && env.services.menu.getApps && env.services.menu.getApps()) || [];
+        const admin = apps.find((a) => a.xmlid === "base.menu_administration");
+        if (!admin) {
+            return { hide: true };
+        }
+        return {
+            type: "item",
+            id: "pmk_settings",
+            description: "Настройки",
+            callback: () => env.services.menu.selectMenu(admin),
+            sequence: 15,
+        };
+    },
+    { force: true }
+);

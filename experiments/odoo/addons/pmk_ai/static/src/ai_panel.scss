@@ -1,17 +1,24 @@
-// Панель ассистента (18.10.2026). Цвета — те же, что у главных (плоско на бежевом, лайм приглушённый).
+// Панель ассистента (обновлена 10.12.2026): кнопка «✦ Ассистент» живёт в правом
+// краю 2-го уровня меню (.o_menu_sections / .o_mail_client_topbar), при открытии
+// карточка 2-го уровня растягивается вниз на всю ширину с ручкой изменения высоты,
+// а основной контент страницы опускается ниже.
 .o_pmk_ai {
+  display: none !important;
+}
+
+.o_pmk_ai__btn_host,
+.o_pmk_ai__slot {
   --ai-card: #fff;
-  --ai-bg: #f4f4f4;
+  --ai-bg: #f6f7f9;
   --ai-ink: #1f2328;
   --ai-mut: #6b7079;
   --ai-bd: #dedede;
   --ai-lime: #eef6d6;
   --ai-acc: #4f6a2a;
   --ai-bad: #9b2c22;
-  display: flex;
-  align-items: center;
 }
-body.o_nexus_dark .o_pmk_ai {
+body.o_nexus_dark .o_pmk_ai__btn_host,
+body.o_nexus_dark .o_pmk_ai__slot {
   --ai-card: #272a30;
   --ai-bg: #1f2226;
   --ai-ink: #e4e1da;
@@ -21,56 +28,119 @@ body.o_nexus_dark .o_pmk_ai {
   --ai-acc: #b3c38d;
   --ai-bad: #f3a19e;
 }
-// Кнопка — значок ✦ без надписи (шапка вкладками, шаг 75 pmk_theme, 25.10.2026):
-// белый квадрат в рамке, как прочие значки трея; открытая панель — бледный лайм.
+
+.o_pmk_ai__btn_host {
+  margin-left: auto;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding-left: 8px;
+}
+
 .o_pmk_ai__btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  margin: 0 6px;
-  border: 1px solid var(--ai-bd);
-  border-radius: 8px;
-  background: var(--ai-card);
+  gap: 5px;
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid #d4d8e1;
+  border-radius: 7px;
+  background: #fafafa;
   color: var(--ai-ink);
-  font-size: 15px;
+  font-size: 12.5px;
+  font-weight: 600;
   line-height: 1;
-  &:hover { border-color: var(--ai-mut); }
-  &.o_pmk_ai__btn--on { border-color: var(--ai-mut); background: var(--ai-lime); }
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+
+  &:hover {
+    background: #f0f2f5;
+    border-color: #b4bac6;
+  }
+
+  &.o_pmk_ai__btn--on {
+    border-color: #b9cf7a;
+    background: var(--ai-lime);
+    color: #3f571d;
+  }
 }
+body.o_nexus_dark .o_pmk_ai__btn {
+  background: #2e3138;
+  border-color: #454a54;
+  &:hover { background: #363a43; border-color: #5b6170; }
+  &.o_pmk_ai__btn--on {
+    background: var(--ai-lime);
+    border-color: #5c7532;
+    color: #d4e57a;
+  }
+}
+.o_pmk_ai__star { font-size: 13px; line-height: 1; }
+.o_pmk_ai__chev { font-size: 11px; opacity: 0.7; line-height: 1; }
+
+// Стык 2-го уровня меню с раскрытой панелью ассистента — единая белая карточка.
+header.o_navbar .o_menu_sections.pmk-ai-bar-open,
+.o_mail_client.pmk-next > .o_mail_client_topbar.pmk-ai-bar-open {
+  border-radius: 10px 10px 0 0 !important;
+  border-bottom-color: transparent !important;
+}
+
+.o_pmk_ai__slot {
+  display: block;
+  position: relative;
+  z-index: 1;
+
+  &:empty {
+    display: none;
+  }
+}
+// В обычных разделах слот живёт внутри flex-wrap .o_main_navbar сразу после .o_menu_sections (order: 10).
+header.o_navbar .o_main_navbar > .o_pmk_ai__slot {
+  order: 20;
+  flex: 1 0 calc(100% - 32px);
+  width: calc(100% - 32px);
+  margin: -1px 16px 0;
+}
+// В «Почте» слот живёт внутри flex-column .o_mail_client.pmk-next сразу после .o_mail_client_topbar.
+.o_mail_client.pmk-next > .o_pmk_ai__slot {
+  flex: 0 0 auto;
+  margin: -1px 16px 0;
+}
+
 .o_pmk_ai__pan {
-  position: fixed;
-  top: var(--o-navbar-height, 46px);
-  right: 0;
-  bottom: 0;
-  width: 400px;
-  max-width: 100vw;  // не min(): libsass Odoo его не знает и роняет сборку стилей
-  z-index: 1050;
+  width: 100%;
+  min-height: 180px;
+  max-height: 75vh;
   display: flex;
   flex-direction: column;
   background: var(--ai-card);
   color: var(--ai-ink);
-  border-left: 1px solid var(--ai-bd);
-  box-shadow: -6px 0 18px rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--pmk-border, #cfd3dc);
+  border-top: 1px solid var(--ai-bd);
+  border-radius: 0 0 10px 10px;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.07);
   font-size: 13px;
-  animation: o_pmk_ai_in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow: hidden;
+  animation: o_pmk_ai_in 0.16s cubic-bezier(0.16, 1, 0.3, 1);
 }
-@keyframes o_pmk_ai_in { from { transform: translateX(16px); opacity: 0; } }
+@keyframes o_pmk_ai_in { from { opacity: 0; transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .o_pmk_ai__pan { animation: none; } }
 .o_pmk_ai__hd {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 2px;
-  padding: 8px 10px 6px 14px;
+  gap: 6px;
+  padding: 6px 10px 6px 14px;
   border-bottom: 1px solid var(--ai-bd);
-  b { font-weight: 600; font-size: 14px; flex: 1; }
-  .btn-link { color: var(--ai-mut); }
+  background: var(--ai-bg);
+  flex-shrink: 0;
+  b { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .btn-link { color: var(--ai-mut); padding: 2px 6px; }
 }
 .o_pmk_ai__ctx {
-  flex-basis: 100%;
+  flex: 1;
+  min-width: 0;
   font-size: 11.5px;
   color: var(--ai-mut);
   white-space: nowrap;
@@ -78,32 +148,60 @@ body.o_nexus_dark .o_pmk_ai {
   text-overflow: ellipsis;
 }
 .o_pmk_ai__list {
-  flex: 1;
+  flex: 1 1 0;
+  min-height: 0;
   overflow: auto;
-  padding: 10px 12px;
+  padding: 12px 16px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+  background: var(--ai-bg);
 }
-.o_pmk_ai__hint { color: var(--ai-mut); font-size: 12.5px; line-height: 1.5; }
+.o_pmk_ai__hint { color: var(--ai-mut); font-size: 12.5px; line-height: 1.5; max-width: 960px; }
 .o_pmk_ai__q {
   align-self: flex-end;
-  max-width: 88%;
+  max-width: 78%;
   background: var(--ai-lime);
   border-radius: 10px 10px 2px 10px;
-  padding: 6px 10px;
+  padding: 7px 12px;
   white-space: pre-wrap;
 }
 .o_pmk_ai__a {
-  max-width: 96%;
-  background: var(--ai-bg);
+  max-width: 960px;
+  background: var(--ai-card);
+  border: 1px solid var(--ai-bd);
   border-radius: 10px 10px 10px 2px;
-  padding: 7px 10px;
+  padding: 9px 13px;
   line-height: 1.5;
   p { margin: 0 0 4px; }
   ul { margin: 2px 0 4px; padding-left: 18px; }
   a { color: var(--ai-acc); text-decoration: underline; }
 }
+.o_pmk_ai__resize {
+  height: 12px;
+  flex-shrink: 0;
+  cursor: ns-resize;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ai-card);
+  user-select: none;
+  touch-action: none;
+
+  &:hover .o_pmk_ai__grip,
+  &.o_pmk_ai__resize--drag .o_pmk_ai__grip {
+    width: 64px;
+    background: var(--ai-acc);
+  }
+}
+.o_pmk_ai__grip {
+  width: 44px;
+  height: 4px;
+  border-radius: 999px;
+  background: #cfd3dc;
+  transition: width 0.14s ease, background-color 0.14s ease;
+}
+body.o_nexus_dark .o_pmk_ai__grip { background: #4b515e; }
 .o_pmk_ai__a--err { color: var(--ai-bad); }
 .o_pmk_ai__typing { color: var(--ai-mut); font-style: italic; }
 .o_pmk_ai__src { font-size: 11px; color: var(--ai-mut); margin-top: 3px; }
