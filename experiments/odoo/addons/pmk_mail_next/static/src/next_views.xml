@@ -19,8 +19,12 @@
        t-inherit-mode="primary">
         <xpath expr="//div[hasclass('o_mail_client_view_switch')]" position="replace"/>
         <xpath expr="//div[hasclass('o_mail_client_row')][@t-else]/label[hasclass('o_mail_client_lead_avatar')]" position="replace">
-            <label class="o_mail_client_lead pmk-next-lead">
-                <span class="o_mail_client_dot" t-if="!message.flag_seen" aria-hidden="true"/>
+            <label class="o_mail_client_lead pmk-next-lead pmk-next-lead--av">
+                <span class="o_mail_client_dot pmk-next-av-dot" t-if="!message.flag_seen" aria-hidden="true"/>
+                <span class="o_mail_client_avatar pmk-next-list-av"
+                      t-att-class="rowAvatarTone(message)"
+                      t-esc="rowAvatarInitials(message)"
+                      aria-hidden="true"/>
                 <input type="checkbox" class="form-check-input o_mail_client_tick"
                        t-att-aria-label="message.subject"
                        t-att-checked="isTicked(message.id)"
@@ -85,6 +89,14 @@
        t-inherit-mode="primary">
         <xpath expr="//div[hasclass('o_mail_client')]" position="attributes">
             <attribute name="class" add="pmk-next" separator=" "/>
+        </xpath>
+        <xpath expr="//button[hasclass('o_mail_client_folders_toggle')]" position="replace">
+            <button type="button" class="btn btn-light btn-sm o_mail_client_folders_toggle pmk-next-rail-btn"
+                    t-att-title="folderRail ? 'Развернуть папки' : 'Свернуть папки'"
+                    t-att-aria-label="folderRail ? 'Развернуть папки' : 'Свернуть папки'"
+                    t-on-click="() => this.toggleFolders()">
+                <i class="fa" t-att-class="folderRail ? 'fa-indent' : 'fa-dedent'" aria-hidden="true"/>
+            </button>
         </xpath>
         <xpath expr="//FolderTree" position="attributes">
             <attribute name="accounts">nextVisibleAccounts</attribute>

@@ -155,6 +155,70 @@ $pmk-next-r: 18px;
         }
     }
 
+    // Кнопка сворачивания/разворачивания бокового меню папок в топбаре.
+    .pmk-next-rail-btn {
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--mc-border);
+        border-radius: 10px;
+        background-color: var(--mc-panel-bg);
+        color: var(--#{$prefix}secondary-color);
+
+        &:hover {
+            color: inherit;
+            background-color: var(--mc-hover-bg);
+        }
+    }
+
+    // Узкий режим бокового меню (rail — иконки + бейджи).
+    .o_mail_client_folders.o_mail_client_rail {
+        width: 56px;
+        padding: 8px 6px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+
+        .o_mail_client_rail_item {
+            width: 40px;
+            height: 40px;
+            padding: 0;
+            border-radius: 11px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: none !important;
+
+            > i.fa {
+                color: var(--#{$prefix}secondary-color);
+                opacity: .85;
+                font-size: 15px;
+            }
+
+            &:hover,
+            &.active {
+                background-color: var(--mc-hover-bg);
+                box-shadow: none !important;
+
+                > i.fa {
+                    color: inherit;
+                    opacity: 1;
+                }
+            }
+
+            .o_mail_client_rail_badge {
+                background-color: #1f2328 !important;
+                color: #fff !important;
+                font-size: 10px;
+                padding: 2px 5px;
+            }
+        }
+    }
+
     // --- боковое меню папок (10.12.2026) --------------------------------------
     // Чистая карточка с равным padding, без загнутой левой полосы на скруглённой
     // пилюле, единая спокойная система счётчиков и разделитель перед служебными.
@@ -271,7 +335,8 @@ $pmk-next-r: 18px;
     // Между письмами — тонкая линия, как в списке «Заказов»: без неё строки
     // сливались в один текст (замечание 07.12).
     .o_mail_client_row:not(.o_mail_client_digest) {
-        padding: .65rem .9rem .7rem .35rem;
+        padding: .7rem .9rem .75rem .65rem;
+        gap: 10px;
         border-bottom: 1px solid var(--mc-border);
     }
 
@@ -289,10 +354,66 @@ $pmk-next-r: 18px;
         }
     }
 
-    .pmk-next-lead.o_mail_client_lead {
-        flex-basis: 1.25rem;
+    // Аватарка отправителя в списке писем + синяя точка непрочитанного;
+    // при наведении или выборе на месте аватарки появляется чекбокс.
+    .pmk-next-lead.pmk-next-lead--av {
+        position: relative;
+        flex: 0 0 36px;
+        width: 36px;
+        height: 36px;
+        margin: 1px 0 0;
         align-self: flex-start;
-        height: 1.4em;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+
+        .pmk-next-list-av {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background-color: var(--mc-av-bg, var(--mc-hover-bg));
+            color: var(--mc-av-fg, inherit);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: .01em;
+            transition: opacity .12s ease;
+        }
+
+        .pmk-next-av-dot {
+            position: absolute;
+            top: 0;
+            left: -2px;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            border: 1.5px solid var(--mc-panel-bg);
+            z-index: 2;
+        }
+
+        .o_mail_client_tick {
+            position: absolute;
+            inset: 0;
+            margin: auto;
+            opacity: 0;
+            transition: opacity .12s ease;
+        }
+    }
+
+    .o_mail_client_row:hover .pmk-next-lead--av,
+    .o_mail_client_row.o_ticked .pmk-next-lead--av,
+    .pmk-next-lead--av:has(.o_mail_client_tick:checked) {
+        .pmk-next-list-av,
+        .pmk-next-av-dot {
+            opacity: 0;
+        }
+
+        .o_mail_client_tick {
+            opacity: 1;
+        }
     }
 }
 

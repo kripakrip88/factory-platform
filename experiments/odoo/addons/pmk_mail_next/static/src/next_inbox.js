@@ -303,6 +303,20 @@ export class NextMessageList extends MessageList {
             : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? "письма" : "писем";
         return `${count} ${word}`;
     }
+
+    rowAvatarInitials(message) {
+        if (message.is_outgoing) {
+            return avatarInitials(this.recipient(message), message.email_to || "");
+        }
+        return avatarInitials(message.pmk_company || this.sender(message), message.email_from || "");
+    }
+
+    rowAvatarTone(message) {
+        const key = message.is_outgoing
+            ? (message.email_to || this.recipient(message) || "")
+            : (message.pmk_company || message.email_from || this.sender(message) || "");
+        return `o_mc_av_${avatarTone(key)}`;
+    }
 }
 
 // ---------------------------------------------------------------------------
