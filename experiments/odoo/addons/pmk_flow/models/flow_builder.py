@@ -442,11 +442,12 @@ class PmkFlowBuilder(models.AbstractModel):
         """
         if not record._pmk_tree_folder_id():
             return False
-        try:
-            action = self.env['ir.actions.actions']._for_xml_id('pmk_mail_ui.action_mail_sale')
-        except (ValueError, AccessError):
-            return False
-        action = dict(action)
+        action = record._pmk_mail_open_action(record.account_id.email) if hasattr(record, "_pmk_mail_open_action") else False
+        if not action:
+            try:
+                action = dict(self.env['ir.actions.actions']._for_xml_id('pmk_mail_ui.action_mail_sale'))
+            except (ValueError, AccessError):
+                return False
         action['params'] = dict(action.get('params') or {}, pmk_message_id=record.id)
         return action
 

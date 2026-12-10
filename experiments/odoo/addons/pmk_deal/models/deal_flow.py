@@ -127,10 +127,13 @@ class CrmLeadFlow(models.Model):
         to = self.email_from or self.partner_id.email or ""
         self.env["mail.client.compose"].browse(draft["id"]).write({
             "email_to": to, "subject": self.name or ""})
-        try:
-            action = dict(self.env["ir.actions.actions"]._for_xml_id("pmk_mail_ui.action_mail_sale"))
-        except ValueError:
-            raise UserError(_("Раздел почты продаж не установлен.")) from None
+        Msg = self.env["mail.client.message"]
+        action = Msg._pmk_mail_open_action(account.email) if hasattr(Msg, "_pmk_mail_open_action") else False
+        if not action:
+            try:
+                action = dict(self.env["ir.actions.actions"]._for_xml_id("pmk_mail_ui.action_mail_sale"))
+            except ValueError:
+                raise UserError(_("Раздел почты продаж не установлен.")) from None
         action["params"] = dict(action.get("params") or {}, pmk_compose_id=draft["id"])
         return action
 

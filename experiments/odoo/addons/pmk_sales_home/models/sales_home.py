@@ -344,11 +344,13 @@ class PmkSalesHome(models.AbstractModel):
         if key == "analytics":
             return self._action("pmk_deal.action_pipeline_analytics")
         if key == "mail":
-            return self._action("pmk_mail_ui.action_mail_sale")
+            return self._action("pmk_mail_next.action_mail_next_sale") or self._action("pmk_mail_ui.action_mail_sale")
         if key == "letter" and res_id and "pmk.flow.builder" in self.env:
             msg = self.env["mail.client.message"].browse(res_id).exists()
             if msg:
-                return self.env["pmk.flow.builder"]._letter_action(msg) or self._action("pmk_mail_ui.action_mail_sale")
+                return (self.env["pmk.flow.builder"]._letter_action(msg)
+                        or self._action("pmk_mail_next.action_mail_next_sale")
+                        or self._action("pmk_mail_ui.action_mail_sale"))
         if key == "orders":
             return self._action("pmk_orders.action_orders")
         if key == "order_stage" and isinstance(res_id, str):

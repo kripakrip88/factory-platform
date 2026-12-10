@@ -77,6 +77,25 @@ class MailClientMessageDeal(models.Model):
         return True
 
     @api.model
+    def _pmk_mail_open_action(self, account_email=False):
+        """Действие почты: новая (pmk_mail_next), если установлена, иначе старая."""
+        email = (account_email or "").strip().lower()
+        xml_ids = (
+            ("pmk_mail_next.action_mail_next_purchase", "pmk_mail_next.action_mail_next_sale", "pmk_mail_ui.action_mail_sale")
+            if email == "zakaz@pmkpark.ru"
+            else ("pmk_mail_next.action_mail_next_sale", "pmk_mail_ui.action_mail_sale")
+        )
+        for xml_id in xml_ids:
+            try:
+                action = dict(self.env["ir.actions.actions"]._for_xml_id(xml_id))
+                if email:
+                    action["params"] = dict(action.get("params") or {}, pmk_mailbox=email)
+                return action
+            except (ValueError, AccessError):
+                continue
+        return False
+
+    @api.model
     def pmk_letter_mail_action(self, message_id, reply=False):
         """«Открыть в почте» / «Ответить»: почта на этом письме (шаг 53), с
         reply — сразу с ответом под письмом. False — письма нет в почте
@@ -84,11 +103,9 @@ class MailClientMessageDeal(models.Model):
         message = self._checked(message_id, "read")
         if not message._pmk_tree_folder_id():
             return False
-        try:
-            action = self.env["ir.actions.actions"]._for_xml_id("pmk_mail_ui.action_mail_sale")
-        except (ValueError, AccessError):
+        action = self._pmk_mail_open_action(message.account_id.email)
+        if not action:
             return False
-        action = dict(action)
         action["params"] = dict(action.get("params") or {}, pmk_message_id=message.id,
                                 pmk_reply=bool(reply))
         return action
