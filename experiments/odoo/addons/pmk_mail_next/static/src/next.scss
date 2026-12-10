@@ -20,6 +20,13 @@ $pmk-next-r: 18px;
 // снимаем overflow: hidden с .o_action_manager, чтобы верхняя граница topbar
 // не обрезалась, а .pmk_apps_bar (z-index: 2) и активная вкладка «Почта»
 // лежали поверх topbar (z-index: 1), как в остальных разделах (.o_menu_sections).
+// Убираем анимацию геометрии (padding/height) на .o_main_navbar — иначе
+// переход padding-bottom 8px <-> 0px при переключении на «Почту» и обратно
+// даёт 350-миллисекундный скачок подменю вниз на 8px и обратно вверх.
+header.o_navbar .o_main_navbar {
+    transition-property: background-color, color, border-color !important;
+}
+
 body:has(.o_mail_client.pmk-next) {
     header.o_navbar {
         position: relative;
