@@ -46,12 +46,15 @@ $pmk-next-r: 18px;
         border: 1px solid var(--mc-border);
         border-radius: $pmk-next-r;
         background-color: var(--mc-panel-bg);
+        padding: 6px 14px !important;
+        min-height: 0;
     }
 
-    // Есть строка сделки — она продолжает рамку панели.
+    // Есть строка сделки — она продолжает рамку панели плотно и компактно.
     .o_mail_client_toolbar:has(+ .pmk-next-dealbar) {
         border-bottom-color: transparent;
         border-radius: $pmk-next-r $pmk-next-r 0 0;
+        padding-bottom: 3px !important;
     }
 
     .pmk-next-dealbar {
@@ -59,6 +62,46 @@ $pmk-next-r: 18px;
         border-top: 0;
         border-radius: 0 0 $pmk-next-r $pmk-next-r;
         background-color: var(--mc-panel-bg);
+        padding: 2px 14px 7px !important;
+    }
+
+    // Режим без переписок (одиночное письмо): объединяем верхнюю шапку, тело
+    // письма и нижнюю панель ответа в одну цельную белую карточку без разрывов.
+    .o_mail_client_reading:has(.o_mail_client_reading_scroll > .pmk-next-head) {
+        border: 1px solid var(--mc-border);
+        border-radius: $pmk-next-r;
+        background-color: var(--mc-panel-bg);
+        overflow: hidden;
+
+        .o_mail_client_toolbar {
+            border: 0;
+            border-bottom: 1px solid var(--mc-border);
+            border-radius: 0;
+        }
+
+        .o_mail_client_toolbar:has(+ .pmk-next-dealbar) {
+            border-bottom: 0;
+        }
+
+        .pmk-next-dealbar {
+            border: 0;
+            border-bottom: 1px solid var(--mc-border);
+            border-radius: 0;
+        }
+
+        .o_mail_client_reading_scroll {
+            margin: 0 !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            background-color: transparent !important;
+        }
+
+        .o_mail_client_reply_dock {
+            margin-top: 0 !important;
+            border: 0 !important;
+            border-top: 1px solid var(--mc-border) !important;
+            border-radius: 0 !important;
+        }
     }
 
     .o_mail_client_reading_scroll {
@@ -335,9 +378,21 @@ $pmk-next-r: 18px;
     // Между письмами — тонкая линия, как в списке «Заказов»: без неё строки
     // сливались в один текст (замечание 07.12).
     .o_mail_client_row:not(.o_mail_client_digest) {
-        padding: .7rem .9rem .75rem .65rem;
-        gap: 10px;
+        padding: .7rem .9rem .75rem .85rem;
         border-bottom: 1px solid var(--mc-border);
+    }
+
+    .pmk-next-row-top {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 4px;
+        min-width: 0;
+    }
+
+    .pmk-next-row-who {
+        flex: 1 1 auto;
+        min-width: 0;
     }
 
     // Выбранное — тихо: серая подложка и оливковая полоса слева (Антон:

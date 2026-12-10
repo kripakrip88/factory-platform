@@ -18,42 +18,45 @@
        t-inherit="mail_client.MessageList"
        t-inherit-mode="primary">
         <xpath expr="//div[hasclass('o_mail_client_view_switch')]" position="replace"/>
-        <xpath expr="//div[hasclass('o_mail_client_row')][@t-else]/label[hasclass('o_mail_client_lead_avatar')]" position="replace">
-            <label class="o_mail_client_lead pmk-next-lead pmk-next-lead--av">
-                <span class="o_mail_client_dot pmk-next-av-dot" t-if="!message.flag_seen" aria-hidden="true"/>
-                <span class="o_mail_client_avatar pmk-next-list-av"
-                      t-att-class="rowAvatarTone(message)"
-                      t-esc="rowAvatarInitials(message)"
-                      aria-hidden="true"/>
-                <input type="checkbox" class="form-check-input o_mail_client_tick"
-                       t-att-aria-label="message.subject"
-                       t-att-checked="isTicked(message.id)"
-                       t-on-change="() => props.onToggleSelected(message.id)"/>
-            </label>
-        </xpath>
+        <xpath expr="//div[hasclass('o_mail_client_row')][@t-else]/label[hasclass('o_mail_client_lead_avatar')]" position="replace"/>
         <xpath expr="//div[hasclass('o_mail_client_row')][@t-else]/div[hasclass('o_mail_client_row_main')]" position="replace">
             <div class="o_mail_client_row_main pmk-next-rowmain">
                 <t t-set="rowPerson" t-value="!message.is_outgoing and message.pmk_company and message.pmk_company !== sender(message) ? sender(message) : ''"/>
-                <div class="pmk-next-r1">
-                    <span class="pmk-next-r-co text-truncate" t-if="message.is_outgoing" t-att-title="message.email_to">
-                        <span class="pmk-next-r-to">Кому:</span> <t t-esc="recipient(message)"/>
-                    </span>
-                    <span class="pmk-next-r-co text-truncate" t-else=""
-                          t-att-title="message.email_from" t-esc="message.pmk_company or sender(message)"/>
-                    <span t-if="rowFolder" class="o_mail_client_folder_tag text-truncate"
-                          t-att-title="folderTagTitle(message)" t-esc="rowFolder"/>
-                    <span class="pmk-next-r-marks">
-                        <i t-if="message.flag_flagged" class="fa fa-star text-warning" aria-label="Отмечено"/>
-                        <i t-if="message.has_attachment" class="fa fa-paperclip"
-                           t-att-title="attachmentTitle(message)" aria-hidden="true"/>
-                    </span>
-                    <small class="o_mail_client_date pmk-next-r-date" t-esc="formatDate(message.date)"/>
-                </div>
-                <div class="pmk-next-r2" t-if="rowPerson or message.thread_count > 1">
-                    <span t-if="rowPerson" class="text-truncate" t-esc="rowPerson"/>
-                    <span t-if="message.thread_count > 1" class="pmk-next-r-count"
-                          t-att-title="threadTitle(message.thread_count)"
-                          t-esc="nextLetters(message.thread_count)"/>
+                <div class="pmk-next-row-top">
+                    <label class="o_mail_client_lead pmk-next-lead pmk-next-lead--av">
+                        <span class="o_mail_client_dot pmk-next-av-dot" t-if="!message.flag_seen" aria-hidden="true"/>
+                        <span class="o_mail_client_avatar pmk-next-list-av"
+                              t-att-class="rowAvatarTone(message)"
+                              t-esc="rowAvatarInitials(message)"
+                              aria-hidden="true"/>
+                        <input type="checkbox" class="form-check-input o_mail_client_tick"
+                               t-att-aria-label="message.subject"
+                               t-att-checked="isTicked(message.id)"
+                               t-on-change="() => props.onToggleSelected(message.id)"/>
+                    </label>
+                    <div class="pmk-next-row-who">
+                        <div class="pmk-next-r1">
+                            <span class="pmk-next-r-co text-truncate" t-if="message.is_outgoing" t-att-title="message.email_to">
+                                <span class="pmk-next-r-to">Кому:</span> <t t-esc="recipient(message)"/>
+                            </span>
+                            <span class="pmk-next-r-co text-truncate" t-else=""
+                                  t-att-title="message.email_from" t-esc="message.pmk_company or sender(message)"/>
+                            <span t-if="rowFolder" class="o_mail_client_folder_tag text-truncate"
+                                  t-att-title="folderTagTitle(message)" t-esc="rowFolder"/>
+                            <span class="pmk-next-r-marks">
+                                <i t-if="message.flag_flagged" class="fa fa-star text-warning" aria-label="Отмечено"/>
+                                <i t-if="message.has_attachment" class="fa fa-paperclip"
+                                   t-att-title="attachmentTitle(message)" aria-hidden="true"/>
+                            </span>
+                            <small class="o_mail_client_date pmk-next-r-date" t-esc="formatDate(message.date)"/>
+                        </div>
+                        <div class="pmk-next-r2" t-if="rowPerson or message.thread_count > 1">
+                            <span t-if="rowPerson" class="text-truncate" t-esc="rowPerson"/>
+                            <span t-if="message.thread_count > 1" class="pmk-next-r-count"
+                                  t-att-title="threadTitle(message.thread_count)"
+                                  t-esc="nextLetters(message.thread_count)"/>
+                        </div>
+                    </div>
                 </div>
                 <div class="pmk-next-r3 text-truncate">
                     <i t-if="message.flag_answered" class="fa fa-reply me-1" aria-label="Отвечено"/>
