@@ -52,6 +52,10 @@
               </button>
             </div>
             <span class="o_pmk_ai__hd_sep" aria-hidden="true"/>
+            <span t-if="usageText" class="o_pmk_ai__info"
+                  t-att-title="usageText + ' · действия только по кнопке «Выполнить»'">
+              <i class="fa fa-info-circle" aria-hidden="true"/>
+            </span>
             <button type="button" class="btn btn-link btn-sm" title="Мои диалоги" t-on-click="toggleList"><i class="fa fa-list"/></button>
             <button type="button" class="btn btn-link btn-sm" title="Новый диалог" t-on-click="newThread"><i class="fa fa-plus"/></button>
             <button type="button" class="btn btn-link btn-sm" title="Свернуть" t-on-click="toggle"><i class="fa fa-times"/></button>
@@ -120,7 +124,7 @@
                       t-on-click="() => this.send()" t-att-disabled="state.busy"><i class="fa fa-arrow-up"/></button>
             </div>
           </div>
-          <div class="o_pmk_ai__foot">
+          <div class="o_pmk_ai__foot" t-att-class="{ 'd-none': !state.status or state.status.configured }">
             <t t-if="state.status and !state.status.configured">Ключ API не задан — «Настройки → Ассистент».</t>
             <t t-else=""><t t-esc="usageText"/> · действия с подтверждением</t>
           </div>
