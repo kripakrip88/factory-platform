@@ -1233,14 +1233,25 @@ $pmk-nav-tones: (
     padding-bottom: 8px;
   }
 
+  // Адаптивное боковое поле: на ноутбуках (< 1500 px) компактнее (10 px),
+  // на широких рабочих мониторах (>= 1500 px) свободнее (16 px).
+  :root {
+    --pmk-edge: 16px;
+  }
+  @media screen and (max-width: 1499.98px) {
+    :root {
+      --pmk-edge: 10px;
+    }
+  }
+
   // ─── Вторая строка — карточка ──────────────────────────────────────────
   // margin-top −1 px: верх карточки уходит под открытую вкладку, и её низ
   // закрывает черту карточки (как .o_notebook_content в шаге 67).
   header.o_navbar .o_menu_sections {
     position: relative;
     z-index: 1;
-    flex: 1 0 calc(100% - 32px) !important;
-    margin: -1px 16px 0 !important;
+    flex: 1 0 calc(100% - var(--pmk-edge, 16px) * 2) !important;
+    margin: -1px var(--pmk-edge, 16px) 0 !important;
     padding: 4px 6px !important;
     min-height: 36px;
     border: 1px solid $pmk-nav-line;
@@ -1281,7 +1292,7 @@ $pmk-nav-tones: (
     gap: 0;
     height: var(--o-navbar-height, 46px);
     margin-left: 0;
-    padding: 0 12px 0 28px;
+    padding: 0 12px 0 calc(var(--pmk-edge, 16px) + 12px);
   }
 
   header.o_navbar .pmk_apps_bar .pmk_app {

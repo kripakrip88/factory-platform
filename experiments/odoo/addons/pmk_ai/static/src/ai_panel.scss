@@ -98,55 +98,62 @@ header.o_navbar .o_menu_sections.pmk-ai-bar-open,
 // В обычных разделах слот живёт внутри flex-wrap .o_main_navbar сразу после .o_menu_sections (order: 10).
 header.o_navbar .o_main_navbar > .o_pmk_ai__slot {
   order: 20;
-  flex: 1 0 calc(100% - 32px);
-  width: calc(100% - 32px);
-  margin: -1px 16px 0;
+  flex: 1 0 calc(100% - var(--pmk-edge, 16px) * 2);
+  width: calc(100% - var(--pmk-edge, 16px) * 2);
+  margin: -1px var(--pmk-edge, 16px) 0;
 }
 // В «Почте» слот живёт внутри flex-column .o_mail_client.pmk-next сразу после .o_mail_client_topbar.
 .o_mail_client.pmk-next > .o_pmk_ai__slot.o_pmk_ai__slot--top {
   flex: 0 0 auto;
-  margin: -1px 16px 0;
+  margin: -1px var(--pmk-edge, 16px) 0;
 }
 
-// Боковые и нижнее положения (fixed-карточка вровень с отступами 16px, контент сдвигается рядом).
+// Боковые и нижнее положения (fixed-карточка вровень с отступами --pmk-edge, контент сдвигается рядом).
 .o_pmk_ai__slot--bottom {
   position: fixed;
-  left: 16px;
-  right: 16px;
+  left: var(--pmk-edge, 16px);
+  right: var(--pmk-edge, 16px);
   bottom: 8px;
   z-index: 1030;
 }
 .o_pmk_ai__slot--left {
   position: fixed;
-  left: 16px;
+  left: var(--pmk-edge, 16px);
   bottom: 8px;
   z-index: 1030;
 }
 .o_pmk_ai__slot--right {
   position: fixed;
-  right: 16px;
+  right: var(--pmk-edge, 16px);
   bottom: 8px;
   z-index: 1030;
 }
 
-// Сдвигаем рабочую область, чтобы окно ассистента не перекрывало документы и почту.
+// Сдвигаем рабочую область, чтобы окно ассистента не перекрывало документы и почту,
+// сохраняя единый ровный зазор 8–10 px без удвоения с внутренним padding главных страниц.
 body.pmk-ai-dock-right:not(:has(.o_mail_client.pmk-next)) .o_action_manager {
-  padding-right: var(--pmk-ai-offset, 0px);
+  padding-right: calc(var(--pmk-edge, 16px) + var(--pmk-ai-size, 0px) + 8px);
 }
 body.pmk-ai-dock-left:not(:has(.o_mail_client.pmk-next)) .o_action_manager {
-  padding-left: var(--pmk-ai-offset, 0px);
+  padding-left: calc(var(--pmk-edge, 16px) + var(--pmk-ai-size, 0px) + 8px);
 }
 body.pmk-ai-dock-bottom:not(:has(.o_mail_client.pmk-next)) .o_action_manager {
-  padding-bottom: var(--pmk-ai-offset, 0px);
+  padding-bottom: calc(var(--pmk-ai-size, 0px) + 16px);
+}
+body.pmk-ai-dock-left .o_pmk_home {
+  padding-left: 2px !important;
+}
+body.pmk-ai-dock-right .o_pmk_home {
+  padding-right: 2px !important;
 }
 body.pmk-ai-dock-right .o_mail_client.pmk-next > .o_mail_client_body {
-  padding-right: var(--pmk-ai-offset, 16px);
+  padding-right: calc(var(--pmk-edge, 16px) + var(--pmk-ai-size, 0px) + 8px);
 }
 body.pmk-ai-dock-left .o_mail_client.pmk-next > .o_mail_client_body {
-  padding-left: var(--pmk-ai-offset, 16px);
+  padding-left: calc(var(--pmk-edge, 16px) + var(--pmk-ai-size, 0px) + 8px);
 }
 body.pmk-ai-dock-bottom .o_mail_client.pmk-next > .o_mail_client_body {
-  padding-bottom: var(--pmk-ai-offset, 8px);
+  padding-bottom: calc(var(--pmk-ai-size, 0px) + 16px);
 }
 
 .o_pmk_ai__pan {

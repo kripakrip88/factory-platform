@@ -136,7 +136,7 @@ export class PmkAiPanel extends Component {
             "pmk-ai-dock-left",
             "pmk-ai-dock-right"
         );
-        document.documentElement.style.removeProperty("--pmk-ai-offset");
+        document.documentElement.style.removeProperty("--pmk-ai-size");
     }
 
     setDock(pos) {
@@ -152,13 +152,11 @@ export class PmkAiPanel extends Component {
 
     applyOffsetVar() {
         if (!this.state.open || this.state.dock === "top") {
-            document.documentElement.style.removeProperty("--pmk-ai-offset");
+            document.documentElement.style.removeProperty("--pmk-ai-size");
             return;
         }
-        const px = this.state.dock === "bottom"
-            ? this.state.height + 16
-            : this.state.width + 24;
-        document.documentElement.style.setProperty("--pmk-ai-offset", `${px}px`);
+        const px = this.state.dock === "bottom" ? this.state.height : this.state.width;
+        document.documentElement.style.setProperty("--pmk-ai-size", `${px}px`);
     }
 
     get slotStyle() {

@@ -58,7 +58,7 @@ body:has(.o_mail_client.pmk-next) {
     > .o_mail_client_topbar {
         position: relative;
         z-index: 1;
-        margin: -1px 16px 0;
+        margin: -1px var(--pmk-edge, 16px) 0;
         height: 36px;
         min-height: 36px;
         padding: 3px 6px !important;
@@ -137,7 +137,7 @@ body:has(.o_mail_client.pmk-next) {
 
     .o_mail_client_body {
         gap: 8px;
-        padding: 8px 16px;
+        padding: 8px var(--pmk-edge, 16px);
         min-height: 0;
         flex: 1 1 0;
         overflow: hidden;

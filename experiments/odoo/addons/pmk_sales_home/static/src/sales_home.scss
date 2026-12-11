@@ -23,7 +23,7 @@
   --sh-good-bd: #aac77c;
   --sh-good-bg: #f1f6e6;
 
-  padding: 16px 20px 32px;
+  padding: 12px var(--pmk-edge, 16px) 28px;
   overflow: auto;
   color: var(--sh-ink);
 }
