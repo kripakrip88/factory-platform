@@ -338,6 +338,6 @@ $pmk-home-ease: cubic-bezier(0.16, 1, 0.3, 1);
 // без заливки и цветной рамки: карточка как все, сигнал — жёлто-коричневый текст
 // подписи и точка перед ним.
 .o_pmk_home__k--warn { .s { color: var(--sh-warn); font-weight: 500; &::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #e0a526; margin-right: 6px; vertical-align: 1px; } } }
-.o_pmk_home__k--bad { background: var(--sh-bad-bg); .s { color: var(--sh-bad); font-weight: 500; } }
+.o_pmk_home__k--bad { background: transparent; .s { color: var(--sh-bad); font-weight: 500; &::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #c24136; margin-right: 6px; vertical-align: 1px; } } }
 .o_pmk_home__k--good { background: var(--sh-good-bg); .s { color: var(--sh-ok); } }
 
