@@ -1,0 +1,339 @@
+// Персональное оформление (11.12.2026):
+// 4 стиля поверхностей (liquid / frosted / satin / flat), 4 спокойных акцента
+// (lime / sage / sky / graphite) и лёгкий стеклянный блик на рамках/меню.
+// Все правила на CSS-переменных — переключение мгновенное, 0 нагрузки на GPU при скролле.
+
+// ─── 1. Палитры акцентов (светлая тема) ───────────────────────────────────
+body,
+body.pmk-acc-lime {
+  --pmk-ac-ink: #364e17;
+  --pmk-ac-bd: rgba(140, 176, 66, 0.48);
+  --pmk-ac-bd-hover: rgba(118, 154, 48, 0.65);
+  --pmk-ac-flat: #eef6d6;
+  --pmk-ac-frosted: linear-gradient(180deg, rgba(244, 251, 224, 0.92) 0%, rgba(224, 240, 182, 0.62) 100%);
+  --pmk-ac-satin: linear-gradient(180deg, #f6fbe8 0%, #e4f1be 100%);
+  --pmk-ac-liquid: linear-gradient(135deg, rgba(242, 250, 218, 0.84) 0%, rgba(206, 232, 140, 0.46) 55%, rgba(232, 246, 194, 0.72) 100%);
+  --pmk-ac-rim-bot: rgba(114, 148, 44, 0.18);
+  --pmk-ac-glow: rgba(79, 106, 42, 0.11);
+}
+body.pmk-acc-sage {
+  --pmk-ac-ink: #244b2a;
+  --pmk-ac-bd: rgba(102, 164, 110, 0.46);
+  --pmk-ac-bd-hover: rgba(82, 142, 90, 0.65);
+  --pmk-ac-flat: #e6f5e8;
+  --pmk-ac-frosted: linear-gradient(180deg, rgba(238, 250, 240, 0.92) 0%, rgba(206, 236, 212, 0.62) 100%);
+  --pmk-ac-satin: linear-gradient(180deg, #f1fbf3 0%, #d4ecd9 100%);
+  --pmk-ac-liquid: linear-gradient(135deg, rgba(236, 250, 239, 0.84) 0%, rgba(188, 228, 196, 0.46) 55%, rgba(220, 244, 225, 0.72) 100%);
+  --pmk-ac-rim-bot: rgba(70, 134, 82, 0.18);
+  --pmk-ac-glow: rgba(45, 105, 58, 0.10);
+}
+body.pmk-acc-sky {
+  --pmk-ac-ink: #1e426c;
+  --pmk-ac-bd: rgba(94, 152, 218, 0.46);
+  --pmk-ac-bd-hover: rgba(70, 130, 198, 0.65);
+  --pmk-ac-flat: #e6f1fc;
+  --pmk-ac-frosted: linear-gradient(180deg, rgba(238, 246, 255, 0.92) 0%, rgba(206, 228, 250, 0.62) 100%);
+  --pmk-ac-satin: linear-gradient(180deg, #f2f8ff 0%, #d4e6fa 100%);
+  --pmk-ac-liquid: linear-gradient(135deg, rgba(236, 246, 255, 0.84) 0%, rgba(186, 218, 248, 0.46) 55%, rgba(220, 238, 254, 0.72) 100%);
+  --pmk-ac-rim-bot: rgba(60, 118, 186, 0.18);
+  --pmk-ac-glow: rgba(40, 96, 162, 0.10);
+}
+body.pmk-acc-graphite {
+  --pmk-ac-ink: #272c35;
+  --pmk-ac-bd: rgba(132, 140, 154, 0.45);
+  --pmk-ac-bd-hover: rgba(102, 110, 124, 0.65);
+  --pmk-ac-flat: #eceef2;
+  --pmk-ac-frosted: linear-gradient(180deg, rgba(246, 247, 250, 0.94) 0%, rgba(226, 230, 238, 0.68) 100%);
+  --pmk-ac-satin: linear-gradient(180deg, #f7f8fa 0%, #dfe3ea 100%);
+  --pmk-ac-liquid: linear-gradient(135deg, rgba(246, 247, 250, 0.88) 0%, rgba(214, 220, 230, 0.52) 55%, rgba(236, 239, 244, 0.76) 100%);
+  --pmk-ac-rim-bot: rgba(88, 96, 110, 0.16);
+  --pmk-ac-glow: rgba(45, 52, 64, 0.09);
+}
+
+// ─── 2. Палитры акцентов (тёмная тема) ────────────────────────────────────
+body.o_nexus_dark,
+body.o_nexus_dark.pmk-acc-lime {
+  --pmk-ac-ink: #ddf096;
+  --pmk-ac-bd: rgba(186, 220, 108, 0.36);
+  --pmk-ac-bd-hover: rgba(204, 234, 130, 0.55);
+  --pmk-ac-flat: #33421a;
+  --pmk-ac-frosted: linear-gradient(180deg, rgba(136, 174, 60, 0.26) 0%, rgba(92, 122, 38, 0.16) 100%);
+  --pmk-ac-satin: linear-gradient(180deg, #435723 0%, #314118 100%);
+  --pmk-ac-liquid: linear-gradient(135deg, rgba(164, 206, 82, 0.28) 0%, rgba(92, 126, 36, 0.14) 55%, rgba(146, 188, 68, 0.24) 100%);
+  --pmk-ac-rim-bot: rgba(0, 0, 0, 0.26);
+  --pmk-ac-glow: rgba(0, 0, 0, 0.30);
+}
+body.o_nexus_dark.pmk-acc-sage {
+  --pmk-ac-ink: #b9ecc0;
+  --pmk-ac-bd: rgba(132, 204, 144, 0.36);
+  --pmk-ac-bd-hover: rgba(154, 222, 166, 0.55);
+  --pmk-ac-flat: #1f3c25;
+  --pmk-ac-frosted: linear-gradient(180deg, rgba(96, 172, 110, 0.26) 0%, rgba(62, 118, 72, 0.16) 100%);
+  --pmk-ac-satin: linear-gradient(180deg, #2d5134 0%, #1e3a23 100%);
+  --pmk-ac-liquid: linear-gradient(135deg, rgba(124, 200, 138, 0.28) 0%, rgba(62, 122, 74, 0.14) 55%, rgba(108, 184, 122, 0.24) 100%);
+}
+body.o_nexus_dark.pmk-acc-sky {
+  --pmk-ac-ink: #b8dcff;
+  --pmk-ac-bd: rgba(122, 180, 240, 0.36);
+  --pmk-ac-bd-hover: rgba(148, 200, 250, 0.55);
+  --pmk-ac-flat: #1d3550;
+  --pmk-ac-frosted: linear-gradient(180deg, rgba(92, 154, 224, 0.26) 0%, rgba(56, 102, 158, 0.16) 100%);
+  --pmk-ac-satin: linear-gradient(180deg, #29496d 0%, #1c334e 100%);
+  --pmk-ac-liquid: linear-gradient(135deg, rgba(120, 182, 246, 0.28) 0%, rgba(58, 108, 168, 0.14) 55%, rgba(102, 166, 234, 0.24) 100%);
+}
+body.o_nexus_dark.pmk-acc-graphite {
+  --pmk-ac-ink: #e2e5ec;
+  --pmk-ac-bd: rgba(168, 176, 190, 0.34);
+  --pmk-ac-bd-hover: rgba(196, 204, 218, 0.52);
+  --pmk-ac-flat: #353942;
+  --pmk-ac-frosted: linear-gradient(180deg, rgba(154, 162, 178, 0.24) 0%, rgba(104, 112, 126, 0.14) 100%);
+  --pmk-ac-satin: linear-gradient(180deg, #434854 0%, #31353f 100%);
+  --pmk-ac-liquid: linear-gradient(135deg, rgba(176, 184, 198, 0.24) 0%, rgba(108, 116, 130, 0.14) 55%, rgba(156, 164, 180, 0.22) 100%);
+}
+
+// ─── 3. Текущая формула поверхности в зависимости от класса pmk-surf-* ────
+body.pmk-surf-flat {
+  --pmk-ac-bg: var(--pmk-ac-flat);
+  --pmk-ac-sh: none;
+  --pmk-ac-blur: none;
+}
+body.pmk-surf-frosted {
+  --pmk-ac-bg: var(--pmk-ac-frosted);
+  --pmk-ac-sh: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 2px var(--pmk-ac-glow);
+  --pmk-ac-blur: blur(10px);
+}
+body.pmk-surf-satin {
+  --pmk-ac-bg: var(--pmk-ac-satin);
+  --pmk-ac-sh: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 var(--pmk-ac-rim-bot), 0 1px 3px var(--pmk-ac-glow);
+  --pmk-ac-blur: none;
+}
+body.pmk-surf-liquid {
+  --pmk-ac-bg: var(--pmk-ac-liquid);
+  --pmk-ac-sh: inset 0 1.5px 1px rgba(255, 255, 255, 0.96), inset 0 -1.5px 2px var(--pmk-ac-rim-bot), 0 3px 9px var(--pmk-ac-glow);
+  --pmk-ac-blur: blur(12px) saturate(140%);
+}
+body.o_nexus_dark.pmk-surf-frosted {
+  --pmk-ac-sh: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 3px rgba(0, 0, 0, 0.28);
+}
+body.o_nexus_dark.pmk-surf-satin {
+  --pmk-ac-sh: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 2px 5px rgba(0, 0, 0, 0.30);
+}
+body.o_nexus_dark.pmk-surf-liquid {
+  --pmk-ac-sh: inset 0 1px 1px rgba(255, 255, 255, 0.22), inset 0 -1px 2px rgba(0, 0, 0, 0.28), 0 4px 12px rgba(0, 0, 0, 0.34);
+}
+
+// ─── 4. Применяем стиль к акцентным элементам ERP ─────────────────────────
+body[class*="pmk-surf-"] {
+  .o_pmk_ai__btn.o_pmk_ai__btn--on,
+  .o_pmk_ai__send,
+  .o_pmk_ai__dock_btn.is-on,
+  .o_pmk_ai__q,
+  .o_pmk_home__k--good,
+  .o_mail_client_deal_tag,
+  .pmk-next-deal-tag,
+  header.o_navbar .o_menu_sections .pmk_section--active {
+    background: var(--pmk-ac-bg) !important;
+    border-color: var(--pmk-ac-bd) !important;
+    color: var(--pmk-ac-ink) !important;
+    box-shadow: var(--pmk-ac-sh) !important;
+    backdrop-filter: var(--pmk-ac-blur);
+    -webkit-backdrop-filter: var(--pmk-ac-blur);
+  }
+
+  .o_pmk_ai__q {
+    border: 1px solid var(--pmk-ac-bd);
+  }
+
+  .o_pmk_ai__btn.o_pmk_ai__btn--on:hover,
+  .o_pmk_ai__send:hover {
+    border-color: var(--pmk-ac-bd-hover) !important;
+    filter: brightness(0.985);
+  }
+}
+
+// ─── 5. Лёгкое стекло на рамках, карточках и меню (60 fps, без тяжёлого blur на списках) ──
+body.pmk-glass-frames:not(.o_nexus_dark) {
+  header.o_navbar .o_menu_sections,
+  .o_mail_client.pmk-next > .o_mail_client_topbar,
+  .o_mail_client.pmk-next .o_mail_client_folders,
+  .o_mail_client.pmk-next .o_mail_client_list,
+  .o_mail_client.pmk-next .o_mail_client_toolbar,
+  .o_pmk_ai__pan,
+  .o_pmk_home__k,
+  .o_pmk_home__card {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(250, 251, 253, 0.92) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      0 1px 3px rgba(15, 23, 42, 0.045);
+  }
+
+  .o-dropdown--menu {
+    background: rgba(255, 255, 255, 0.88) !important;
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.92),
+      0 10px 28px rgba(15, 23, 42, 0.12) !important;
+  }
+}
+
+body.pmk-glass-frames.o_nexus_dark {
+  header.o_navbar .o_menu_sections,
+  .o_mail_client.pmk-next > .o_mail_client_topbar,
+  .o_mail_client.pmk-next .o_mail_client_folders,
+  .o_mail_client.pmk-next .o_mail_client_list,
+  .o_mail_client.pmk-next .o_mail_client_toolbar,
+  .o_pmk_ai__pan,
+  .o_pmk_home__k,
+  .o_pmk_home__card {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.035) 0%, rgba(255, 255, 255, 0) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      0 2px 6px rgba(0, 0, 0, 0.24);
+  }
+
+  .o-dropdown--menu {
+    background: rgba(39, 42, 48, 0.86) !important;
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.10),
+      0 12px 30px rgba(0, 0, 0, 0.42) !important;
+  }
+}
+
+// ─── 6. Стили диалога «Оформление» ────────────────────────────────────────
+.pmk-appr {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  font-size: 13px;
+}
+.pmk-appr__lbl {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b7079;
+  margin-bottom: 8px;
+}
+body.o_nexus_dark .pmk-appr__lbl { color: #a3a6ad; }
+
+.pmk-appr__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.pmk-appr__card {
+  text-align: left;
+  padding: 12px 13px;
+  border-radius: 12px;
+  border: 1px solid #d8dce4;
+  background: #fff;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.14s, box-shadow 0.14s;
+
+  &:hover { border-color: #aeb5c2; }
+  &.is-on {
+    border-color: var(--pmk-ac-bd-hover, #6f932b);
+    box-shadow: 0 0 0 2px var(--pmk-ac-glow, rgba(79, 106, 42, 0.15));
+  }
+}
+body.o_nexus_dark .pmk-appr__card {
+  background: #2b2f37;
+  border-color: #3d414a;
+  &:hover { border-color: #5a606e; }
+}
+
+.pmk-appr__preview {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+.pmk-appr__pill,
+.pmk-appr__dot_btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--pmk-ac-ink);
+  border: 1px solid var(--pmk-ac-bd);
+}
+.pmk-appr__pill { padding: 0 9px; }
+.pmk-appr__dot_btn { width: 26px; }
+
+.pmk-appr__pill--flat {
+  background: var(--pmk-ac-flat);
+  box-shadow: none;
+}
+.pmk-appr__pill--frosted {
+  background: var(--pmk-ac-frosted);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px var(--pmk-ac-glow);
+}
+.pmk-appr__pill--satin {
+  background: var(--pmk-ac-satin);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 var(--pmk-ac-rim-bot), 0 1px 3px var(--pmk-ac-glow);
+}
+.pmk-appr__pill--liquid {
+  background: var(--pmk-ac-liquid);
+  box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.96), inset 0 -1.5px 2px var(--pmk-ac-rim-bot), 0 3px 9px var(--pmk-ac-glow);
+}
+
+.pmk-appr__name { font-weight: 600; font-size: 13px; }
+.pmk-appr__desc { font-size: 11.5px; color: #6b7079; line-height: 1.35; }
+body.o_nexus_dark .pmk-appr__desc { color: #a3a6ad; }
+
+.pmk-appr__accents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pmk-appr__acc_btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid #d8dce4;
+  background: #fff;
+  color: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover { border-color: #aeb5c2; }
+  &.is-on {
+    border-color: var(--pmk-ac-bd-hover, #6f932b);
+    background: var(--pmk-ac-bg);
+    color: var(--pmk-ac-ink);
+    font-weight: 600;
+  }
+}
+body.o_nexus_dark .pmk-appr__acc_btn {
+  background: #2b2f37;
+  border-color: #3d414a;
+}
+.pmk-appr__swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+}
+.pmk-appr__sec--row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(0, 0, 0, 0.07);
+}
+body.o_nexus_dark .pmk-appr__sec--row {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}

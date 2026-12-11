@@ -327,4 +327,14 @@
     <field name="sequence">44</field>
   </record>
 
+  <!-- Персональное оформление (11.12.2026): стиль акцентов, палитры и лёгкое стекло рамок.
+       Sequence 45 — самый конец web.assets_backend, после всех модулей и тем. -->
+  <record id="asset_scss_appearance" model="ir.asset">
+    <field name="name">ПМК: appearance.scss — стиль акцентов и лёгкое стекло рамок</field>
+    <field name="bundle">web.assets_backend</field>
+    <field name="directive">append</field>
+    <field name="path">pmk_theme/static/src/scss/appearance.scss</field>
+    <field name="sequence">45</field>
+  </record>
+
 </odoo>

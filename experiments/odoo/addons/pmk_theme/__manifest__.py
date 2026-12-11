@@ -205,6 +205,10 @@
             # идут раньше патча, который их импортирует.
             "pmk_theme/static/src/js/color_scheme_rules.js",
             "pmk_theme/static/src/js/color_scheme.js",
+            # Персональное «Оформление» в меню аватарки (11.12.2026):
+            # Жидкое/Матовое/Шёлковое/Плоское + цветовые акценты + стеклянный блик рамок.
+            "pmk_theme/static/src/js/appearance.js",
+            "pmk_theme/static/src/xml/appearance.xml",
         ],
         # ⚠️ ОТЛОЖЕННЫЙ БАНДЛ, И ЭТО НЕ ВКУСОВЩИНА.
         # canvas_text.js красит подписи осей и легенду графика: до них CSS не
