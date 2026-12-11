@@ -128,7 +128,6 @@ body[class*="pmk-surf-"] {
   .o_pmk_ai__send,
   .o_pmk_ai__dock_btn.is-on,
   .o_pmk_ai__q,
-  .o_pmk_home__k--good,
   .o_mail_client_deal_tag,
   .pmk-next-deal-tag,
   header.o_navbar .o_menu_sections .pmk_section--active {
@@ -138,6 +137,12 @@ body[class*="pmk-surf-"] {
     box-shadow: var(--pmk-ac-sh) !important;
     backdrop-filter: var(--pmk-ac-blur);
     -webkit-backdrop-filter: var(--pmk-ac-blur);
+  }
+
+  // Ячейка KPI «хорошая новость» внутри единой полосы: мягкая тонировка без внешней тени.
+  .o_pmk_home__kpi .o_pmk_home__k--good {
+    background: var(--pmk-ac-bg) !important;
+    .s { color: var(--pmk-ac-ink) !important; }
   }
 
   .o_pmk_ai__q {
@@ -170,7 +175,8 @@ body.pmk-glass-frames:not(.o_nexus_dark) {
   .o_mail_client.pmk-next .o_mail_client_list,
   .o_mail_client.pmk-next .o_mail_client_toolbar,
   .o_pmk_ai__pan,
-  .o_pmk_home__k,
+  .o_pmk_home__kpi,
+  .o_pmk_home__box,
   .o_pmk_home__card,
   .o_form_view .pmk-doc-top,
   .o_form_view .o_notebook_content {
@@ -201,7 +207,8 @@ body.pmk-glass-frames.o_nexus_dark {
   .o_mail_client.pmk-next .o_mail_client_list,
   .o_mail_client.pmk-next .o_mail_client_toolbar,
   .o_pmk_ai__pan,
-  .o_pmk_home__k,
+  .o_pmk_home__kpi,
+  .o_pmk_home__box,
   .o_pmk_home__card,
   .o_form_view .pmk-doc-top {
     background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.005) 100%) !important;
