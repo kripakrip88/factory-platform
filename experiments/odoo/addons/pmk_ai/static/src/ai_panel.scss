@@ -103,12 +103,54 @@ header.o_navbar .o_main_navbar > .o_pmk_ai__slot {
   margin: -1px 16px 0;
 }
 // В «Почте» слот живёт внутри flex-column .o_mail_client.pmk-next сразу после .o_mail_client_topbar.
-.o_mail_client.pmk-next > .o_pmk_ai__slot {
+.o_mail_client.pmk-next > .o_pmk_ai__slot.o_pmk_ai__slot--top {
   flex: 0 0 auto;
   margin: -1px 16px 0;
 }
 
+// Боковые и нижнее положения (fixed-карточка вровень с отступами 16px, контент сдвигается рядом).
+.o_pmk_ai__slot--bottom {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: 8px;
+  z-index: 1030;
+}
+.o_pmk_ai__slot--left {
+  position: fixed;
+  left: 16px;
+  bottom: 8px;
+  z-index: 1030;
+}
+.o_pmk_ai__slot--right {
+  position: fixed;
+  right: 16px;
+  bottom: 8px;
+  z-index: 1030;
+}
+
+// Сдвигаем рабочую область, чтобы окно ассистента не перекрывало документы и почту.
+body.pmk-ai-dock-right:not(:has(.o_mail_client.pmk-next)) .o_action_manager {
+  padding-right: var(--pmk-ai-offset, 0px);
+}
+body.pmk-ai-dock-left:not(:has(.o_mail_client.pmk-next)) .o_action_manager {
+  padding-left: var(--pmk-ai-offset, 0px);
+}
+body.pmk-ai-dock-bottom:not(:has(.o_mail_client.pmk-next)) .o_action_manager {
+  padding-bottom: var(--pmk-ai-offset, 0px);
+}
+body.pmk-ai-dock-right .o_mail_client.pmk-next > .o_mail_client_body {
+  padding-right: var(--pmk-ai-offset, 16px);
+}
+body.pmk-ai-dock-left .o_mail_client.pmk-next > .o_mail_client_body {
+  padding-left: var(--pmk-ai-offset, 16px);
+}
+body.pmk-ai-dock-bottom .o_mail_client.pmk-next > .o_mail_client_body {
+  padding-bottom: var(--pmk-ai-offset, 8px);
+}
+
 .o_pmk_ai__pan {
+  position: relative;
   width: 100%;
   min-height: 180px;
   max-height: 75vh;
@@ -123,6 +165,25 @@ header.o_navbar .o_main_navbar > .o_pmk_ai__slot {
   font-size: 13px;
   overflow: hidden;
   animation: o_pmk_ai_in 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+
+  &.o_pmk_ai__pan--bottom,
+  &.o_pmk_ai__pan--left,
+  &.o_pmk_ai__pan--right {
+    border-top: 1px solid var(--pmk-border, #cfd3dc);
+    border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.11);
+  }
+  &.o_pmk_ai__pan--left,
+  &.o_pmk_ai__pan--right {
+    max-height: none;
+    min-height: 0;
+  }
+  &.o_pmk_ai__pan--right {
+    padding-left: 8px;
+  }
+  &.o_pmk_ai__pan--left {
+    padding-right: 8px;
+  }
 }
 @keyframes o_pmk_ai_in { from { opacity: 0; transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .o_pmk_ai__pan { animation: none; } }
@@ -130,13 +191,54 @@ header.o_navbar .o_main_navbar > .o_pmk_ai__slot {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   padding: 6px 10px 6px 14px;
   border-bottom: 1px solid var(--ai-bd);
   background: var(--ai-bg);
   flex-shrink: 0;
-  b { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  b { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
   .btn-link { color: var(--ai-mut); padding: 2px 6px; }
+}
+.o_pmk_ai__dock_grp {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.o_pmk_ai__dock_btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ai-mut);
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s, border-color 0.12s;
+
+  &:hover {
+    background: rgba(0, 0, 0, 0.06);
+    color: var(--ai-ink);
+  }
+  &.is-on {
+    background: var(--ai-lime);
+    border-color: #b9cf7a;
+    color: var(--ai-acc);
+  }
+}
+body.o_nexus_dark .o_pmk_ai__dock_btn {
+  &:hover { background: rgba(255, 255, 255, 0.08); }
+  &.is-on { border-color: #5c7532; }
+}
+.o_pmk_ai__hd_sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--ai-bd);
+  flex-shrink: 0;
 }
 .o_pmk_ai__ctx {
   flex: 1;
@@ -190,16 +292,47 @@ header.o_navbar .o_main_navbar > .o_pmk_ai__slot {
 
   &:hover .o_pmk_ai__grip,
   &.o_pmk_ai__resize--drag .o_pmk_ai__grip {
-    width: 64px;
     background: var(--ai-acc);
   }
 }
+.o_pmk_ai__resize--top:hover .o_pmk_ai__grip,
+.o_pmk_ai__resize--top.o_pmk_ai__resize--drag .o_pmk_ai__grip,
+.o_pmk_ai__resize--bottom:hover .o_pmk_ai__grip,
+.o_pmk_ai__resize--bottom.o_pmk_ai__resize--drag .o_pmk_ai__grip {
+  width: 64px;
+}
+.o_pmk_ai__resize--bottom {
+  order: -1;
+  border-bottom: 1px solid var(--ai-bd);
+}
+.o_pmk_ai__resize--right,
+.o_pmk_ai__resize--left {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  height: auto;
+  cursor: ew-resize;
+  background: transparent;
+  z-index: 3;
+
+  .o_pmk_ai__grip {
+    width: 4px;
+    height: 44px;
+  }
+  &:hover .o_pmk_ai__grip,
+  &.o_pmk_ai__resize--drag .o_pmk_ai__grip {
+    height: 64px;
+  }
+}
+.o_pmk_ai__resize--right { left: 0; }
+.o_pmk_ai__resize--left { right: 0; }
 .o_pmk_ai__grip {
   width: 44px;
   height: 4px;
   border-radius: 999px;
   background: #cfd3dc;
-  transition: width 0.14s ease, background-color 0.14s ease;
+  transition: width 0.14s ease, height 0.14s ease, background-color 0.14s ease;
 }
 body.o_nexus_dark .o_pmk_ai__grip { background: #4b515e; }
 .o_pmk_ai__a--err { color: var(--ai-bad); }

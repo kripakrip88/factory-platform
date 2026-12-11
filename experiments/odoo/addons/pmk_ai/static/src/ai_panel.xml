@@ -11,13 +11,47 @@
           <span class="o_pmk_ai__chev" aria-hidden="true" t-esc="state.open ? '▴' : '▾'"/>
         </button>
       </span>
-      <div class="o_pmk_ai__slot" t-ref="panHost">
-        <div t-if="state.open" class="o_pmk_ai__pan" t-att-class="{ 'o_pmk_ai__pan--drop': state.dragging }"
-             role="dialog" aria-label="Ассистент" t-att-style="'height:' + state.height + 'px'"
+      <div class="o_pmk_ai__slot" t-ref="panHost"
+           t-att-class="'o_pmk_ai__slot--' + state.dock"
+           t-att-style="slotStyle">
+        <div t-if="state.open" class="o_pmk_ai__pan"
+             t-att-class="{ 'o_pmk_ai__pan--drop': state.dragging, ['o_pmk_ai__pan--' + state.dock]: true }"
+             role="dialog" aria-label="Ассистент" t-att-style="panStyle"
              t-on-dragover="onDragOver" t-on-dragleave="onDragLeave" t-on-drop="onDrop">
           <div class="o_pmk_ai__hd">
             <b t-esc="state.threadName or 'Новый диалог'"/>
             <span class="o_pmk_ai__ctx" t-esc="contextLabel"/>
+            <div class="o_pmk_ai__dock_grp" role="group" aria-label="Положение окна">
+              <button type="button" class="o_pmk_ai__dock_btn" t-att-class="{ 'is-on': state.dock === 'top' }"
+                      title="Сверху" aria-label="Сверху" t-on-click="() => this.setDock('top')">
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                  <rect x="1" y="1" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.2"/>
+                  <rect x="2" y="2" width="10" height="4" rx="1" fill="currentColor"/>
+                </svg>
+              </button>
+              <button type="button" class="o_pmk_ai__dock_btn" t-att-class="{ 'is-on': state.dock === 'bottom' }"
+                      title="Снизу" aria-label="Снизу" t-on-click="() => this.setDock('bottom')">
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                  <rect x="1" y="1" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.2"/>
+                  <rect x="2" y="8" width="10" height="4" rx="1" fill="currentColor"/>
+                </svg>
+              </button>
+              <button type="button" class="o_pmk_ai__dock_btn" t-att-class="{ 'is-on': state.dock === 'left' }"
+                      title="Слева" aria-label="Слева" t-on-click="() => this.setDock('left')">
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                  <rect x="1" y="1" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.2"/>
+                  <rect x="2" y="2" width="4" height="10" rx="1" fill="currentColor"/>
+                </svg>
+              </button>
+              <button type="button" class="o_pmk_ai__dock_btn" t-att-class="{ 'is-on': state.dock === 'right' }"
+                      title="Справа" aria-label="Справа" t-on-click="() => this.setDock('right')">
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                  <rect x="1" y="1" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.2"/>
+                  <rect x="8" y="2" width="4" height="10" rx="1" fill="currentColor"/>
+                </svg>
+              </button>
+            </div>
+            <span class="o_pmk_ai__hd_sep" aria-hidden="true"/>
             <button type="button" class="btn btn-link btn-sm" title="Мои диалоги" t-on-click="toggleList"><i class="fa fa-list"/></button>
             <button type="button" class="btn btn-link btn-sm" title="Новый диалог" t-on-click="newThread"><i class="fa fa-plus"/></button>
             <button type="button" class="btn btn-link btn-sm" title="Свернуть" t-on-click="toggle"><i class="fa fa-times"/></button>
@@ -87,8 +121,9 @@
             <t t-if="state.status and !state.status.configured">Ключ API не задан — «Настройки → Ассистент».</t>
             <t t-else=""><t t-esc="usageText"/> · действия с подтверждением</t>
           </div>
-          <div class="o_pmk_ai__resize" t-att-class="{ 'o_pmk_ai__resize--drag': state.resizing }"
-               title="Потяните вверх или вниз, чтобы изменить высоту окна"
+          <div class="o_pmk_ai__resize"
+               t-att-class="{ 'o_pmk_ai__resize--drag': state.resizing, ['o_pmk_ai__resize--' + state.dock]: true }"
+               title="Потяните, чтобы изменить размер окна"
                t-on-pointerdown="onResizeStart">
             <span class="o_pmk_ai__grip"/>
           </div>

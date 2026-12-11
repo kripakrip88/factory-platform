@@ -12,14 +12,27 @@ import { Component, markup, onMounted, onWillUnmount, useRef, useState } from "@
 import { registry } from "@web/core/registry";
 
 const HEIGHT_STORAGE_KEY = "pmk_ai_drawer_height";
-function loadDrawerHeight() {
+const WIDTH_STORAGE_KEY = "pmk_ai_drawer_width";
+const DOCK_STORAGE_KEY = "pmk_ai_dock";
+const DOCK_VALUES = ["top", "bottom", "left", "right"];
+
+function loadNum(key, fallback, minVal, maxVal) {
     try {
-        const raw = Number(window.localStorage.getItem(HEIGHT_STORAGE_KEY));
-        if (raw >= 180 && raw <= 900) return raw;
+        const raw = Number(window.localStorage.getItem(key));
+        if (raw >= minVal && raw <= maxVal) return raw;
     } catch {
         // ignore storage errors
     }
-    return 320;
+    return fallback;
+}
+function loadDock() {
+    try {
+        const raw = window.localStorage.getItem(DOCK_STORAGE_KEY);
+        if (DOCK_VALUES.includes(raw)) return raw;
+    } catch {
+        // ignore storage errors
+    }
+    return "top";
 }
 
 const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -71,7 +84,11 @@ export class PmkAiPanel extends Component {
         this.action = this.env.services.action;
         this.state = useState({
             open: false, busy: false, items: [], status: null, text: "", context: null,
-            height: loadDrawerHeight(), resizing: false,
+            dock: loadDock(),
+            height: loadNum(HEIGHT_STORAGE_KEY, 320, 180, 900),
+            width: loadNum(WIDTH_STORAGE_KEY, 440, 320, 960),
+            topOffset: 113,
+            resizing: false,
             threadId: false, threadName: "", threads: [], showList: false,
             files: [], dragging: false, fileError: "",
         });
@@ -94,6 +111,7 @@ export class PmkAiPanel extends Component {
             this.syncHosts();
             this.env.bus.addEventListener("ACTION_MANAGER:UI-UPDATED", this._onUiChange);
             this.env.bus.addEventListener("MENUS:APP-CHANGED", this._onUiChange);
+            window.addEventListener("resize", this._onUiChange);
             this._mo = new MutationObserver(() => this.scheduleSyncHosts());
             const root = document.querySelector(".o_web_client") || document.body;
             this._mo.observe(root, { childList: true, subtree: true });
@@ -102,11 +120,60 @@ export class PmkAiPanel extends Component {
         onWillUnmount(() => {
             this.env.bus.removeEventListener("ACTION_MANAGER:UI-UPDATED", this._onUiChange);
             this.env.bus.removeEventListener("MENUS:APP-CHANGED", this._onUiChange);
+            window.removeEventListener("resize", this._onUiChange);
             if (this._mo) this._mo.disconnect();
             if (this._btnEl) this._btnEl.remove();
             if (this._panEl) this._panEl.remove();
-            document.body.classList.remove("pmk-ai-open");
+            this.clearBodyClasses();
         });
+    }
+
+    clearBodyClasses() {
+        document.body.classList.remove(
+            "pmk-ai-open",
+            "pmk-ai-dock-top",
+            "pmk-ai-dock-bottom",
+            "pmk-ai-dock-left",
+            "pmk-ai-dock-right"
+        );
+        document.documentElement.style.removeProperty("--pmk-ai-offset");
+    }
+
+    setDock(pos) {
+        if (!DOCK_VALUES.includes(pos) || this.state.dock === pos) return;
+        this.state.dock = pos;
+        try {
+            window.localStorage.setItem(DOCK_STORAGE_KEY, pos);
+        } catch {
+            // ignore storage errors
+        }
+        this.syncHosts();
+    }
+
+    applyOffsetVar() {
+        if (!this.state.open || this.state.dock === "top") {
+            document.documentElement.style.removeProperty("--pmk-ai-offset");
+            return;
+        }
+        const px = this.state.dock === "bottom"
+            ? this.state.height + 16
+            : this.state.width + 24;
+        document.documentElement.style.setProperty("--pmk-ai-offset", `${px}px`);
+    }
+
+    get slotStyle() {
+        if (!this.state.open) return "";
+        if (this.state.dock === "left" || this.state.dock === "right") {
+            return `top:${this.state.topOffset}px;width:${this.state.width}px;`;
+        }
+        return "";
+    }
+
+    get panStyle() {
+        if (this.state.dock === "top" || this.state.dock === "bottom") {
+            return `height:${this.state.height}px;`;
+        }
+        return "height:100%;";
     }
 
     scheduleSyncHosts() {
@@ -118,7 +185,7 @@ export class PmkAiPanel extends Component {
         });
     }
 
-    /** Переносим кнопку «✦ Ассистент» и слот раскрытия в активную полосу 2-го уровня (подменю или topbar Почты). */
+    /** Переносим кнопку «✦ Ассистент» в полосу 2-го уровня, а слот — под неё (top) или в body (bottom/left/right). */
     syncHosts() {
         const btnEl = this._btnEl || this.btnHost.el;
         const panEl = this._panEl || this.panHost.el;
@@ -129,29 +196,59 @@ export class PmkAiPanel extends Component {
         const targetBar = mailTopbar || (navSections && getComputedStyle(navSections).display !== "none" ? navSections : null);
 
         document.querySelectorAll(".pmk-ai-bar-open").forEach((el) => {
-            if (el !== targetBar || !this.state.open) el.classList.remove("pmk-ai-bar-open");
+            if (el !== targetBar || !this.state.open || this.state.dock !== "top") {
+                el.classList.remove("pmk-ai-bar-open");
+            }
         });
-        document.body.classList.toggle("pmk-ai-open", Boolean(this.state.open && targetBar));
+
+        this.clearBodyClasses();
+        if (this.state.open && targetBar) {
+            document.body.classList.add("pmk-ai-open", `pmk-ai-dock-${this.state.dock}`);
+        }
+        this.applyOffsetVar();
 
         if (!targetBar) return;
         if (btnEl.parentElement !== targetBar) {
             targetBar.appendChild(btnEl);
         }
-        if (panEl.previousElementSibling !== targetBar) {
-            targetBar.after(panEl);
+
+        if (this.state.dock === "top") {
+            if (panEl.previousElementSibling !== targetBar) {
+                targetBar.after(panEl);
+            }
+            targetBar.classList.toggle("pmk-ai-bar-open", this.state.open);
+        } else {
+            const barRect = targetBar.getBoundingClientRect();
+            const nextTop = Math.max(46, Math.round(barRect.bottom) + 8);
+            if (Math.abs(this.state.topOffset - nextTop) >= 1) {
+                this.state.topOffset = nextTop;
+            }
+            const hostParent = document.querySelector(".o_web_client") || document.body;
+            if (panEl.parentElement !== hostParent) {
+                hostParent.appendChild(panEl);
+            }
         }
-        targetBar.classList.toggle("pmk-ai-bar-open", this.state.open);
     }
 
     onResizeStart(ev) {
         ev.preventDefault();
+        const dock = this.state.dock;
+        const startX = ev.clientX;
         const startY = ev.clientY;
         const startH = this.state.height;
+        const startW = this.state.width;
         this.state.resizing = true;
         const onMove = (e) => {
-            const maxH = Math.max(240, Math.round(window.innerHeight * 0.72));
-            const next = Math.max(180, Math.min(maxH, Math.round(startH + (e.clientY - startY))));
-            this.state.height = next;
+            if (dock === "top" || dock === "bottom") {
+                const maxH = Math.max(240, Math.round(window.innerHeight * 0.72));
+                const delta = dock === "top" ? (e.clientY - startY) : (startY - e.clientY);
+                this.state.height = Math.max(180, Math.min(maxH, Math.round(startH + delta)));
+            } else {
+                const maxW = Math.max(360, Math.round(window.innerWidth * 0.6));
+                const delta = dock === "left" ? (e.clientX - startX) : (startX - e.clientX);
+                this.state.width = Math.max(320, Math.min(maxW, Math.round(startW + delta)));
+            }
+            this.applyOffsetVar();
         };
         const onUp = () => {
             this.state.resizing = false;
@@ -159,6 +256,7 @@ export class PmkAiPanel extends Component {
             window.removeEventListener("pointerup", onUp);
             try {
                 window.localStorage.setItem(HEIGHT_STORAGE_KEY, String(this.state.height));
+                window.localStorage.setItem(WIDTH_STORAGE_KEY, String(this.state.width));
             } catch {
                 // ignore storage errors
             }
