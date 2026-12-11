@@ -141,6 +141,12 @@ body:has(.o_mail_client.pmk-next) {
         min-height: 0;
         flex: 1 1 0;
         overflow: hidden;
+
+        // .o_mail_client_resizer (width: 6px) между папками и списком удваивал gap (8+8=16px):
+        // компенсируем margin: 0 -7px → итоговый зазор ровно 8px, как сверху.
+        > .o_mail_client_resizer {
+            margin: 0 -7px !important;
+        }
     }
 
     .o_mail_client_folders,
