@@ -111,11 +111,14 @@
             <input type="file" t-ref="fileInput" class="d-none" multiple="1"
                    accept=".pdf,.xls,.xlsx,.doc,.docx,.csv,.txt,.png,.jpg,.jpeg,.webp"
                    t-on-change="onFileInput"/>
-            <button type="button" class="btn btn-light btn-sm o_pmk_ai__clip" title="Прикрепить файл (PDF, Excel, Word, фото)"
-                    t-on-click="pickFiles" t-att-disabled="state.busy"><i class="fa fa-paperclip"/></button>
-            <textarea t-ref="input" rows="2" placeholder="Вопрос или файл… (Enter — отправить)" t-model="state.text"
-                      t-on-keydown="onKey" t-on-paste="onPaste" t-att-disabled="state.busy"/>
-            <button type="button" class="btn btn-primary btn-sm" t-on-click="() => this.send()" t-att-disabled="state.busy">→</button>
+            <div class="o_pmk_ai__composer">
+              <button type="button" class="o_pmk_ai__clip" title="Прикрепить файл (PDF, Excel, Word, фото)"
+                      t-on-click="pickFiles" t-att-disabled="state.busy"><i class="fa fa-paperclip"/></button>
+              <textarea t-ref="input" rows="1" placeholder="Вопрос или файл… (Enter — отправить)" t-model="state.text"
+                        t-on-keydown="onKey" t-on-paste="onPaste" t-att-disabled="state.busy"/>
+              <button type="button" class="o_pmk_ai__send" title="Отправить"
+                      t-on-click="() => this.send()" t-att-disabled="state.busy"><i class="fa fa-arrow-up"/></button>
+            </div>
           </div>
           <div class="o_pmk_ai__foot">
             <t t-if="state.status and !state.status.configured">Ключ API не задан — «Настройки → Ассистент».</t>
