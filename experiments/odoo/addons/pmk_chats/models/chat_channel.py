@@ -11,9 +11,31 @@ from odoo.exceptions import UserError
 _logger = logging.getLogger(__name__)
 
 CHANNEL_TYPES = [
-    ("matrix", "Matrix (WA + TG + Чат)"),
+    ("matrix", "Matrix (WA + MAX + TG + Чат)"),
     ("telegram", "Telegram (прямой)"),
     ("whatsapp", "WhatsApp (прямой)"),
+]
+
+HISTORY_CHATS_LIMITS = [
+    ("20", "Последние 20 чатов"),
+    ("50", "Последние 50 чатов"),
+    ("150", "Последние 150 чатов"),
+    ("all", "Все доступные чаты"),
+]
+
+HISTORY_MSGS_LIMITS = [
+    ("0", "Только новые сообщения"),
+    ("50", "Последние 50 сообщений в чате"),
+    ("200", "Последние 200 сообщений в чате"),
+    ("all", "Вся доступная история"),
+]
+
+HISTORY_SYNC_STATES = [
+    ("idle", "Не запускалась"),
+    ("queued", "В очереди (фон)"),
+    ("running", "Загружается…"),
+    ("done", "Загружено"),
+    ("error", "Ошибка"),
 ]
 
 CHANNEL_STATES = [
@@ -48,6 +70,18 @@ class PmkChatChannel(models.Model):
     matrix_access_token = fields.Char("Matrix Access Token", readonly=True, copy=False)
     matrix_user_id = fields.Char("Matrix ID", readonly=True, copy=False)
     matrix_since = fields.Char("Matrix sync token", readonly=True, copy=False)
+
+    # Настройки глубины загрузки истории (каждый сотрудник выбирает при подключении)
+    history_chats_limit = fields.Selection(
+        HISTORY_CHATS_LIMITS, "Сколько чатов загружать", default="50", required=True,
+    )
+    history_msgs_limit = fields.Selection(
+        HISTORY_MSGS_LIMITS, "Сообщений в каждом чате", default="50", required=True,
+    )
+    history_sync_state = fields.Selection(
+        HISTORY_SYNC_STATES, "Загрузка истории", default="idle", readonly=True, copy=False,
+    )
+    history_sync_note = fields.Char("Прогресс истории", readonly=True, copy=False)
 
     # Поля для подключения личного аккаунта Telegram (Telethon)
     api_id = fields.Char(
@@ -161,7 +195,34 @@ class PmkChatChannel(models.Model):
             "last_sync_at": fields.Datetime.now(),
         })
         self.sudo()._sync_matrix_channel()
+        if self.history_msgs_limit != "0":
+            self.action_request_history_sync()
         return True
+
+    def action_request_history_sync(self):
+        """Поставить фоновую загрузку истории диалогов в очередь (без блокировки интерфейса)."""
+        self.ensure_one()
+        if self.channel_type != "matrix" or not self.matrix_access_token:
+            raise UserError(_("Сначала подключите канал к Matrix."))
+        if self.history_msgs_limit == "0":
+            raise UserError(_("Выберите глубину загрузки сообщений (например, «Последние 50» или «Вся доступная история»)."))
+        self.write({
+            "history_sync_state": "queued",
+            "history_sync_note": "Задача поставлена в фоновую очередь…",
+        })
+        cron = self.env.ref("pmk_chats.ir_cron_pmk_chats_history", raise_if_not_found=False)
+        if cron:
+            cron.sudo()._trigger()
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": _("Фоновая загрузка истории"),
+                "message": _("Запущена в фоне — можно спокойно работать дальше, диалоги появятся автоматически."),
+                "type": "info",
+                "sticky": False,
+            },
+        }
 
     def action_matrix_sync_now(self):
         self.ensure_one()
@@ -360,84 +421,304 @@ class PmkChatChannel(models.Model):
                     except Exception as exc:
                         _logger.warning("Matrix avatar download failed %s: %s", peer_avatar, exc)
 
-            for e in msg_events:
-                ev_id = e.get("event_id") or ""
-                if ev_id and Msg.search_count([("channel_id", "=", self.id), ("external_id", "=", ev_id)], limit=1):
-                    continue
-                content = e.get("content") or {}
-                msgtype = content.get("msgtype") or "m.text"
-                body = (content.get("body") or "").strip()
-                sender = e.get("sender") or ""
-                sender_name = (members.get(sender) or "").strip()
-                sender_digits = re.sub(r"\D+", "", sender.split(":", 1)[0])
-                is_me = (
-                    sender == my_mxid
-                    or (my_tail and sender_digits.endswith(my_tail))
-                    or (my_user_name and sender_name.lower() == my_user_name)
-                )
-                direction = "out" if is_me else "in"
-                ts_ms = e.get("origin_server_ts") or 0
-                sent_dt = (
-                    datetime.fromtimestamp(ts_ms / 1000.0, tz=timezone.utc).replace(tzinfo=None)
-                    if ts_ms else fields.Datetime.now()
-                )
-
-                att_ids = []
-                mxc = content.get("url") or ""
-                if msgtype in ("m.image", "m.file", "m.video", "m.audio") and mxc.startswith("mxc://"):
-                    parts = mxc[6:].split("/", 1)
-                    if len(parts) == 2:
-                        srv, mid = parts
-                        try:
-                            raw = self._matrix_call(
-                                "GET", f"/_matrix/client/v1/media/download/{srv}/{mid}", timeout=20,
-                            )
-                            if isinstance(raw, (bytes, bytearray)) and raw:
-                                info = content.get("info") or {}
-                                fname = content.get("filename") or body or f"file_{mid[:8]}"
-                                att = Attachment.create({
-                                    "name": fname[:180],
-                                    "type": "binary",
-                                    "datas": base64.b64encode(raw).decode("ascii"),
-                                    "mimetype": info.get("mimetype") or "application/octet-stream",
-                                    "res_model": "pmk.chat.thread",
-                                    "res_id": thread.id,
-                                })
-                                att_ids.append(att.id)
-                                if fname == body:
-                                    body = ""
-                        except Exception as exc:
-                            _logger.warning("Matrix media download failed %s: %s", mxc, exc)
-
-                if not body and not att_ids:
-                    continue
-
-                Msg.create({
-                    "thread_id": thread.id,
-                    "channel_id": self.id,
-                    "direction": direction,
-                    "body": body,
-                    "author_name": self.user_id.name if direction == "out" else (members.get(sender) or thread.peer_name),
-                    "sent_at": sent_dt,
-                    "external_id": ev_id,
-                    "attachment_ids": [(6, 0, att_ids)] if att_ids else False,
-                })
-                preview = body or (f"📎 {len(att_ids)} файл(а)" if att_ids else "")
-                t_upd = {}
-                if not thread.last_message_at or sent_dt >= thread.last_message_at:
-                    t_upd["last_message_at"] = sent_dt
-                    t_upd["last_message_preview"] = preview[:120]
-                if direction == "in" and self.matrix_since:
-                    t_upd["unread_count"] = (thread.unread_count or 0) + 1
-                if t_upd:
-                    thread.write(t_upd)
-                created += 1
+            created += self._ingest_matrix_events(
+                thread, msg_events, members, my_mxid, my_tail, my_user_name,
+                bump_unread=bool(self.matrix_since),
+            )
 
         upd_ch = {"last_sync_at": fields.Datetime.now()}
         if next_batch:
             upd_ch["matrix_since"] = next_batch
         self.write(upd_ch)
         return created
+
+    def _ingest_matrix_events(self, thread, msg_events, members, my_mxid, my_tail, my_user_name, bump_unread=False):
+        """Сохранить список событий m.room.message в thread (переиспользуется в sync и загрузке истории)."""
+        import base64
+        import re
+        from datetime import datetime, timezone
+
+        Msg = self.env["pmk.chat.message"].sudo()
+        Attachment = self.env["ir.attachment"].sudo()
+        created = 0
+
+        for e in msg_events:
+            ev_id = e.get("event_id") or ""
+            if ev_id and Msg.search_count([("channel_id", "=", self.id), ("external_id", "=", ev_id)], limit=1):
+                continue
+            content = e.get("content") or {}
+            msgtype = content.get("msgtype") or "m.text"
+            body = (content.get("body") or "").strip()
+            sender = e.get("sender") or ""
+            sender_name = (members.get(sender) or "").strip()
+            sender_digits = re.sub(r"\D+", "", sender.split(":", 1)[0])
+            is_me = (
+                sender == my_mxid
+                or (my_tail and sender_digits.endswith(my_tail))
+                or (my_user_name and sender_name.lower() == my_user_name)
+            )
+            direction = "out" if is_me else "in"
+            ts_ms = e.get("origin_server_ts") or 0
+            sent_dt = (
+                datetime.fromtimestamp(ts_ms / 1000.0, tz=timezone.utc).replace(tzinfo=None)
+                if ts_ms else fields.Datetime.now()
+            )
+
+            att_ids = []
+            mxc = content.get("url") or ""
+            if msgtype in ("m.image", "m.file", "m.video", "m.audio") and mxc.startswith("mxc://"):
+                parts = mxc[6:].split("/", 1)
+                if len(parts) == 2:
+                    srv, mid = parts
+                    try:
+                        raw = self._matrix_call(
+                            "GET", f"/_matrix/client/v1/media/download/{srv}/{mid}", timeout=20,
+                        )
+                        if isinstance(raw, (bytes, bytearray)) and raw:
+                            info = content.get("info") or {}
+                            fname = content.get("filename") or body or f"file_{mid[:8]}"
+                            att = Attachment.create({
+                                "name": fname[:180],
+                                "type": "binary",
+                                "datas": base64.b64encode(raw).decode("ascii"),
+                                "mimetype": info.get("mimetype") or "application/octet-stream",
+                                "res_model": "pmk.chat.thread",
+                                "res_id": thread.id,
+                            })
+                            att_ids.append(att.id)
+                            if fname == body:
+                                body = ""
+                    except Exception as exc:
+                        _logger.warning("Matrix media download failed %s: %s", mxc, exc)
+
+            if not body and not att_ids:
+                continue
+
+            Msg.create({
+                "thread_id": thread.id,
+                "channel_id": self.id,
+                "direction": direction,
+                "body": body,
+                "author_name": self.user_id.name if direction == "out" else (members.get(sender) or thread.peer_name),
+                "sent_at": sent_dt,
+                "external_id": ev_id,
+                "attachment_ids": [(6, 0, att_ids)] if att_ids else False,
+            })
+            preview = body or (f"📎 {len(att_ids)} файл(а)" if att_ids else "")
+            t_upd = {}
+            if not thread.last_message_at or sent_dt >= thread.last_message_at:
+                t_upd["last_message_at"] = sent_dt
+                t_upd["last_message_preview"] = preview[:120]
+            if direction == "in" and bump_unread:
+                t_upd["unread_count"] = (thread.unread_count or 0) + 1
+            if t_upd:
+                thread.write(t_upd)
+            created += 1
+
+        return created
+
+    def _run_matrix_history_import(self):
+        """Фоновая выгрузка истории чатов из Matrix с пагинацией назад по выбранным лимитам."""
+        import base64
+        import re
+        import urllib.parse
+
+        self.ensure_one()
+        if self.channel_type != "matrix" or not self.matrix_access_token:
+            return 0
+
+        self.write({
+            "history_sync_state": "running",
+            "history_sync_note": "Подключаюсь к Matrix и получаю список чатов…",
+        })
+        self.env.cr.commit()
+
+        try:
+            chat_limit = 9999 if self.history_chats_limit == "all" else int(self.history_chats_limit or 50)
+            msg_limit = 2000 if self.history_msgs_limit == "all" else int(self.history_msgs_limit or 50)
+
+            filt = json.dumps({"room": {"timeline": {"limit": 10}, "ephemeral": {"types": []}}})
+            data = self._matrix_call(
+                "GET",
+                "/_matrix/client/v3/sync?" + urllib.parse.urlencode({"timeout": "0", "filter": filt}),
+                timeout=35,
+            )
+            joined = (data.get("rooms") or {}).get("join") or {}
+
+            Thread = self.env["pmk.chat.thread"].sudo()
+            my_mxid = self.matrix_user_id or ""
+            my_digits = re.sub(r"\D+", "", self.phone or "")
+            my_tail = my_digits[-10:] if len(my_digits) >= 10 else my_digits
+            my_user_name = (self.user_id.name or "").strip().lower()
+
+            # Собираем подходящие комнаты и сортируем по свежести последнего события
+            candidates = []
+            for room_id, rdata in joined.items():
+                state_ev = (rdata.get("state") or {}).get("events") or []
+                tl = rdata.get("timeline") or {}
+                tl_ev = tl.get("events") or []
+                all_ev = state_ev + tl_ev
+                if any(e.get("type") == "m.room.create" and (e.get("content") or {}).get("type") == "m.space" for e in all_ev):
+                    continue
+                room_name = ""
+                room_avatar = ""
+                members = {}
+                member_avatars = {}
+                for e in all_ev:
+                    et = e.get("type")
+                    if et == "m.room.name":
+                        room_name = (e.get("content") or {}).get("name") or room_name
+                    elif et == "m.room.avatar":
+                        room_avatar = (e.get("content") or {}).get("url") or room_avatar
+                    elif et == "m.room.member":
+                        uid = e.get("state_key") or ""
+                        if uid and uid != my_mxid:
+                            c = e.get("content") or {}
+                            members[uid] = c.get("displayname") or uid
+                            if c.get("avatar_url"):
+                                member_avatars[uid] = c["avatar_url"]
+                if room_name == "WhatsApp Status Broadcast":
+                    continue
+                if any(u.startswith("@mailbot:") for u in members):
+                    continue
+                if members and all(u.startswith(("@whatsappbot:", "@telegrambot:", "@maxbot:", "@mailbot:")) for u in members):
+                    continue
+                last_ts = max((e.get("origin_server_ts") or 0 for e in tl_ev), default=0)
+                candidates.append((last_ts, room_id, room_name, room_avatar, members, member_avatars, tl_ev, tl.get("prev_batch") or ""))
+
+            candidates.sort(key=lambda x: x[0], reverse=True)
+            selected = candidates[:chat_limit]
+            total_rooms = len(selected)
+            total_created = 0
+
+            for idx, (_ts, room_id, room_name, room_avatar, members, member_avatars, tl_ev, prev_batch) in enumerate(selected, 1):
+                src_kind = "matrix"
+                peer_phone = ""
+                peer_name = room_name
+                peer_avatar = room_avatar
+                for uid, dname in members.items():
+                    if uid.startswith(("@whatsappbot:", "@telegrambot:", "@maxbot:", "@mailbot:")):
+                        continue
+                    if my_user_name and dname.strip().lower() == my_user_name:
+                        continue
+                    if uid.startswith("@whatsapp_"):
+                        src_kind = "whatsapp"
+                        m_ph = re.search(r"whatsapp_(\d{10,15})", uid)
+                        if m_ph:
+                            ph = m_ph.group(1)
+                            if my_tail and ph.endswith(my_tail):
+                                continue
+                            if not peer_phone:
+                                peer_phone = "+" + ph
+                        if not peer_name:
+                            peer_name = re.sub(r"\s*\(WA\)\s*$", "", dname).strip()
+                        if not peer_avatar and member_avatars.get(uid):
+                            peer_avatar = member_avatars[uid]
+                    elif uid.startswith("@telegram_"):
+                        src_kind = "telegram"
+                        if not peer_name:
+                            peer_name = re.sub(r"\s*\(TG\)\s*$", "", dname).strip()
+                        if not peer_avatar and member_avatars.get(uid):
+                            peer_avatar = member_avatars[uid]
+                    elif uid.startswith("@max_"):
+                        src_kind = "max"
+                        if not peer_name:
+                            peer_name = re.sub(r"\s*\(MAX\)\s*$", "", dname).strip()
+                        if not peer_avatar and member_avatars.get(uid):
+                            peer_avatar = member_avatars[uid]
+                    else:
+                        if not peer_name:
+                            peer_name = dname
+                        if not peer_avatar and member_avatars.get(uid):
+                            peer_avatar = member_avatars[uid]
+
+                # Собираем сообщения: свежие из timeline + пагинация назад через /messages?dir=b
+                collected = [e for e in tl_ev if e.get("type") == "m.room.message"]
+                cursor = prev_batch
+                room_enc = urllib.parse.quote(room_id, safe="")
+                while cursor and len(collected) < msg_limit:
+                    batch_lim = min(50, msg_limit - len(collected))
+                    qs = urllib.parse.urlencode({"dir": "b", "from": cursor, "limit": str(batch_lim)})
+                    try:
+                        mdata = self._matrix_call("GET", f"/_matrix/client/v3/rooms/{room_enc}/messages?{qs}", timeout=25)
+                    except Exception as exc:
+                        _logger.warning("History pagination failed for %s: %s", room_id, exc)
+                        break
+                    chunk = [e for e in (mdata.get("chunk") or []) if e.get("type") == "m.room.message"]
+                    if not chunk:
+                        break
+                    collected.extend(chunk)
+                    new_end = mdata.get("end") or ""
+                    if not new_end or new_end == cursor:
+                        break
+                    cursor = new_end
+
+                if not collected:
+                    continue
+
+                # Сортируем по времени от старых к новым
+                collected.sort(key=lambda e: e.get("origin_server_ts") or 0)
+
+                thread = Thread.search([("channel_id", "=", self.id), ("external_peer_id", "=", room_id)], limit=1)
+                if not thread:
+                    partner = Thread._find_partner_by_phone(peer_phone) if peer_phone else self.env["res.partner"]
+                    thread = Thread.create({
+                        "channel_id": self.id,
+                        "source_type": src_kind,
+                        "external_peer_id": room_id,
+                        "peer_name": peer_name or peer_phone or room_id,
+                        "peer_phone": peer_phone,
+                        "partner_id": partner.id if partner else False,
+                    })
+
+                if peer_avatar and peer_avatar.startswith("mxc://") and thread.avatar_mxc != peer_avatar:
+                    parts = peer_avatar[6:].split("/", 1)
+                    if len(parts) == 2:
+                        try:
+                            raw_av = self._matrix_call("GET", f"/_matrix/client/v1/media/download/{parts[0]}/{parts[1]}", timeout=15)
+                            if isinstance(raw_av, (bytes, bytearray)) and raw_av:
+                                thread.write({
+                                    "avatar_128": base64.b64encode(raw_av).decode("ascii"),
+                                    "avatar_mxc": peer_avatar,
+                                })
+                        except Exception:
+                            pass
+
+                total_created += self._ingest_matrix_events(
+                    thread, collected, members, my_mxid, my_tail, my_user_name, bump_unread=False,
+                )
+                self.write({
+                    "history_sync_note": f"Загружено {idx}/{total_rooms} чатов (+{total_created} сообщ.)",
+                })
+                self.env.cr.commit()
+
+            self.write({
+                "history_sync_state": "done",
+                "history_sync_note": f"Готово: проверено {total_rooms} чатов, добавлено {total_created} сообщ. ({fields.Datetime.now().strftime('%H:%M')})",
+                "last_sync_at": fields.Datetime.now(),
+            })
+            self.env.cr.commit()
+            return total_created
+        except Exception as exc:
+            self.env.cr.rollback()
+            self.write({
+                "history_sync_state": "error",
+                "history_sync_note": f"Ошибка загрузки: {str(exc)[:180]}",
+            })
+            self.env.cr.commit()
+            _logger.exception("History import failed for channel %s", self.id)
+            return 0
+
+    @api.model
+    def _cron_run_history_import(self):
+        """Фоновый воркер: запускает выгрузку истории для каналов в статусе queued."""
+        channels = self.sudo().search([
+            ("channel_type", "=", "matrix"),
+            ("state", "=", "connected"),
+            ("history_sync_state", "=", "queued"),
+        ])
+        for ch in channels:
+            ch._run_matrix_history_import()
 
     def action_request_code(self):
         """Запросить код авторизации в Telegram для рабочего номера."""

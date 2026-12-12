@@ -33,6 +33,8 @@
                   class="btn-primary" invisible="channel_type != 'matrix' or state == 'connected'"/>
           <button name="action_matrix_sync_now" type="object" string="Синхронизировать сейчас"
                   class="btn-secondary" invisible="channel_type != 'matrix' or state != 'connected'"/>
+          <button name="action_request_history_sync" type="object" string="Загрузить историю (в фоне)"
+                  class="btn-secondary" invisible="channel_type != 'matrix' or state != 'connected'"/>
           <button name="action_request_code" type="object" string="1. Запросить код входа"
                   class="btn-primary" invisible="channel_type != 'telegram' or state == 'connected'"/>
           <button name="action_verify_code" type="object" string="2. Подтвердить вход"
@@ -59,6 +61,16 @@
               <field name="matrix_user" placeholder="anton"/>
               <field name="matrix_password" password="True" invisible="state == 'connected'"/>
               <field name="matrix_user_id" readonly="1" invisible="not matrix_user_id"/>
+            </group>
+            <group string="Глубина загрузки истории" invisible="channel_type != 'matrix'">
+              <field name="history_chats_limit"/>
+              <field name="history_msgs_limit"/>
+              <field name="history_sync_state" widget="badge"
+                     decoration-info="history_sync_state in ('queued', 'running')"
+                     decoration-success="history_sync_state == 'done'"
+                     decoration-danger="history_sync_state == 'error'"
+                     invisible="history_sync_state == 'idle'"/>
+              <field name="history_sync_note" readonly="1" invisible="not history_sync_note"/>
             </group>
             <group string="Авторизация Telegram (Telethon)" invisible="channel_type != 'telegram'">
               <field name="api_id" placeholder="С my.telegram.org/apps (один раз на все номера)"/>
