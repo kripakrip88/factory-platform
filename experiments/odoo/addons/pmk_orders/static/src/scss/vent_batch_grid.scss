@@ -1,0 +1,637 @@
+// Быстрая Excel-сетка ввода размеров зонтов вентиляционных + просторная шапка (2026-12-11)
+.pmk-vent-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+  margin-bottom: 12px;
+
+  .pmk-vent-head__item {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+
+    &--sheet {
+      flex: 1.3 1 240px;
+    }
+
+    &--coat {
+      flex: 1.5 1 240px;
+    }
+
+    &--sves {
+      flex: 0 0 84px;
+    }
+
+    &--coef {
+      flex: 0 0 84px;
+    }
+
+    > label {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--pmk-label, #5c6370);
+    }
+
+    .o_field_widget:not(.o_field_boolean),
+    .o_many2one,
+    .o_input_dropdown,
+    input:not([type="checkbox"]) {
+      width: 100% !important;
+      max-width: 100% !important;
+    }
+
+    .o_field_float input.o_input,
+    .o_field_integer input.o_input {
+      height: 32px !important;
+      padding: 4px 10px !important;
+      border: 1px solid var(--pmk-border, #d8dde3) !important;
+      border-radius: 8px !important;
+      background: var(--pmk-surface, #fff) !important;
+      color: var(--pmk-text-strong, #1f242c) !important;
+      transition: border-color 0.12s ease, box-shadow 0.12s ease;
+
+      &:hover {
+        border-color: var(--pmk-border-strong, #bfc6cf) !important;
+      }
+
+      &:focus {
+        border-color: var(--pmk-accent-border, var(--pmk-accent, #84a91f)) !important;
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--pmk-accent, #84a91f) 18%, transparent) !important;
+        outline: none !important;
+      }
+    }
+
+    .o_field_boolean {
+      width: auto !important;
+      margin: 0 !important;
+      display: inline-flex;
+      align-items: center;
+    }
+  }
+}
+
+.pmk-vg {
+  border: 1px solid var(--pmk-border, #dce1e7);
+  border-radius: 10px;
+  background: var(--pmk-surface, #fff);
+  overflow: hidden;
+}
+
+.pmk-vg__tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  thead th {
+    background: var(--pmk-surface-hover, #f7f8fa);
+    color: var(--pmk-label, #5c6370);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--pmk-border, #e5e7eb);
+    text-align: right;
+    white-space: nowrap;
+
+    &.pmk-vg__num {
+      text-align: center;
+      width: 30px;
+    }
+
+    &.pmk-vg__del {
+      width: 28px;
+    }
+  }
+
+  tbody tr {
+    border-bottom: 1px solid var(--pmk-border, #eef0f3);
+
+    &:last-child {
+      border-bottom: 0;
+    }
+
+    &.pmk-vg__row--err {
+      background: rgba(220, 38, 38, 0.04);
+    }
+  }
+
+  td {
+    padding: 3px 6px;
+    vertical-align: middle;
+  }
+}
+
+.pmk-vg__num {
+  text-align: center;
+  color: var(--pmk-text-muted, #8a929e);
+  font-size: 12px;
+}
+
+.pmk-vg__calc {
+  text-align: right;
+  color: var(--pmk-text-muted, #5c6370);
+  white-space: nowrap;
+  padding-right: 8px !important;
+}
+
+.pmk-vg__cell {
+  padding: 2px 4px !important;
+}
+
+.pmk-vg__input {
+  width: 100%;
+  height: 28px;
+  padding: 2px 7px;
+  text-align: right;
+  font-size: 13px;
+  color: var(--pmk-text-strong, #1f242c);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  outline: none;
+  transition: border-color 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+
+  &--c {
+    text-align: center;
+  }
+
+  &:hover {
+    border-color: var(--pmk-border, #d8dde3);
+    background: var(--pmk-surface, #fff);
+  }
+
+  &:focus {
+    background: var(--pmk-surface, #fff);
+    border-color: var(--pmk-accent-border, var(--pmk-accent, #84a91f));
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--pmk-accent, #84a91f) 18%, transparent);
+  }
+}
+
+.pmk-vg__del {
+  text-align: center;
+  padding: 0 4px !important;
+}
+
+.pmk-vg__rm {
+  border: 0;
+  background: transparent;
+  color: #9aa2ad;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 5px;
+  border-radius: 4px;
+
+  &:hover {
+    color: #dc2626;
+    background: rgba(220, 38, 38, 0.08);
+  }
+}
+
+.pmk-vg__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 7px 10px;
+  background: var(--pmk-surface-hover, #f7f8fa);
+  border-top: 1px solid var(--pmk-border, #e5e7eb);
+}
+
+.pmk-vg__add {
+  border: 1px solid var(--pmk-border, #d8dde3);
+  background: var(--pmk-surface, #fff);
+  color: var(--pmk-text-strong, #1f242c);
+  border-radius: 6px;
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--pmk-border-strong, #c2c9d1);
+    background: var(--pmk-surface-2, #fff);
+  }
+}
+
+.pmk-vg__hint {
+  font-size: 11.5px;
+  color: var(--pmk-text-muted, #8a929e);
+}
+
+.pmk-vg__totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--pmk-text-muted, #5c6370);
+
+  strong {
+    color: var(--pmk-text-strong, #1f242c);
+  }
+}
+
+// Ровное выравнивание составных строк в режиме «Один зонт (подробно)»
+.pmk-vent-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  .o_field_widget {
+    width: auto !important;
+    margin: 0 !important;
+    line-height: 1.35 !important;
+  }
+
+  &--inputs {
+    .pmk-vent-num {
+      width: 92px !important;
+      flex: 0 0 92px;
+
+      input {
+        width: 100% !important;
+        margin: 0 !important;
+      }
+    }
+
+    .pmk-vent-sep {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 28px;
+      line-height: 1;
+      color: var(--pmk-text-muted, #6b7280);
+      font-size: 14px;
+    }
+  }
+
+  &--text {
+    align-items: baseline;
+    gap: 4px;
+    min-height: 24px;
+    padding-top: 2px;
+
+    .o_field_widget,
+    .o_field_widget span,
+    .pmk-vent-unit {
+      display: inline;
+      vertical-align: baseline;
+      line-height: 1.4 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+
+    .pmk-vent-unit {
+      color: var(--pmk-text-muted, #6b7280);
+      font-size: 13px;
+    }
+  }
+}
+
+// Единые алиасы тёмной темы для всех batch-гридов и каталогов (Зонты, Доборки, Пластины, Тарифы, МН, ТПР)
+body.o_nexus_dark {
+  --pmk-surface-hover: #2e3138;
+  --pmk-label: #c3c0b9;
+  --pmk-text-muted: #9d9c98;
+  --pmk-border-subtle: #343840;
+  --pmk-accent-border: #d4e57a;
+
+  .pmk-vg__rm {
+    color: #9d9c98;
+
+    &:hover {
+      color: #f87171;
+      background: rgba(248, 113, 113, 0.14);
+    }
+  }
+
+  .pmk-pg {
+    .pmk-pg__steel-tag {
+      background: rgba(212, 229, 122, 0.16);
+      color: #d4e57a;
+    }
+
+    .pmk-pg__bulk-btn--del {
+      color: #f87171;
+
+      &:hover {
+        border-color: #f87171;
+        background: rgba(248, 113, 113, 0.14);
+      }
+    }
+
+    .pmk-pg__select option {
+      background: #272a30;
+      color: #e4e1da;
+    }
+  }
+}
+
+// Сегментный переключатель режимов в заголовке модальных окон (2026-12-12)
+.pmk-mode-switch-anchor,
+.o_field_pmk_modal_mode_switch {
+  display: none !important;
+}
+
+// Убираем лишний верхний зазор между заголовком модалки и шапкой «Металл / Цвет / Свес / Коэф.»
+.modal-body:has(.pmk-vent-head) {
+  padding-top: 10px !important;
+
+  .o_form_view .o_form_sheet_bg,
+  .o_form_view .o_form_renderer {
+    padding-top: 0 !important;
+  }
+}
+
+.modal-header.pmk-modal-header--with-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  .modal-title {
+    margin-right: auto !important;
+  }
+
+  .btn-close {
+    margin-left: 4px !important;
+  }
+}
+
+.pmk-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 8px;
+  background: var(--pmk-surface-hover, #eef1f4);
+  border: 1px solid var(--pmk-border, #dce1e7);
+  flex-shrink: 0;
+}
+
+.pmk-mode-switch__btn {
+  border: 0;
+  background: transparent;
+  color: var(--pmk-text-muted, #5c6370);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  padding: 6px 11px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+
+  &:hover:not(.is-active) {
+    color: var(--pmk-text-strong, #1f242c);
+  }
+
+  &.is-active {
+    background: var(--pmk-surface, #ffffff);
+    color: var(--pmk-text-strong, #16171b);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  }
+}
+
+body.o_nexus_dark .pmk-mode-switch {
+  background: #1f2227;
+  border-color: #3d414a;
+
+  .pmk-mode-switch__btn.is-active {
+    background: #343840;
+    color: #e4e1da;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+}
+
+// В модальных окнах (target="new") убираем серый фон .modal-body / .o_form_view / .o_form_sheet_bg,
+// чтобы вся модалка имела единый чистый фон .modal-content без серых полос по краям и под шапкой.
+.modal .modal-body,
+.modal .o_form_view,
+.modal .o_form_view .o_form_view_container,
+.modal .o_form_view .o_content,
+.modal .o_form_view .o_form_renderer,
+.modal .o_form_view .o_form_sheet_bg,
+.modal .o_form_view .o_form_sheet,
+.modal .o_form_view .o_notebook,
+.modal .o_form_view .o_notebook_headers,
+.modal .o_form_view .o_notebook_content {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+.modal .o_form_view .o_form_sheet_bg {
+  padding: 8px 20px 0 !important;
+  border: 0 !important;
+}
+
+.modal .o_form_view .o_form_sheet {
+  border: 0 !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+  max-width: 100% !important;
+  width: 100% !important;
+  padding: 0 !important;
+}
+
+body.o_web_client .modal .modal-dialog .o_form_view .o_notebook {
+  box-shadow: none !important;
+  border: 0 !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+
+  > .o_notebook_headers {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    box-shadow: none !important;
+
+    .nav-tabs {
+      padding-left: 0 !important;
+      padding-right: 0 !important;
+    }
+  }
+
+  > .o_notebook_content.tab-content {
+    box-shadow: none !important;
+    border: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+
+    > .tab-pane {
+      box-shadow: none !important;
+      border: 0 !important;
+      padding: 12px 0 8px !important;
+    }
+  }
+}
+
+// Таблица прайса и заготовок водосточной системы (2026-12-12)
+.o_field_pmk_gutter_price_grid {
+  display: block !important;
+  width: 100% !important;
+}
+
+.pmk-gpg {
+  width: 100%;
+}
+
+.pmk-gpg__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  background: var(--pmk-surface-hover, #f7f8fa);
+  border-bottom: 1px solid var(--pmk-border-subtle, #e8eaee);
+}
+
+.pmk-gpg__pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.pmk-gpg__pill {
+  border: 1px solid var(--pmk-border, #dce1e7);
+  background: var(--pmk-surface, #ffffff);
+  color: var(--pmk-text-muted, #5c6370);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  padding: 5px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+
+  &:hover:not(.is-active) {
+    color: var(--pmk-text-strong, #16171b);
+    border-color: var(--pmk-accent-border, #b7c97a);
+  }
+
+  &.is-active {
+    background: rgba(132, 169, 31, 0.16);
+    border-color: rgba(118, 142, 0, 0.45);
+    color: #3f5200;
+    font-weight: 600;
+  }
+}
+
+.pmk-gpg__scroll {
+  max-height: 370px;
+  overflow-y: auto;
+}
+
+.pmk-gpg__tbl {
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--pmk-surface-hover, #f7f8fa);
+  }
+
+  .pmk-gpg__col-name { text-align: left; min-width: 205px; }
+  .pmk-gpg__col-dia  { width: 46px; text-align: center; }
+  .pmk-gpg__col-src  { width: 98px; text-align: center; }
+  .pmk-gpg__col-num  { width: 68px; text-align: right; }
+
+  .pmk-gpg__name {
+    padding: 4px 8px;
+    font-size: 12.5px;
+    color: var(--pmk-text-strong, #1f242c);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 230px;
+  }
+
+  .pmk-gpg__dia {
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--pmk-text-muted, #5c6370);
+    padding: 4px 4px;
+  }
+
+  .pmk-gpg__src {
+    text-align: center;
+    padding: 3px 4px;
+  }
+
+  .pmk-gpg__dim input {
+    opacity: 0.42;
+  }
+}
+
+.pmk-gpg__src-btn {
+  display: inline-block;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  padding: 3px 7px;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &.is-make {
+    background: rgba(6, 182, 212, 0.13);
+    border-color: rgba(8, 145, 178, 0.28);
+    color: #0e7490;
+  }
+
+  &.is-buy {
+    background: rgba(100, 116, 139, 0.12);
+    border-color: rgba(100, 116, 139, 0.24);
+    color: #475569;
+  }
+}
+
+body.o_nexus_dark {
+  .pmk-gpg__bar {
+    background: #23262c;
+    border-bottom-color: #363a42;
+  }
+
+  .pmk-gpg__pill {
+    background: #2c3038;
+    border-color: #3d414a;
+    color: #a9aeb8;
+
+    &:hover:not(.is-active) {
+      color: #e4e1da;
+      border-color: #5b6170;
+    }
+
+    &.is-active {
+      background: rgba(212, 229, 122, 0.16);
+      border-color: rgba(212, 229, 122, 0.45);
+      color: #d4e57a;
+    }
+  }
+
+  .pmk-gpg__tbl thead th {
+    background: #23262c;
+  }
+
+  .pmk-gpg__src-btn {
+    &.is-make {
+      background: rgba(34, 211, 238, 0.15);
+      border-color: rgba(34, 211, 238, 0.35);
+      color: #67e8f9;
+    }
+
+    &.is-buy {
+      background: rgba(148, 163, 184, 0.14);
+      border-color: rgba(148, 163, 184, 0.28);
+      color: #cbd5e1;
+    }
+  }
+}

@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <t t-name="pmk_zakladnye.ZkCatalogPicker">
+    <div class="pmk-zk-cat">
+      <div class="pmk-zk-cat__bar">
+        <input type="text" class="pmk-zk-cat__search"
+               t-att-value="state.search"
+               placeholder="Поиск по номеру (напр. 201, 104, М1-9)..."
+               t-on-input="(ev) => this.onSearchInput(ev)"/>
+        <div class="pmk-zk-cat__pills">
+          <button type="button"
+                  t-att-class="state.series === '15' ? 'pmk-zk-cat__pill active' : 'pmk-zk-cat__pill'"
+                  t-on-click="() => this.setSeries('15')">1.400-15</button>
+          <button type="button"
+                  t-att-class="state.series === '676' ? 'pmk-zk-cat__pill active' : 'pmk-zk-cat__pill'"
+                  t-on-click="() => this.setSeries('676')">1.400-6/76</button>
+          <button type="button"
+                  t-att-class="state.series === 'all' ? 'pmk-zk-cat__pill active' : 'pmk-zk-cat__pill'"
+                  t-on-click="() => this.setSeries('all')">Все</button>
+        </div>
+        <button type="button"
+                t-att-class="state.onlySelected ? 'pmk-zk-cat__sel active' : 'pmk-zk-cat__sel'"
+                t-on-click="() => this.toggleOnlySelected()">
+          Выбранные (<t t-esc="totals.count"/>)
+        </button>
+      </div>
+
+      <div class="pmk-zk-cat__body">
+        <div t-if="state.loading" class="pmk-zk-cat__empty">Загрузка каталога…</div>
+        <div t-elif="!visibleGroups.length" class="pmk-zk-cat__empty">
+          Ничего не найдено
+        </div>
+        <t t-else="" t-foreach="visibleGroups" t-as="group" t-key="group.id">
+          <div class="pmk-zk-cat__grp">
+            <button type="button" class="pmk-zk-cat__ghdr" t-on-click="() => this.toggleGroup(group)">
+              <span class="pmk-zk-cat__chev" t-esc="this.isExpanded(group) ? '▾' : '▸'"/>
+              <strong t-esc="group.name"/>
+              <span class="pmk-zk-cat__gcnt">(<t t-esc="group.items.length"/>)</span>
+              <span t-if="group.pogon" class="pmk-zk-ig__badge pmk-zk-ig__badge--m">пог. м</span>
+              <span class="pmk-zk-cat__gser" t-esc="group.series_label"/>
+              <span t-if="this.groupPickedCount(group)" class="pmk-zk-cat__gpick">
+                выбрано: <t t-esc="this.groupPickedCount(group)"/>
+              </span>
+            </button>
+            <table t-if="this.isExpanded(group)" class="pmk-vg__tbl pmk-zk-cat__tbl">
+              <thead>
+                <tr>
+                  <th class="pmk-zk-ig__mark">Марка</th>
+                  <th class="pmk-vg__qty">Кол-во</th>
+                  <th class="pmk-zk-ig__uom">Ед.</th>
+                  <th class="pmk-zk-ig__info">Пластина</th>
+                  <th class="pmk-vg__calc">Масса, кг</th>
+                  <th class="pmk-vg__calc">Металл, ₽</th>
+                  <th class="pmk-vg__price">Цена, ₽</th>
+                </tr>
+              </thead>
+              <tbody>
+                <t t-foreach="group.items" t-as="item" t-key="item.mark">
+                  <tr t-att-class="this.itemQty(item.mark) ? 'pmk-zk-cat__row--picked' : ''">
+                    <td class="pmk-zk-cat__mname" t-esc="item.mark"/>
+                    <td class="pmk-vg__cell">
+                      <input type="text" inputmode="decimal"
+                             class="pmk-vg__input pmk-vg__input--c"
+                             t-att-value="this.itemQty(item.mark)"
+                             placeholder="0"
+                             t-on-input="(ev) => this.onQtyInput(item, ev)"/>
+                    </td>
+                    <td class="pmk-zk-ig__uom">
+                      <span t-att-class="item.uom === 'm' ? 'pmk-zk-ig__badge pmk-zk-ig__badge--m' : 'pmk-zk-ig__badge'"
+                            t-esc="item.uom_label"/>
+                    </td>
+                    <td class="pmk-zk-ig__info" t-esc="item.plate"/>
+                    <td class="pmk-vg__calc" t-esc="this.fmt(this.itemMass(item), 2)"/>
+                    <td class="pmk-vg__calc" t-esc="this.fmt(this.itemCost(item.mark), 0)"/>
+                    <td class="pmk-vg__cell">
+                      <input type="text" inputmode="decimal"
+                             class="pmk-vg__input"
+                             t-att-value="this.itemPrice(item.mark)"
+                             placeholder="0"
+                             t-on-input="(ev) => this.onPriceInput(item, ev)"/>
+                    </td>
+                  </tr>
+                </t>
+              </tbody>
+            </table>
+          </div>
+        </t>
+      </div>
+
+      <div class="pmk-vg__foot">
+        <button type="button" class="pmk-vg__add" t-if="totals.count"
+                t-on-click="() => this.clearSelection()">
+          Сбросить выбор
+        </button>
+        <div class="pmk-vg__hint" t-else="">
+          Раскройте номер группы и впишите количество напротив нужных марок
+        </div>
+        <div class="pmk-vg__totals" t-if="totals.count">
+          <span>Выбрано: <strong t-esc="totals.count"/> поз.</span>
+          <span>Масса: <strong t-esc="this.fmt(totals.massKg, 1)"/> кг</span>
+          <span t-if="totals.metalCost">Металл: <strong t-esc="this.fmt(totals.metalCost, 0)"/> ₽</span>
+          <span t-if="totals.amount">Итого: <strong t-esc="this.fmt(totals.amount, 0)"/> ₽</span>
+        </div>
+      </div>
+    </div>
+  </t>
+</templates>

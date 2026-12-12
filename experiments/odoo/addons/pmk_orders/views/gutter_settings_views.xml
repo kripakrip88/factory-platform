@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <record id="view_pmk_gutter_settings_list" model="ir.ui.view">
+    <field name="name">pmk.gutter.settings.list</field>
+    <field name="model">pmk.gutter.settings</field>
+    <field name="arch" type="xml">
+      <list string="Нормативы водосточной системы">
+        <field name="name"/>
+        <field name="date_from" options="{'numeric': True}"/>
+        <field name="date_to" options="{'numeric': True}"/>
+        <field name="buy_coef"/>
+        <field name="make_coef"/>
+        <field name="active" widget="boolean_toggle"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="view_pmk_gutter_settings_form" model="ir.ui.view">
+    <field name="name">pmk.gutter.settings.form</field>
+    <field name="model">pmk.gutter.settings</field>
+    <field name="arch" type="xml">
+      <form string="Нормативы водосточной системы">
+        <sheet class="pt-2">
+          <!-- Строка 1: Название, период действия, активность и кнопка «Новая версия» -->
+          <div class="pmk-vent-head pmk-vent-head--compact" style="flex-wrap: nowrap; gap: 8px; align-items: flex-end;">
+            <div class="pmk-vent-head__item" style="flex: 1 1 240px; min-width: 180px;">
+              <label for="name" string="Версия нормативов"/>
+              <field name="name" nolabel="1"/>
+            </div>
+            <div class="pmk-vent-head__item" style="flex: 0 0 118px; min-width: 112px;">
+              <label for="date_from" string="Действует с"/>
+              <field name="date_from" nolabel="1" options="{'numeric': True}"/>
+            </div>
+            <div class="pmk-vent-head__item" style="flex: 0 0 118px; min-width: 112px;">
+              <label for="date_to" string="по"/>
+              <field name="date_to" nolabel="1" options="{'numeric': True}"/>
+            </div>
+            <div class="pmk-vent-head__item" style="flex: 0 0 64px; min-width: 60px;">
+              <label for="active" string="Активна"/>
+              <div class="pt-1">
+                <field name="active" widget="boolean_toggle" nolabel="1"/>
+              </div>
+            </div>
+            <div style="flex: 0 0 auto; padding-bottom: 1px;">
+              <button name="action_new_version" type="object" string="Новая версия" class="btn btn-secondary btn-sm"/>
+            </div>
+          </div>
+
+          <!-- Строка 2: Ключевые коэффициенты и листы металла (все поля с одинаковыми рамками) -->
+          <div class="pmk-vent-head pmk-vent-head--compact mb-2" style="flex-wrap: nowrap; gap: 8px;">
+            <div class="pmk-vent-head__item" style="flex: 0 0 102px; min-width: 96px;">
+              <label for="buy_coef" string="Коэф. закупки"/>
+              <field name="buy_coef" nolabel="1"/>
+            </div>
+            <div class="pmk-vent-head__item" style="flex: 0 0 102px; min-width: 96px;">
+              <label for="make_coef" string="Коэф. пр-ва"/>
+              <field name="make_coef" nolabel="1"/>
+            </div>
+            <div class="pmk-vent-head__item" style="flex: 1 1 200px; min-width: 170px;">
+              <label for="sheet_thin_id" string="Лист для труб и желобов (0,5 мм)"/>
+              <field name="sheet_thin_id" nolabel="1" options="{'no_create': True}"/>
+            </div>
+            <div class="pmk-vent-head__item" style="flex: 1 1 200px; min-width: 170px;">
+              <label for="sheet_holder_id" string="Лист для держателей (2–3 мм)"/>
+              <field name="sheet_holder_id" nolabel="1" options="{'no_create': True}"/>
+            </div>
+          </div>
+
+          <notebook>
+            <page string="Прайс Профиль ДВ и заготовки" name="lines">
+              <field name="lines_json" widget="pmk_gutter_price_grid" nolabel="1"/>
+            </page>
+            <page string="Металл и нормы монтажа" name="params">
+              <div class="pmk-vent-head pmk-vent-head--compact mt-2" style="gap: 12px;">
+                <div class="pmk-vent-head__item" style="flex: 1 1 180px; max-width: 230px;">
+                  <label for="fallback_thin_sqm" string="Резерв листа 0,5 мм, ₽/м²"/>
+                  <field name="fallback_thin_sqm" nolabel="1"/>
+                </div>
+                <div class="pmk-vent-head__item" style="flex: 1 1 180px; max-width: 230px;">
+                  <label for="fallback_holder_kg" string="Резерв держателей, ₽/кг"/>
+                  <field name="fallback_holder_kg" nolabel="1"/>
+                </div>
+                <div class="pmk-vent-head__item" style="flex: 1 1 180px; max-width: 230px;">
+                  <label for="paint_holder_price" string="Покраска держателя RAL, ₽/шт"/>
+                  <field name="paint_holder_price" nolabel="1"/>
+                </div>
+              </div>
+              <div class="pmk-vent-head pmk-vent-head--compact mt-2" style="gap: 12px;">
+                <div class="pmk-vent-head__item" style="flex: 1 1 180px; max-width: 230px;">
+                  <label for="gutter_holder_step_mm" string="Шаг держателей желоба, мм"/>
+                  <field name="gutter_holder_step_mm" nolabel="1"/>
+                </div>
+                <div class="pmk-vent-head__item" style="flex: 1 1 180px; max-width: 230px;">
+                  <label for="pipe_holder_step_mm" string="Шаг держателей трубы, мм"/>
+                  <field name="pipe_holder_step_mm" nolabel="1"/>
+                </div>
+                <div class="pmk-vent-head__item" style="flex: 1 1 180px; max-width: 230px;">
+                  <label for="overlap_mm" string="Нахлёст желоба / трубы, мм"/>
+                  <field name="overlap_mm" nolabel="1"/>
+                </div>
+              </div>
+            </page>
+            <page string="Заметка" name="note">
+              <field name="note" placeholder="Заметка к версии нормативов..."/>
+            </page>
+          </notebook>
+        </sheet>
+      </form>
+    </field>
+  </record>
+
+  <record id="action_pmk_gutter_settings" model="ir.actions.act_window">
+    <field name="name">Нормативы водосточки</field>
+    <field name="res_model">pmk.gutter.settings</field>
+    <field name="view_mode">list,form</field>
+  </record>
+
+  <menuitem id="menu_pmk_gutter_settings"
+            name="Нормативы водосточки"
+            parent="pmk_calc.menu_pmk_calc_reference"
+            action="action_pmk_gutter_settings"
+            sequence="59"/>
+</odoo>

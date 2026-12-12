@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <!-- Подбор металлоизделий колодцев (ТПР 901-09-11.84 / 902-09-22.84) -->
+  <record id="view_pmk_kolodec_invoice_wizard_form" model="ir.ui.view">
+    <field name="name">pmk.kolodec.invoice.wizard.form</field>
+    <field name="model">pmk.kolodec.invoice.wizard</field>
+    <field name="arch" type="xml">
+      <form string="Изделия колодцев (ТПР)">
+        <field name="order_id" invisible="1"/>
+        <field name="line_id" invisible="1"/>
+        <field name="currency_id" invisible="1"/>
+
+        <field name="mode" widget="pmk_modal_mode_switch" nolabel="1" invisible="line_id"/>
+
+        <!-- ── РЕЖИМ 1: КАТАЛОГ ТПР (53 МАРКИ) ── -->
+        <div invisible="mode != 'catalog'">
+          <div class="pmk-vent-head">
+            <div class="pmk-vent-head__item pmk-vent-head__item--sves">
+              <label for="steel" string="Сталь"/>
+              <field name="steel"/>
+            </div>
+            <div class="pmk-vent-head__item pmk-vent-head__item--coef">
+              <label for="markup_pct" string="Наценка, %"/>
+              <field name="markup_pct"/>
+            </div>
+          </div>
+
+          <field name="catalog_json" widget="pmk_kolodec_catalog_picker" nolabel="1"/>
+        </div>
+
+        <!-- ── РЕЖИМ 2: ОДНО ИЗДЕЛИЕ (ПОДРОБНО + БЫСТРЫЙ ВВОД + ИСТОРИЯ) ── -->
+        <div invisible="mode != 'single'">
+          <group>
+            <field name="quick_text"
+                   placeholder="Быстрый ввод: с1-04 10шт · стремянка нр 1800 · мс-5 50шт · мн1 · проставка ду300 · зо · к1"/>
+            <field name="parse_error" invisible="not parse_error"
+                   class="text-danger" nolabel="1" colspan="2"/>
+          </group>
+          <group>
+            <group string="Параметры по ТПР">
+              <field name="item_type"/>
+              <field name="mark"/>
+              <field name="steel"/>
+              <field name="qty"/>
+            </group>
+            <group string="Масса и цена">
+              <label for="mass_one" string="Масса (детали / альбом)"/>
+              <div class="pmk-vent-inline pmk-vent-inline--text">
+                <field name="mass_one" readonly="1"/>
+                <span class="pmk-vent-unit">кг /</span>
+                <field name="album_mass" readonly="1"/>
+                <span class="pmk-vent-unit">кг</span>
+              </div>
+              <field name="mass_total" readonly="1"/>
+              <field name="cost_one" readonly="1"/>
+              <field name="markup_pct"/>
+              <field name="price_unit" class="fw-bold"/>
+              <field name="price_total" readonly="1" class="fw-bold"/>
+            </group>
+          </group>
+          <group>
+            <field name="name" readonly="1"/>
+            <field name="parts_preview" readonly="1" invisible="not parts_preview"/>
+            <field name="history" readonly="1" invisible="not history"/>
+            <field name="warning" readonly="1" invisible="not warning" class="text-warning"/>
+          </group>
+        </div>
+
+        <footer>
+          <button name="action_add_to_invoice" string="Добавить в счёт"
+                  type="object" class="btn-primary" invisible="line_id"/>
+          <button name="action_add_to_invoice" string="Обновить строку"
+                  type="object" class="btn-primary" invisible="not line_id"/>
+          <button name="action_add_and_next" string="Добавить и ещё изделие"
+                  type="object" class="btn-secondary" invisible="line_id or mode != 'single'"/>
+          <button string="Отмена" class="btn-secondary" special="cancel"/>
+        </footer>
+      </form>
+    </field>
+  </record>
+</odoo>

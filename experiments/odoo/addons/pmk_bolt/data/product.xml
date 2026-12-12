@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <!-- Типовое изделие «Фундаментный болт ГОСТ 24379.1-2012» для строк счёта.
+       Тип service + пустые налоги: налог ставит pmk_org, складские отгрузки
+       и задачи не плодятся; конкретный типоразмер и цена рассчитываются
+       калькулятором pmk_bolt по актуальным прайсам металла и ценовой политике. -->
+  <data noupdate="1">
+    <record id="product_bolt_typical" model="product.template">
+      <field name="name">Фундаментный болт ГОСТ 24379.1-2012</field>
+      <field name="type">service</field>
+      <field name="sale_ok" eval="True"/>
+      <field name="purchase_ok" eval="False"/>
+      <field name="list_price">0</field>
+      <field name="invoice_policy">order</field>
+      <field name="uom_id" ref="uom.product_uom_unit"/>
+      <field name="categ_id" ref="pmk_orders.product_categ_typical"/>
+      <field name="taxes_id" eval="[Command.clear()]"/>
+      <field name="supplier_taxes_id" eval="[Command.clear()]"/>
+    </record>
+  </data>
+</odoo>

@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <!--
+    Единая карточка «Номенклатуры»: вкладка «Характеристики» с инженерными
+    полями из pmk.metal.profile / pmk.metal.sheet / pmk.metal.fastener /
+    pmk.paint.coating + упаковки и дополнительные единицы измерения (uom_ids).
+  -->
+  <record id="view_product_template_form_pmk_specs" model="ir.ui.view">
+    <field name="name">product.template.form.pmk.specs</field>
+    <field name="model">product.template</field>
+    <field name="inherit_id" ref="product.product_template_only_form_view"/>
+    <field name="priority">105</field>
+    <field name="active" eval="True"/>
+    <field name="arch" type="xml">
+      <xpath expr="//notebook" position="inside">
+        <page name="pmk_specs" string="Характеристики" invisible="pmk_spec_kind == 'none'">
+          <field name="pmk_spec_kind" invisible="1"/>
+          <field name="pmk_profile_id" invisible="1"/>
+          <field name="pmk_sheet_id" invisible="1"/>
+          <field name="pmk_fastener_id" invisible="1"/>
+          <field name="pmk_paint_id" invisible="1"/>
+
+          <!-- Линейный прокат -->
+          <group invisible="pmk_spec_kind != 'profile'">
+            <group string="Сортамент">
+              <field name="pmk_prof_type_id" options="{'no_create': True}"/>
+              <field name="pmk_prof_size_label"/>
+              <field name="pmk_prof_gost"/>
+            </group>
+            <group string="Расчётные параметры">
+              <field name="pmk_prof_mass_per_meter"/>
+              <field name="pmk_prof_surface_per_meter"/>
+              <field name="pmk_prof_du" invisible="not pmk_prof_du"/>
+              <field name="pmk_prof_outer_mm" invisible="not pmk_prof_outer_mm"/>
+              <field name="pmk_prof_wall_mm" invisible="not pmk_prof_wall_mm"/>
+            </group>
+          </group>
+
+          <!-- Листовой прокат -->
+          <group invisible="pmk_spec_kind != 'sheet'">
+            <group string="Сортамент">
+              <field name="pmk_sheet_type"/>
+              <field name="pmk_sheet_thickness_mm"/>
+              <field name="pmk_sheet_size_label"/>
+              <field name="pmk_sheet_gost"/>
+            </group>
+            <group string="Расчётные параметры и габариты">
+              <field name="pmk_sheet_mass_per_sqm"/>
+              <field name="uom_ids" string="Габариты / упаковки" widget="many2many_tags"/>
+            </group>
+          </group>
+
+          <!-- Метизы -->
+          <group invisible="pmk_spec_kind != 'fastener'">
+            <group string="Параметры метиза">
+              <field name="pmk_fast_type"/>
+              <field name="pmk_fast_size_label"/>
+              <field name="pmk_fast_gost"/>
+              <field name="pmk_fast_weight_kg"/>
+            </group>
+            <group string="Исполнение">
+              <field name="pmk_fast_strength_class"/>
+              <field name="pmk_fast_coating"/>
+              <field name="pmk_fast_full_thread"/>
+            </group>
+          </group>
+
+          <!-- Лакокрасочные покрытия -->
+          <group invisible="pmk_spec_kind != 'paint'">
+            <group string="Покрытие">
+              <field name="pmk_paint_type"/>
+              <field name="pmk_paint_color"/>
+            </group>
+            <group string="Расход">
+              <field name="pmk_paint_consumption"/>
+              <field name="pmk_paint_base_thickness_um"/>
+              <field name="pmk_paint_layers"/>
+            </group>
+          </group>
+        </page>
+      </xpath>
+    </field>
+  </record>
+</odoo>

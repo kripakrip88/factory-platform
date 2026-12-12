@@ -77,24 +77,30 @@ class TestMsExport(TransactionCase):
         order = self._invoice()
         self.env["sale.order"].with_context(pmk_ms_no_commit=True)._cron_ms_export()
         methods = [(m, p) for m, p, _b in self.writes]
-        self.assertEqual(methods, [("POST", "entity/counterparty"), ("POST", "entity/product"),
-                                   ("POST", "entity/invoiceout")])
-        product = self.writes[1][2]
-        self.assertEqual(product["productFolder"]["meta"]["href"].rsplit("/", 1)[-1], "folder-odoo")
-        body = self.writes[2][2]
+        self.assertEqual(methods, [
+            ("POST", "entity/counterparty"),
+            ("POST", "entity/productfolder"),
+            ("POST", "entity/product"),
+            ("POST", "entity/invoiceout"),
+        ])
+        subfolder = self.writes[1][2]
+        self.assertEqual(subfolder["productFolder"]["meta"]["href"].rsplit("/", 1)[-1], "folder-odoo")
+        product = self.writes[2][2]
+        self.assertEqual(product["productFolder"]["meta"]["href"].rsplit("/", 1)[-1], "new-2")
+        body = self.writes[3][2]
         self.assertEqual(body["name"], order.name)
         self.assertEqual(body["positions"][0]["price"], 150050, "Цена — в копейках.")
         self.assertEqual(body["positions"][0]["quantity"], 2)
         self.assertTrue(body["state"]["meta"]["href"].endswith("/st-odoo"))
         self.assertEqual((order.pmk_ms_id, order.pmk_ms_export_state, order.pmk_ms_state),
-                         ("new-3", "done", "Из Odoo"))
+                         ("new-4", "done", "Из Odoo"))
         self.assertEqual(self.client.pmk_ms_id, "new-1", "Контрагент запомнил id МС.")
         # Правка строки — обновление без статуса (статус МС ведёт Владимир).
         self.writes.clear()
         order.order_line.price_unit = 1600
         self.assertEqual(order.pmk_ms_export_state, "pending")
         self.env["sale.order"].with_context(pmk_ms_no_commit=True)._cron_ms_export()
-        self.assertEqual(self.writes[-1][:2], ("PUT", "entity/invoiceout/new-3"))
+        self.assertEqual(self.writes[-1][:2], ("PUT", "entity/invoiceout/new-4"))
         self.assertNotIn("state", self.writes[-1][2])
         # Отмена — «Не актуальна».
         order._action_cancel()
@@ -107,7 +113,7 @@ class TestMsExport(TransactionCase):
         order = self._invoice()
         self.env["sale.order"].with_context(pmk_ms_no_commit=True)._cron_ms_export()
         lines = order.order_line
-        inv = {"meta": {"href": "https://x/entity/invoiceout/new-3"}, "name": "ЧУЖОЙ", "moment": "2026-10-22 10:00:00.000",
+        inv = {"meta": {"href": "https://x/entity/invoiceout/new-4"}, "name": "ЧУЖОЙ", "moment": "2026-10-22 10:00:00.000",
                "organization": {"meta": {"href": "https://x/entity/organization/org-ms-1"}},
                "agent": {"meta": {"href": "https://x/entity/counterparty/new-1"}},
                "state": {"name": "Оплачен"}, "sum": 320000, "shippedSum": 0, "positions": {"rows": []},
@@ -145,4 +151,33 @@ class TestMsExport(TransactionCase):
         self.assertFalse([w for w in self.writes if w[1] == "entity/invoiceout"])
         old.order_line.price_unit = 999
         self.assertEqual(old.pmk_ms_export_state, "skip", "Правка тестового не ставит его в очередь.")
+
+    def test_manual_button_auto_number(self):
+        """Кнопка «В МойСклад»: POST без name — МС выдаёт свой номер, Odoo его сохраняет."""
+        Param = self.env["ir.config_parameter"].sudo()
+        Param.set_param("database.is_neutralized", False)
+        Param.set_param("pmk_moysklad.token", "test-token")
+        self._mode("live")
+        order = self._invoice()
+        Ms = type(self.env["pmk.moysklad"])
+
+        def fake_write_with_name(_s, method, path, body):
+            self.writes.append((method, path, body))
+            res = {"id": "ms-auto-%s" % len(self.writes), "updated": "2026-12-12 13:45:00.000"}
+            if method == "POST" and path == "entity/invoiceout":
+                res["name"] = "09999"
+            return res
+
+        with patch.object(Ms, "_ms_write", fake_write_with_name):
+            order.action_pmk_send_to_moysklad()
+            inv_post = [w for w in self.writes if w[0] == "POST" and w[1] == "entity/invoiceout"][-1]
+            self.assertNotIn("name", inv_post[2], "При первой отправке name не передаём — нумерует МС.")
+            self.assertEqual(order.name, "09999", "Odoo принял номер, выданный МоимСкладом.")
+            self.assertTrue(order.pmk_ms_id)
+            # Повторное нажатие — PUT с тем же номером 09999
+            self.writes.clear()
+            order.action_pmk_send_to_moysklad()
+            inv_put = [w for w in self.writes if w[0] == "PUT"][-1]
+            self.assertEqual(inv_put[2].get("name"), "09999")
+
 

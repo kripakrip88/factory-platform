@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <data noupdate="1">
+    <record id="product_kolodec_typical" model="product.template">
+      <field name="name">Металлоизделие колодца (ТПР)</field>
+      <field name="type">consu</field>
+      <field name="sale_ok">True</field>
+      <field name="purchase_ok">False</field>
+      <field name="categ_id" ref="pmk_orders.product_categ_typical"/>
+      <field name="list_price">0.0</field>
+    </record>
+  </data>
+</odoo>

@@ -18,6 +18,27 @@
     «Выиграно» появятся отгрузки или задачи на каждую строку.
   -->
   <data noupdate="1">
+    <!--
+      Чистый каталог продаж (2026-12-11): отдельная ветка категорий, чтобы
+      в счёте покупателю не смешивались 2 400+ позиций сырья (металлопрокат,
+      метизы, ЛКП) с продаваемыми изделиями и услугами.
+    -->
+    <record id="product_categ_sales_root" model="product.category">
+      <field name="name">Изделия и услуги</field>
+    </record>
+    <record id="product_categ_typical" model="product.category">
+      <field name="name">Типовые изделия</field>
+      <field name="parent_id" ref="product_categ_sales_root"/>
+    </record>
+    <record id="product_categ_custom" model="product.category">
+      <field name="name">Индивидуальные изделия</field>
+      <field name="parent_id" ref="product_categ_sales_root"/>
+    </record>
+    <record id="product_categ_services" model="product.category">
+      <field name="name">Услуги</field>
+      <field name="parent_id" ref="product_categ_sales_root"/>
+    </record>
+
     <record id="product_mk_service" model="product.template">
       <field name="name">Изготовление металлоконструкций</field>
       <field name="type">service</field>
@@ -49,6 +70,90 @@
       <field name="invoice_policy">order</field>
       <field name="uom_id" ref="uom.product_uom_unit"/>
       <field name="categ_id" ref="product.product_category_services"/>
+      <field name="taxes_id" eval="[Command.clear()]"/>
+      <field name="supplier_taxes_id" eval="[Command.clear()]"/>
+    </record>
+
+    <!-- Типовое изделие «Зонт вентиляционный» для подбора прямо из счёта (2026-12-11). -->
+    <record id="product_vent_typical" model="product.template">
+      <field name="name">Зонт вентиляционный</field>
+      <field name="type">service</field>
+      <field name="sale_ok" eval="True"/>
+      <field name="purchase_ok" eval="False"/>
+      <field name="list_price">0</field>
+      <field name="invoice_policy">order</field>
+      <field name="uom_id" ref="uom.product_uom_unit"/>
+      <field name="categ_id" ref="product_categ_typical"/>
+      <field name="taxes_id" eval="[Command.clear()]"/>
+      <field name="supplier_taxes_id" eval="[Command.clear()]"/>
+    </record>
+
+    <!-- Типовое изделие «Доборный элемент» для подбора прямо из счёта (2026-12-11). -->
+    <record id="product_dobor_typical" model="product.template">
+      <field name="name">Доборный элемент</field>
+      <field name="type">service</field>
+      <field name="sale_ok" eval="True"/>
+      <field name="purchase_ok" eval="False"/>
+      <field name="list_price">0</field>
+      <field name="invoice_policy">order</field>
+      <field name="uom_id" ref="uom.product_uom_unit"/>
+      <field name="categ_id" ref="product_categ_typical"/>
+      <field name="taxes_id" eval="[Command.clear()]"/>
+      <field name="supplier_taxes_id" eval="[Command.clear()]"/>
+    </record>
+
+    <!-- Типовое изделие «Пластина металлическая» для подбора прямо из счёта (2026-12-11). -->
+    <record id="product_plate_typical" model="product.template">
+      <field name="name">Пластина металлическая</field>
+      <field name="type">service</field>
+      <field name="sale_ok" eval="True"/>
+      <field name="purchase_ok" eval="False"/>
+      <field name="list_price">0</field>
+      <field name="invoice_policy">order</field>
+      <field name="uom_id" ref="uom.product_uom_unit"/>
+      <field name="categ_id" ref="product_categ_typical"/>
+      <field name="taxes_id" eval="[Command.clear()]"/>
+      <field name="supplier_taxes_id" eval="[Command.clear()]"/>
+    </record>
+
+    <!-- Типовое изделие «Комплектация 3D-забора» для подбора прямо из счёта (2026-12-11). -->
+    <record id="product_fence_typical" model="product.template">
+      <field name="name">Комплектация 3D-забора</field>
+      <field name="type">service</field>
+      <field name="sale_ok" eval="True"/>
+      <field name="purchase_ok" eval="False"/>
+      <field name="list_price">0</field>
+      <field name="invoice_policy">order</field>
+      <field name="uom_id" ref="uom.product_uom_unit"/>
+      <field name="categ_id" ref="product_categ_typical"/>
+      <field name="taxes_id" eval="[Command.clear()]"/>
+      <field name="supplier_taxes_id" eval="[Command.clear()]"/>
+    </record>
+
+    <!-- Типовое изделие «Элементы безопасности кровли (ЭБК)» для подбора прямо из счёта (2026-12-11). -->
+    <record id="product_ebk_typical" model="product.template">
+      <field name="name">Элементы безопасности кровли (ЭБК)</field>
+      <field name="type">service</field>
+      <field name="sale_ok" eval="True"/>
+      <field name="purchase_ok" eval="False"/>
+      <field name="list_price">0</field>
+      <field name="invoice_policy">order</field>
+      <field name="uom_id" ref="uom.product_uom_unit"/>
+      <field name="categ_id" ref="product_categ_typical"/>
+      <field name="taxes_id" eval="[Command.clear()]"/>
+      <field name="supplier_taxes_id" eval="[Command.clear()]"/>
+    </record>
+
+    <!-- Типовое изделие «Водосточная система» для подбора прямо из счёта (2026-12-12). -->
+    <record id="product_gutter_typical" model="product.template">
+      <field name="name">Водосточная система</field>
+      <field name="type">service</field>
+      <field name="sale_ok" eval="True"/>
+      <field name="purchase_ok" eval="False"/>
+      <field name="list_price">0</field>
+      <field name="invoice_policy">order</field>
+      <field name="uom_id" ref="uom.product_uom_unit"/>
+      <field name="categ_id" ref="product_categ_typical"/>
       <field name="taxes_id" eval="[Command.clear()]"/>
       <field name="supplier_taxes_id" eval="[Command.clear()]"/>
     </record>

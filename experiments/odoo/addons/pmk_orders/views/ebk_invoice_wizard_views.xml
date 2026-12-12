@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <record id="view_pmk_ebk_invoice_wizard_form" model="ir.ui.view">
+    <field name="name">pmk.ebk.invoice.wizard.form</field>
+    <field name="model">pmk.ebk.invoice.wizard</field>
+    <field name="arch" type="xml">
+      <form string="Элементы безопасности кровли (ЭБК)">
+        <field name="order_id" invisible="1"/>
+        <field name="currency_id" invisible="1"/>
+
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2 mb-2 border-bottom">
+          <div class="d-flex align-items-center gap-2">
+            <span class="text-muted small fw-semibold">Расчёт:</span>
+            <field name="calc_mode" widget="radio" options="{'horizontal': true}" nolabel="1"/>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="text-muted small fw-semibold">Кровля:</span>
+            <field name="roof_type" widget="radio" options="{'horizontal': true}" nolabel="1"/>
+          </div>
+        </div>
+
+        <group class="mt-1 mb-1">
+          <group>
+            <field name="coating_id" options="{'no_create': True, 'no_open': True}"/>
+            <field name="include_glukhar" invisible="roof_type == 'falts'"/>
+          </group>
+          <group>
+            <field name="settings_id" options="{'no_create': True}"/>
+            <field name="coef" invisible="calc_mode != 'metal'"/>
+          </group>
+        </group>
+
+        <field name="line_ids" nolabel="1">
+          <list editable="bottom" create="0" delete="0">
+            <field name="sequence" column_invisible="1" force_save="1"/>
+            <field name="item_code" column_invisible="1" force_save="1"/>
+            <field name="step_m" column_invisible="1" force_save="1"/>
+            <field name="weight_one" column_invisible="1" force_save="1"/>
+            <field name="name" readonly="1" force_save="1"/>
+            <field name="length_m" string="Длина, м"/>
+            <field name="qty" string="Кол-во"/>
+            <field name="weight_total" string="Вес, кг" readonly="1" sum="Вес"/>
+            <field name="cost_unit" string="Себест., ₽" readonly="1" force_save="1"
+                   column_invisible="parent.calc_mode != 'metal'"/>
+            <field name="price_unit" string="Цена, ₽"/>
+            <field name="price_subtotal" string="Сумма, ₽" readonly="1" sum="Итого"/>
+          </list>
+        </field>
+
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 py-2 px-3 mt-2 rounded bg-100 border">
+          <div>
+            <span class="text-muted small me-2">Комплектов:</span>
+            <strong><field name="total_qty" class="oe_inline" readonly="1"/> шт</strong>
+            <span class="text-muted small ms-3 me-2">Общий вес:</span>
+            <strong><field name="total_weight" class="oe_inline" readonly="1"/> кг</strong>
+          </div>
+          <div>
+            <span class="text-muted small me-2">Итого:</span>
+            <strong class="fs-5"><field name="amount_total" class="oe_inline" readonly="1"/> ₽</strong>
+          </div>
+        </div>
+
+        <div class="mt-2 p-2 border rounded">
+          <field name="summary_html" nolabel="1" readonly="1"/>
+        </div>
+
+        <footer>
+          <button name="action_add_to_order" type="object" string="Добавить в счёт" class="btn-primary"/>
+          <button name="action_open_settings" type="object" string="Нормативы ЭБК" class="btn-secondary"/>
+          <button string="Отмена" special="cancel" class="btn-secondary"/>
+        </footer>
+      </form>
+    </field>
+  </record>
+</odoo>

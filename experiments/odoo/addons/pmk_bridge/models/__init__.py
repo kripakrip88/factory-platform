@@ -3,6 +3,7 @@ from . import sku
 # №309: лист в м², габарит — единица «Лист WxL».
 from . import sheet_uom
 from . import reference_link
+from . import product_specs
 from . import spec_cost
 # 20.10.2026: вкладка «Металлоизделия» — сводка изделий всех калькуляторов.
 from . import spec_summary

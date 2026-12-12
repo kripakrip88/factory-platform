@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <t t-name="pmk_orders.ModalModeSwitch">
+    <span class="pmk-mode-switch-anchor">
+      <div t-ref="pill" class="pmk-mode-switch" role="tablist">
+        <t t-foreach="options" t-as="opt" t-key="opt.value">
+          <button type="button"
+                  role="tab"
+                  t-att-aria-selected="opt.value == current ? 'true' : 'false'"
+                  t-attf-class="pmk-mode-switch__btn {{ opt.value == current ? 'is-active' : '' }}"
+                  t-on-click="() => this.select(opt.value)"
+                  t-esc="opt.label"/>
+        </t>
+      </div>
+    </span>
+  </t>
+</templates>

@@ -31,6 +31,8 @@ LETTERS_LIMIT = 15
 BODY_CHARS = 6000
 FILES_LIMIT = 30
 KONSTR_TOKENS = 8000
+DOBOR_TOKENS = 6000
+VISION_TOKENS = 2500
 PREVIEW_DETAILS = 12        # строк деталей в карточке; остальные — «… ещё N»
 INN_RE = re.compile(r"^\d{10}(\d{2})?$")
 
@@ -39,19 +41,25 @@ ACTIONS_RULES = """
 ## Действия (карточки с подтверждением)
 Создавать и менять сам ты НЕ можешь. Можешь подготовить карточку «Сделаю: …» инструментами
 propose_deal (сделка и контрагент из письма), propose_konstr (расчёт «Конструкции» по спецификации
-из файла чата, сделки или расчёта) и propose_supplier_invoice (счёт поставщика по письму или файлу
+из файла чата, сделки или расчёта), propose_dobor (заказ и векторные эскизы доборных элементов
+pmk.dobor.order по фото/чертежу/эскизу от руки) и propose_supplier_invoice (счёт поставщика по письму или файлу
 из чата — сразу ставится на распознавание цен). Карточка показывается человеку с кнопкой «Выполнить» — пока он не
 нажал, ничего не сделано: так и пиши («подготовил карточку — нажмите «Выполнить»»), не «создал».
 - Письмо ищи find_letters (по отправителю — имя или адрес, по теме), читай read_letter. Открыто письмо
   в почте — оно в «Открыт документ», искать не нужно.
 - ИНН клиента бери из письма или подписи (10 или 12 цифр); нет ИНН — контрагента не заводим, сделка
   будет с организацией текстом. Контактное лицо — человек из подписи.
-- Если человек прикрепил файл прямо в чат (раздел «Файлы, прикреплённые в чате»):
+- Если человек прикрепил файл или фото прямо в чат (раздел «Файлы, прикреплённые в чате»):
+  • просит сделать эскизы / доборные элементы / отливы / парапеты / коньки — вызывай propose_dobor с attachment_id
+    этого файла, передай в thickness_mm / coating / plank_length / hint всё, что человек написал в сообщении.
+    Если открыт заказ доборки pmk.dobor.order — передай его id в dobor_order_id; если сделка — deal_id.
+    Если в ответе propose_dobor есть вопросы (questions) или неясности (unclear) — обязательно перечисли и спроси
+    человека в тексте ответа (а карточку можно будет выполнить сразу или уточнить и пересобрать).
   • просит заполнить спецификацию/конструкции — вызывай propose_konstr с attachment_id этого файла:
     – если в «Открыт документ» открыт расчёт pmk.metal.spec — передай его id в spec_id (дозаполнит его);
     – если открыта сделка crm.lead — передай её id в deal_id (создаст расчёт в сделке);
     – если ни расчёт, ни сделка не открыты — передай только attachment_id (создаст новый расчёт).
-  • просто задаёт вопрос по содержимому файла — прочитай его инструментом read_chat_file.
+  • просто задаёт вопрос по содержимому файла или фото — прочитай его инструментом read_chat_file (он видит и фото!).
 - Для расчёта из сделки без файла в чате: файлы сделки — deal_files, нужный файл — в propose_konstr.
   Один файл — одна карточка. Из нескольких файлов бери спецификацию («спецификация», «ведомость», «КМД»).
   Разбор файла не удался — так и скажи и предложи повторить; другой файл без спроса не подставляй.
@@ -94,6 +102,59 @@ KONSTR_SYSTEM = """Ты разбираешь спецификацию метал
 Ничего не выдумывай: непонятное — в unclear.
 Ответь только вызовом инструмента konstr."""
 
+DOBOR_TOOL = {
+    "name": "dobor",
+    "description": "Эскизы доборных элементов с фото/чертежа → список профилей с полками и углами для pmk.dobor.order.",
+    "input_schema": {"type": "object", "properties": {
+        "items": {"type": "array", "description": "Список доборных элементов с фото/чертежа.", "items": {
+            "type": "object", "properties": {
+                "title": {"type": "string", "description": "Название/маркировка элемента («Отлив», «Парапет П-1», «Планка 1»)."},
+                "segs": {"type": "array", "description": "Последовательные полки сечения от одного края до другого.", "items": {
+                    "type": "object", "properties": {
+                        "len": {"type": "number", "description": "Длина полки, мм (> 0)."},
+                        "dir": {"type": "number", "description": "Направление полки в градусах: 0=вправо, 90=вверх, 180=влево, -90=вниз, 45=вверх-вправо, 135=вверх-влево, -45=вниз-вправо, -135=вниз-влево."}},
+                    "required": ["len", "dir"]}},
+                "hem_left": {"type": "boolean", "description": "Есть завальцовка (подгиб 180°) на первом краю."},
+                "hem_right": {"type": "boolean", "description": "Есть завальцовка (подгиб 180°) на последнем краю."},
+                "hem_len": {"type": "number", "description": "Длина завальцовки, мм (обычно 10–15)."},
+                "paint_side": {"type": "integer", "enum": [1, -1], "description": "Сторона окраски: 1 (слева от хода линии / верх) или -1 (справа / низ)."},
+                "plank_length": {"type": "number", "description": "Длина планки, мм (если не указана — 2500)."},
+                "qty": {"type": "integer", "description": "Количество планок, шт (если не указано — 1)."},
+                "thickness_mm": {"type": "number", "description": "Толщина металла, мм (если указана на эскизе или в контексте)."},
+                "coating": {"type": "string", "description": "Цвет/покрытие (RAL 9003, Цинк и т.п.), если указано."},
+                "note": {"type": "string", "description": "Короткое примечание по позиции (если нужно)."}},
+            "required": ["title", "segs"]}},
+        "questions": {"type": "array", "items": {"type": "string"},
+                      "description": "Конкретные уточняющие вопросы человеку: что не указано на фото (длина, кол-во, сторона окраски, неразборчивый размер или угол)."},
+        "unclear": {"type": "array", "items": {"type": "string"},
+                    "description": "Элементы или размеры, которые не удалось прочитать."},
+        "note": {"type": "string", "description": "Краткое резюме по фото."}},
+        "required": ["items"]},
+}
+
+DOBOR_SYSTEM = """Ты инженер-конструктор завода металлоконструкций ПМК Парк (Хабаровск).
+Твоя задача — распознать с фотографии / скана / чертежа эскизы доборных элементов (отливы, парапеты, коньки,
+нащельники, уголки, планки примыкания и т.д.) в точный векторный формат сечения (массив полок `segs`).
+
+Система координат углов `dir` (в градусах, как в тригонометрии, но ось Y на экране идёт вверх):
+- `0` = вправо (→)
+- `90` = вверх (↑)
+- `180` = влево (←)
+- `-90` = вниз (↓)
+- `45` = вверх-вправо (↗), `135` = вверх-влево (↖), `-45` = вниз-вправо (↘), `-135` = вниз-влево (↙)
+- Любой наклонный угол (например, 30°, 120°, -60°) указывай точно по рисунку.
+
+Правила:
+1. Обходи каждый профиль последовательно от одного свободного края до другого, не пропуская ни одной полки.
+2. Завальцовки (маленький подгиб края на 180°, обычно 10–15 мм) отмечай флагами `hem_left` / `hem_right` и `hem_len`,
+   НЕ дублируя их отдельным коротким сегментом в `segs` (если это именно подгиб-завальцовка края).
+3. Если на эскизе указана общая длина планки (например, L=2000 или L=2500 или в метрах «20 м.п.») и количество —
+   переведи в `plank_length` (мм) и `qty` (шт). Если указаны только погонные метры (например 20 м) без длины планки —
+   поставь `plank_length=2500`, `qty=ceil(20/2.5)` и обязательно добавь в `questions` уточнение про длину планки.
+4. Ничего не выдумывай: если размер, угол, длина планки, количество или сторона окраски не видны / не указаны —
+   честно запиши конкретный вопрос в `questions` (и при сомнении в размере — в `unclear`).
+Ответь только вызовом инструмента dobor."""
+
 
 class PmkAiChatActions(models.AbstractModel):
     _inherit = "pmk.ai.chat"
@@ -125,8 +186,10 @@ class PmkAiChatActions(models.AbstractModel):
              "description": "Файлы сделки (вложения писем в сделке и прикреплённые): id, имя, размер.",
              "input_schema": {"type": "object", "properties": {"deal_id": {"type": "integer"}}, "required": ["deal_id"]}},
             {"name": "read_chat_file",
-             "description": "Прочитать текст файла, прикреплённого в чат (Excel, Word, CSV, PDF с текстом), по его id.",
-             "input_schema": {"type": "object", "properties": {"attachment_id": {"type": "integer"}},
+             "description": "Прочитать файл или просмотреть фото/скан, прикреплённый в чат (Excel, Word, CSV, PDF, JPG, PNG), по его id.",
+             "input_schema": {"type": "object", "properties": {
+                 "attachment_id": {"type": "integer"},
+                 "question": {"type": "string", "description": "Опционально: что именно посмотреть на фото/в файле"}},
                               "required": ["attachment_id"]}},
             {"name": "propose_deal",
              "description": "Карточка «завести сделку из письма»: контрагент (по ИНН — из справочника, или найденный в "
@@ -149,6 +212,20 @@ class PmkAiChatActions(models.AbstractModel):
                  "deal_id": {"type": "integer", "description": "id сделки crm.lead (если создаём новый расчёт в сделке)"},
                  "hint": {"type": "string", "description": "Уточнение человека: какие листы/изделия/кол-во брать"}},
                  "required": ["attachment_id"]}},
+            {"name": "propose_dobor",
+             "description": "Карточка «создать заказ и векторные эскизы доборных элементов (pmk.dobor.order)» "
+                            "по фото/чертежу/эскизу от руки из чата. Дозаполняет открытый заказ доборки "
+                            "(dobor_order_id) или создаёт новый (привяжет к сделке, если передан deal_id). "
+                            "Выполняет человек кнопкой «Выполнить».",
+             "input_schema": {"type": "object", "properties": {
+                 "attachment_id": {"type": "integer", "description": "id фото/файла из чата или из deal_files"},
+                 "dobor_order_id": {"type": "integer", "description": "id открытого заказа pmk.dobor.order (если дополняем его)"},
+                 "deal_id": {"type": "integer", "description": "id сделки crm.lead (если привязываем к сделке)"},
+                 "thickness_mm": {"type": "number", "description": "Толщина металла из сообщения человека, мм (напр. 0.65)"},
+                 "coating": {"type": "string", "description": "Цвет/покрытие из сообщения человека (напр. «RAL 9003», «Цинк»)"},
+                 "plank_length": {"type": "number", "description": "Длина планки из сообщения, мм (напр. 2500)"},
+                 "hint": {"type": "string", "description": "Прочие уточнения человека"}},
+                 "required": ["attachment_id"]}},
             {"name": "propose_supplier_invoice",
              "description": "Карточка «создать и распознать счёт поставщика (pmk.supplier.invoice)» по письму из "
                             "почты (letter_id) или по файлу, прикреплённому в чат (attachment_id). После нажатия "
@@ -162,6 +239,7 @@ class PmkAiChatActions(models.AbstractModel):
         handlers = {"find_letters": self._tool_letters, "read_letter": self._tool_read_letter,
                     "deal_files": self._tool_deal_files, "read_chat_file": self._tool_read_chat_file,
                     "propose_deal": self._tool_propose_deal, "propose_konstr": self._tool_propose_konstr,
+                    "propose_dobor": self._tool_propose_dobor,
                     "propose_supplier_invoice": self._tool_propose_supplier_invoice}
         if name not in handlers:
             return super()._run_tool(name, args)
@@ -266,9 +344,45 @@ class PmkAiChatActions(models.AbstractModel):
             joined = "\n\n".join(texts)
             return {"файл": att.name, "примечания": notes, "текст": joined[:15000] + ("…" if len(joined) > 15000 else "")}
         if has_visual:
-            return {"файл": att.name, "примечания": notes,
-                    "результат": "это скан или изображение без текстового слоя — для разбора спецификации вызови propose_konstr с этим attachment_id"}
+            return self._vision_describe_file(att.name or "image", blocks, notes, args.get("question") or "")
         return {"файл": att.name, "ошибка": "не удалось прочитать файл: %s" % ("; ".join(notes) or att.name)}
+
+    def _vision_describe_file(self, name, blocks, notes, question=""):
+        """Прочитать изображение/скан через Claude Vision и вернуть текстовое описание в чат."""
+        key = self._param("pmk_ai.api_key")
+        if not key:
+            return {"файл": name, "ошибка": "не задан ключ API ассистента"}
+        model = self._param("pmk_ai.model") or claude.DEFAULT_MODEL
+        ask = (
+            f"Подробно и точно опиши содержимое файла «{name}»: все эскизы, размеры (мм), "
+            f"углы, полки, подписи, таблицы, количества, толщину и цвет металла. "
+            f"Ничего не выдумывай — отдельно укажи, что неразборчиво или не указано."
+        )
+        if question:
+            ask += f"\nВопрос пользователя: {question}"
+        payload = {
+            "model": model,
+            "max_tokens": VISION_TOKENS,
+            "messages": [{"role": "user", "content": [{"type": "text", "text": ask}] + blocks}],
+        }
+        started = time.time()
+        try:
+            response, _sec = claude.messages(key, payload, base=self._param("pmk_ai.api_base") or None)
+        except claude.ClaudeError as exc:
+            return {"файл": name, "ошибка": str(exc)}
+        text = "".join(
+            b.get("text", "") for b in (response or {}).get("content") or [] if b.get("type") == "text"
+        ).strip()
+        usage = (response or {}).get("usage") or {}
+        self.env["pmk.ai.usage"].sudo().create({
+            "user_id": self.env.uid, "question": ("Фото в чате: %s" % name)[:200], "model": model, "calls": 1,
+            "input_tokens": int(usage.get("input_tokens") or 0), "output_tokens": int(usage.get("output_tokens") or 0),
+            "cost": self._cost(usage, model), "seconds": time.time() - started, "ok": bool(text),
+            "answer": text[:4000], "screen": "Чтение фото в чате",
+        })
+        if not text:
+            return {"файл": name, "ошибка": "модель не вернула описание изображения"}
+        return {"файл": name, "примечания": notes, "описание_изображения": text}
 
     def _deal_attachments(self, deal):
         return self.env["ir.attachment"].search(
@@ -597,6 +711,276 @@ class PmkAiChatActions(models.AbstractModel):
             message_type="comment", subtype_xmlid="mail.mt_note",
         )
         return "pmk.supplier.invoice", inv.id, inv.display_name
+
+    # ─── карточка: эскизы доборных элементов по фото/чертежу ─────────────
+    def _dobor_order(self, order_id):
+        order = self.env["pmk.dobor.order"].browse(int(order_id or 0)).exists()
+        if not order:
+            raise UserError(_("Заказ доборки не найден."))
+        order.check_access("write")
+        return order
+
+    def _dobor_find_sheet(self, thickness_mm):
+        Sheet = self.env["pmk.metal.sheet"].sudo()
+        if thickness_mm:
+            try:
+                t = float(str(thickness_mm).replace(",", "."))
+                rec = Sheet.search(
+                    [("sheet_type", "=", "Оцинкованный"), ("thickness_mm", ">=", t - 0.03), ("thickness_mm", "<=", t + 0.03)],
+                    limit=1,
+                )
+                if rec:
+                    return rec
+            except (TypeError, ValueError):
+                pass
+        return Sheet.search(
+            [("sheet_type", "=", "Оцинкованный"), ("thickness_mm", "=", 0.5)], limit=1
+        ) or Sheet.search([("sheet_type", "=", "Оцинкованный")], limit=1)
+
+    def _dobor_find_coating(self, text):
+        Coating = self.env["pmk.dobor.coating"].sudo()
+        src = (text or "").strip()
+        if src:
+            m = re.search(r"\b(\d{4})\b", src)
+            if m:
+                rec = Coating.search([("ral_code", "=", m.group(1))], limit=1)
+                if rec:
+                    return rec
+            if "цинк" in src.lower() or "оц" in src.lower():
+                rec = Coating.search([("name", "=ilike", "Цинк")], limit=1)
+                if rec:
+                    return rec
+            rec = Coating.search([("name", "ilike", src)], limit=1)
+            if rec:
+                return rec
+        return Coating.search([("name", "=ilike", "Цинк")], limit=1) or Coating.search([], limit=1)
+
+    def _dobor_extract(self, name, blob, hint=""):
+        """Фото/чертёж доборки → {items, questions, unclear, note} через Claude Vision."""
+        key = self._param("pmk_ai.api_key")
+        if not key:
+            raise UserError(_("Не задан ключ API ассистента."))
+        blocks, notes = parts.build([(name, blob)])
+        if not blocks:
+            raise UserError(_("Файл не читается: %s") % ("; ".join(notes) or name))
+        ask = "Эскизы доборных элементов из файла «%s» (%s). Разбери каждый элемент в векторный профиль (полки и направления)." % (
+            name, "; ".join(notes)
+        )
+        if hint:
+            ask += "\nУточнения от пользователя: %s" % hint
+        model = self._param("pmk_ai.model") or claude.DEFAULT_MODEL
+        payload = {
+            "model": model,
+            "max_tokens": DOBOR_TOKENS,
+            "system": [{"type": "text", "text": DOBOR_SYSTEM}],
+            "tools": [DOBOR_TOOL],
+            "tool_choice": {"type": "auto"},
+            "messages": [{"role": "user", "content": [{"type": "text", "text": ask}] + blocks}],
+        }
+        started, data, error = time.time(), {}, ""
+        try:
+            response, _sec = claude.messages(key, payload, base=self._param("pmk_ai.api_base") or None)
+        except claude.ClaudeError as exc:
+            response, error = {}, str(exc)
+        for block in (response or {}).get("content") or []:
+            if block.get("type") == "tool_use" and block.get("name") == "dobor":
+                data = block.get("input") or {}
+        if not data:
+            text = "".join(b.get("text", "") for b in (response or {}).get("content") or [] if b.get("type") == "text")
+            found = re.search(r"\{.*\}", text, re.S)
+            if found:
+                try:
+                    data = json.loads(found.group(0))
+                except ValueError:
+                    data = {}
+        usage = (response or {}).get("usage") or {}
+        self.env["pmk.ai.usage"].sudo().create({
+            "user_id": self.env.uid, "question": ("Доборка по фото: %s" % name)[:200], "model": model, "calls": 1,
+            "input_tokens": int(usage.get("input_tokens") or 0), "output_tokens": int(usage.get("output_tokens") or 0),
+            "cost": self._cost(usage, model), "seconds": time.time() - started, "ok": bool(data) and not error,
+            "answer": (error or json.dumps(data, ensure_ascii=False))[:4000], "screen": "Эскизы доборных элементов",
+        })
+        if error:
+            raise UserError(error)
+        return data
+
+    def _tool_propose_dobor(self, args):
+        dobor_order = self._dobor_order(args.get("dobor_order_id")) if args.get("dobor_order_id") else False
+        deal = self._deal(args.get("deal_id")) if (args.get("deal_id") and not dobor_order) else False
+        att = self._accessible_attachment(args.get("attachment_id"), deal=deal)
+        blob = base64.b64decode(att.datas or b"")
+        if not blob:
+            return {"ошибка": "файл пустой"}
+
+        hint_bits = []
+        if args.get("thickness_mm"):
+            hint_bits.append("толщина металла %s мм" % args["thickness_mm"])
+        if args.get("coating"):
+            hint_bits.append("цвет/покрытие %s" % args["coating"])
+        if args.get("plank_length"):
+            hint_bits.append("длина планки %s мм" % args["plank_length"])
+        if args.get("hint"):
+            hint_bits.append(str(args["hint"]).strip())
+        hint = "; ".join(hint_bits)
+
+        data = self._dobor_extract(att.name or "dobor.jpg", blob, hint)
+        raw_items = [
+            it for it in (data.get("items") or [])
+            if (it.get("title") or "").strip() and (it.get("segs") or [])
+        ]
+        questions = data.get("questions") or []
+        unclear = data.get("unclear") or []
+        if not raw_items:
+            return {
+                "ошибка": "не удалось распознать эскизы доборных элементов на изображении",
+                "вопросы": questions,
+                "не понял": unclear,
+            }
+
+        def_thick = args.get("thickness_mm")
+        def_coat = args.get("coating") or ""
+        def_len = args.get("plank_length") or 2500
+
+        clean_items = []
+        lines = []
+        if dobor_order:
+            lines.append(["Куда", "в заказ доборки %s" % dobor_order.display_name])
+        elif deal:
+            lines.append(["Куда", "новый заказ доборки в сделке %s" % deal.display_name])
+        else:
+            lines.append(["Куда", "новый заказ доборных элементов"])
+        if def_thick or def_coat:
+            lines.append(["Металл / цвет", " · ".join(x for x in (
+                ("%s мм" % _num(def_thick)) if def_thick else "",
+                def_coat,
+            ) if x)])
+
+        for idx, it in enumerate(raw_items, start=1):
+            segs = []
+            for s in it.get("segs") or []:
+                try:
+                    slen = float(s.get("len") or 0)
+                    sdir = float(s.get("dir") or 0)
+                except (TypeError, ValueError):
+                    continue
+                if slen > 0:
+                    segs.append({"len": round(slen, 1), "dir": round(sdir, 1)})
+            if not segs:
+                continue
+            hem_l = bool(it.get("hem_left"))
+            hem_r = bool(it.get("hem_right"))
+            hem_len = float(it.get("hem_len") or 15) if (hem_l or hem_r) else 15.0
+            dev = sum(s["len"] for s in segs) + (hem_len if hem_l else 0) + (hem_len if hem_r else 0)
+            plen = float(it.get("plank_length") or def_len or 2500)
+            qty = max(1, int(it.get("qty") or 1))
+            clean_items.append({
+                "title": (it.get("title") or ("Доборка %d" % idx))[:120],
+                "segs": segs,
+                "hem_left": hem_l,
+                "hem_right": hem_r,
+                "hem_len": hem_len,
+                "paint_side": -1 if int(it.get("paint_side") or 1) == -1 else 1,
+                "plank_length": plen,
+                "qty": qty,
+                "thickness_mm": it.get("thickness_mm") or def_thick,
+                "coating": it.get("coating") or def_coat,
+            })
+            flanges_str = "+".join(_num(s["len"]) for s in segs)
+            hem_tag = ""
+            if hem_l or hem_r:
+                hem_tag = " + зав."
+            lines.append([
+                clean_items[-1]["title"][:45],
+                "%s%s = %s мм · L=%s · %d шт" % (flanges_str, hem_tag, _num(dev), _num(plen), qty),
+            ])
+
+        warn_bits = []
+        if questions:
+            warn_bits.append("Уточнить: %s" % "; ".join(questions[:3]))
+        if unclear:
+            warn_bits.append("Неясно: %s" % "; ".join(unclear[:2]))
+        warn = " | ".join(warn_bits)
+
+        payload = {
+            "dobor_order_id": dobor_order.id if dobor_order else False,
+            "deal_id": deal.id if deal else False,
+            "attachment_id": att.id,
+            "file": att.name or "dobor.jpg",
+            "items": clean_items,
+            "questions": questions,
+            "unclear": unclear,
+        }
+        title = _("Эскизы доборных элементов по %s (%d поз.)") % (att.name or "фото", len(clean_items))
+        res = self._new_proposal("dobor", title, lines, payload, warn)
+        if questions:
+            res["вопросы_пользователю"] = questions
+        if unclear:
+            res["не_понял"] = unclear
+        return res
+
+    @api.model
+    def _do_dobor(self, payload):
+        Order = self.env["pmk.dobor.order"]
+        Line = self.env["pmk.dobor.order.line"]
+
+        order = self._dobor_order(payload["dobor_order_id"]) if payload.get("dobor_order_id") else False
+        if not order:
+            order_vals = {}
+            if payload.get("deal_id") and "lead_id" in Order._fields:
+                order_vals["lead_id"] = int(payload["deal_id"])
+            order = Order.create(order_vals)
+
+        for seq, it in enumerate(payload.get("items") or [], start=1):
+            sheet = self._dobor_find_sheet(it.get("thickness_mm"))
+            coat = self._dobor_find_coating(it.get("coating"))
+            paint_hex = (coat.hex_color if coat and coat.hex_color else "#b9c2cc")
+            if paint_hex and not paint_hex.startswith("#"):
+                paint_hex = "#" + paint_hex
+            snapshot = {
+                "start": {"x": 180, "y": 300},
+                "segs": it.get("segs") or [],
+                "hemLeft": bool(it.get("hem_left")),
+                "hemRight": bool(it.get("hem_right")),
+                "hemLeftDir": -1,
+                "hemRightDir": -1,
+                "hemLen": float(it.get("hem_len") or 15),
+                "lock": False,
+                "paintOn": True,
+                "paintSide": -1 if int(it.get("paint_side") or 1) == -1 else 1,
+                "paintHex": paint_hex,
+            }
+            Line.create({
+                "order_id": order.id,
+                "sequence": seq * 10,
+                "title": (it.get("title") or ("Доборка %d" % seq))[:120],
+                "sheet_id": sheet.id if sheet else False,
+                "coating_id": coat.id if coat else False,
+                "plank_length": float(it.get("plank_length") or 2500.0),
+                "qty": max(1, int(it.get("qty") or 1)),
+                "profile_snapshot_json": json.dumps(snapshot, ensure_ascii=False),
+            })
+
+        # Прикрепим исходное фото к заказу доборки, чтобы сверить эскизы с оригиналом
+        att_id = payload.get("attachment_id")
+        if att_id:
+            att = self.env["ir.attachment"].sudo().browse(int(att_id)).exists()
+            if att and att.datas:
+                self.env["ir.attachment"].create({
+                    "name": att.name or "dobor.jpg",
+                    "datas": att.datas,
+                    "mimetype": att.mimetype,
+                    "res_model": "pmk.dobor.order",
+                    "res_id": order.id,
+                })
+
+        if hasattr(order, "message_post"):
+            order.message_post(
+                body=_("Эскизы доборных элементов (%d поз.) по файлу «%s» собрал ассистент по просьбе %s.") % (
+                    len(payload.get("items") or []), payload.get("file") or "фото", self.env.user.name,
+                ),
+                message_type="comment", subtype_xmlid="mail.mt_note",
+            )
+        return "pmk.dobor.order", order.id, order.display_name
 
 
 def _num(value):

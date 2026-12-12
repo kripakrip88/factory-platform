@@ -478,7 +478,6 @@ class TestStepZ9Invoice(Z2Common):
             "//field[@name='order_line']/list/control/create[@name='add_section_control']",
             "//field[@name='order_line']/list/control/create[@name='add_note_control']",
             "//field[@name='order_line']/list/control/button[@name='action_add_from_catalog']",
-            "//field[@name='order_line']/list/field[@name='product_template_id']",
             "//field[@name='order_line']/list/field[@name='tax_ids']",
             "//field[@name='order_line']/list/field[@name='qty_invoiced']",
             "//group[@name='order_details']/field[@name='validity_date']",
@@ -493,6 +492,9 @@ class TestStepZ9Invoice(Z2Common):
                 self.assertFalse(shown, "Спрятано у менеджера.")
                 self.assertTrue(full.xpath(expr), "«Убранное» возвращает.")
         for arch in (lean, full):
+            pos = arch.xpath("//field[@name='order_line']/list/control/create[@name='pmk_add_position']")
+            self.assertEqual(len(pos), 1)
+            self.assertEqual(pos[0].get("string"), "Добавить позицию")
             control = arch.xpath("//field[@name='order_line']/list/control/create[@name='pmk_add_service']")
             self.assertEqual(len(control), 1)
             self.assertEqual(control[0].get("string"), "Добавить услугу")

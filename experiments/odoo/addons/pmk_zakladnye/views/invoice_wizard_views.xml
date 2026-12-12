@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <!-- Подбор закладных изделий МН: переключатель «Партия (таблица)» / «Одна закладная (подробно)» -->
+  <record id="view_pmk_zk_invoice_wizard_form" model="ir.ui.view">
+    <field name="name">pmk.zk.invoice.wizard.form</field>
+    <field name="model">pmk.zk.invoice.wizard</field>
+    <field name="arch" type="xml">
+      <form string="Закладные изделия МН">
+        <field name="order_id" invisible="1"/>
+        <field name="line_id" invisible="1"/>
+        <field name="currency_id" invisible="1"/>
+        <field name="is_pogon" invisible="1"/>
+
+        <!-- Переключатель режимов в заголовке модалки (при редактировании одной строки скрыт) -->
+        <field name="mode" widget="pmk_modal_mode_switch" nolabel="1" invisible="line_id"/>
+
+        <!-- ── РЕЖИМ 1: ПАРТИЯ (БЫСТРАЯ ТАБЛИЦА КАК В БУТИКЕ / EXCEL) ── -->
+        <div invisible="mode != 'batch'">
+          <div class="pmk-zk-head">
+            <div class="pmk-zk-head__tip">
+              Серии 1.400-15 и 1.400-6/76: «МН 201-5» (шт), погонные — «МН 104-1» (пог. м) или «МН 104-1 L1200» (шт)
+            </div>
+            <div class="pmk-zk-head__coef">
+              <label for="markup_coef" string="Коэф. к металлу"/>
+              <field name="markup_coef" placeholder="напр. 2,0"/>
+            </div>
+          </div>
+          <field name="batch_json" widget="pmk_zk_invoice_grid" nolabel="1"/>
+        </div>
+
+        <!-- ── РЕЖИМ 2: КАТАЛОГ (ПО НОМЕРАМ — АККОРДЕОН) ── -->
+        <div invisible="mode != 'catalog'">
+          <div class="pmk-zk-head">
+            <div class="pmk-zk-head__tip">
+              Раскройте нужный номер (МН 101, МН 104, МН 201…) и впишите количество — всё выбранное добавится разом
+            </div>
+            <div class="pmk-zk-head__coef">
+              <label for="markup_coef" string="Коэф. к металлу"/>
+              <field name="markup_coef" placeholder="напр. 2,0"/>
+            </div>
+          </div>
+          <field name="catalog_json" widget="pmk_zk_catalog_picker" nolabel="1"/>
+        </div>
+
+        <!-- ── РЕЖИМ 3: ОДНА ЗАКЛАДНАЯ (ПОДРОБНО + СОСТАВ + ИСТОРИЯ ПРОДАЖ) ── -->
+        <div invisible="mode != 'single'">
+          <group>
+            <field name="quick_text"
+                   placeholder="Быстрый ввод: мн 201-5 12шт  или  мн 104-1 1200 10шт  или  м1-9-7 4шт"/>
+            <field name="parse_error" invisible="not parse_error"
+                   class="text-danger" nolabel="1" colspan="2"/>
+          </group>
+          <group>
+            <group string="Параметры закладной">
+              <field name="mark" placeholder="МН 201-5"/>
+              <field name="uom_mode" widget="radio" options="{'horizontal': True}" invisible="not is_pogon"/>
+              <field name="length" invisible="not is_pogon or uom_mode != 'pcs'"/>
+              <field name="qty"/>
+              <field name="series_label" readonly="1"/>
+              <field name="plate" readonly="1"/>
+              <field name="anchors" readonly="1"/>
+              <field name="weld" readonly="1"/>
+            </group>
+            <group string="Масса и цена">
+              <field name="mass_one" readonly="1"/>
+              <field name="mass_total" readonly="1"/>
+              <field name="metal_cost" readonly="1"/>
+              <field name="markup_coef" string="Коэффициент"/>
+              <field name="price_unit" class="fw-bold"/>
+              <field name="price_total" readonly="1" class="fw-bold"/>
+            </group>
+          </group>
+          <group>
+            <field name="name" readonly="1"/>
+            <field name="comp_text" readonly="1" invisible="not comp_text" class="pmk-zk-comp"/>
+            <field name="history" readonly="1" invisible="not history"/>
+            <field name="warning" readonly="1" invisible="not warning" class="text-warning"/>
+          </group>
+        </div>
+
+        <footer>
+          <button name="action_add_to_invoice" string="Добавить в счёт"
+                  type="object" class="btn-primary" invisible="line_id"/>
+          <button name="action_add_to_invoice" string="Обновить строку"
+                  type="object" class="btn-primary" invisible="not line_id"/>
+          <button name="action_add_and_next" string="Добавить и ещё закладную"
+                  type="object" class="btn-secondary" invisible="line_id or mode != 'single'"/>
+          <button string="Отмена" class="btn-secondary" special="cancel"/>
+        </footer>
+      </form>
+    </field>
+  </record>
+</odoo>

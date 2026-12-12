@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <!-- Галочка «Избранный» в общем справочнике цветов (RAL) -->
+  <record id="view_dobor_coating_list_favorite" model="ir.ui.view">
+    <field name="name">pmk.dobor.coating.list.favorite</field>
+    <field name="model">pmk.dobor.coating</field>
+    <field name="inherit_id" ref="pmk_calc.view_dobor_coating_list"/>
+    <field name="arch" type="xml">
+      <xpath expr="//field[@name='name']" position="before">
+        <field name="is_favorite" string="Избранный"/>
+      </xpath>
+    </field>
+  </record>
+
+  <record id="view_dobor_coating_search_favorite" model="ir.ui.view">
+    <field name="name">pmk.dobor.coating.search.favorite</field>
+    <field name="model">pmk.dobor.coating</field>
+    <field name="inherit_id" ref="pmk_calc.view_dobor_coating_search"/>
+    <field name="arch" type="xml">
+      <xpath expr="//field[@name='ral_code']" position="after">
+        <filter name="favorites" string="Избранные" domain="[('is_favorite', '=', True)]"/>
+      </xpath>
+    </field>
+  </record>
+
+  <!-- Нормативы комплектации 3D-забора (Справочники → Нормативы расчётов) -->
+  <record id="view_pmk_fence_settings_form" model="ir.ui.view">
+    <field name="name">pmk.fence.settings.form</field>
+    <field name="model">pmk.fence.settings</field>
+    <field name="arch" type="xml">
+      <form string="Нормативы 3D-забора">
+        <header>
+          <button name="action_new_version" type="object" string="Новая версия" class="btn-secondary"/>
+        </header>
+        <sheet>
+          <div class="oe_title">
+            <h1><field name="name" placeholder="Нормативы 3D-забора от 01.01.2026"/></h1>
+          </div>
+          <group>
+            <group string="Период действия">
+              <field name="date_from" options="{'numeric': True}"/>
+              <field name="date_to" options="{'numeric': True}"/>
+              <field name="active" widget="boolean_toggle"/>
+            </group>
+            <group string="Столбы и крепёж">
+              <field name="embed_depth_mm"/>
+              <field name="flange_extra_mm"/>
+              <field name="anchors_per_flange"/>
+              <field name="fasteners_low"/>
+              <field name="fasteners_mid"/>
+              <field name="fasteners_high"/>
+            </group>
+          </group>
+          <group string="Барьер безопасности (СББ / проволока)">
+            <group>
+              <field name="sbb_roll_m"/>
+              <field name="wire_strands"/>
+              <field name="sbb_clips_per_m"/>
+            </group>
+            <group/>
+          </group>
+          <notebook>
+            <page string="Базовые цены (по умолчанию)" name="prices">
+              <group>
+                <group string="Ограждение">
+                  <field name="price_panel"/>
+                  <field name="price_post_concrete"/>
+                  <field name="price_post_flange"/>
+                  <field name="price_anchor"/>
+                  <field name="price_fastener"/>
+                  <field name="price_cap"/>
+                </group>
+                <group string="Барьер и входные группы">
+                  <field name="price_bracket_g"/>
+                  <field name="price_bracket_v"/>
+                  <field name="price_sbb_roll"/>
+                  <field name="price_wire_m"/>
+                  <field name="price_sbb_clip"/>
+                  <field name="price_wicket"/>
+                  <field name="price_gate"/>
+                </group>
+              </group>
+            </page>
+            <page string="Заметка" name="note">
+              <field name="note" placeholder="Комментарий к версии нормативов 3D-забора"/>
+            </page>
+          </notebook>
+        </sheet>
+      </form>
+    </field>
+  </record>
+
+  <record id="view_pmk_fence_settings_list" model="ir.ui.view">
+    <field name="name">pmk.fence.settings.list</field>
+    <field name="model">pmk.fence.settings</field>
+    <field name="arch" type="xml">
+      <list string="Нормативы 3D-забора">
+        <field name="name"/>
+        <field name="date_from" options="{'numeric': True}"/>
+        <field name="date_to" options="{'numeric': True}"/>
+        <field name="embed_depth_mm"/>
+        <field name="anchors_per_flange"/>
+        <field name="sbb_roll_m"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="action_pmk_fence_settings" model="ir.actions.act_window">
+    <field name="name">Нормативы 3D-забора</field>
+    <field name="res_model">pmk.fence.settings</field>
+    <field name="view_mode">list,form</field>
+  </record>
+
+  <menuitem id="menu_pmk_fence_settings" name="Нормативы 3D-забора"
+            parent="pmk_calc.menu_pmk_calc_reference"
+            action="action_pmk_fence_settings" sequence="57"/>
+</odoo>

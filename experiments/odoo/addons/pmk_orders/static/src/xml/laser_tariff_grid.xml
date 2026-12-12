@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <t t-name="pmk_orders.LaserTariffGrid">
+    <div class="pmk-vg pmk-ltg" t-ref="root">
+      <table class="pmk-vg__tbl">
+        <thead>
+          <tr>
+            <th class="pmk-vg__num">#</th>
+            <th class="pmk-ltg__num">Толщина, мм</th>
+            <th class="pmk-ltg__num">Рез, ₽/м</th>
+            <th class="pmk-ltg__num">Пробивка, ₽/шт</th>
+            <th class="pmk-ltg__note">Примечание</th>
+            <th class="pmk-vg__del"/>
+          </tr>
+        </thead>
+        <tbody>
+          <t t-foreach="state.rows" t-as="row" t-key="row.uid">
+            <tr>
+              <td class="pmk-vg__num" t-esc="row_index + 1"/>
+              <td class="pmk-vg__cell">
+                <input type="text" inputmode="decimal" class="pmk-vg__input"
+                       t-att-data-row="row_index" data-col="thickness_mm"
+                       t-att-value="row.thickness_mm" placeholder="10"
+                       t-on-input="(ev) => this.onInput(row_index, 'thickness_mm', ev)"
+                       t-on-keydown="(ev) => this.onKeydown(row_index, 'thickness_mm', ev)"
+                       t-on-paste="(ev) => this.onPaste(row_index, 'thickness_mm', ev)"/>
+              </td>
+              <td class="pmk-vg__cell">
+                <input type="text" inputmode="decimal" class="pmk-vg__input"
+                       t-att-data-row="row_index" data-col="price_per_m"
+                       t-att-value="row.price_per_m" placeholder="0"
+                       t-on-input="(ev) => this.onInput(row_index, 'price_per_m', ev)"
+                       t-on-keydown="(ev) => this.onKeydown(row_index, 'price_per_m', ev)"
+                       t-on-paste="(ev) => this.onPaste(row_index, 'price_per_m', ev)"/>
+              </td>
+              <td class="pmk-vg__cell">
+                <input type="text" inputmode="decimal" class="pmk-vg__input"
+                       t-att-data-row="row_index" data-col="price_per_pierce"
+                       t-att-value="row.price_per_pierce" placeholder="0"
+                       t-on-input="(ev) => this.onInput(row_index, 'price_per_pierce', ev)"
+                       t-on-keydown="(ev) => this.onKeydown(row_index, 'price_per_pierce', ev)"
+                       t-on-paste="(ev) => this.onPaste(row_index, 'price_per_pierce', ev)"/>
+              </td>
+              <td class="pmk-vg__cell">
+                <input type="text" class="pmk-vg__input pmk-dg__input-l"
+                       t-att-data-row="row_index" data-col="note"
+                       t-att-value="row.note" placeholder="Необязательно"
+                       t-on-input="(ev) => this.onInput(row_index, 'note', ev)"
+                       t-on-keydown="(ev) => this.onKeydown(row_index, 'note', ev)"
+                       t-on-paste="(ev) => this.onPaste(row_index, 'note', ev)"/>
+              </td>
+              <td class="pmk-vg__del">
+                <button type="button" class="pmk-vg__rm" title="Удалить строку"
+                        t-on-click="() => this.removeRow(row_index)">×</button>
+              </td>
+            </tr>
+          </t>
+        </tbody>
+      </table>
+
+      <div class="pmk-vg__foot">
+        <button type="button" class="pmk-vg__add" t-on-click="() => this.addRow()">
+          + Добавить толщину
+        </button>
+        <div class="pmk-vg__hint">
+          Стрелки ↑↓←→ · Enter — вниз по столбцу · Ctrl+V из Excel
+        </div>
+        <div class="pmk-vg__totals">
+          <span>Толщин: <strong t-esc="filledCount"/></span>
+        </div>
+      </div>
+    </div>
+  </t>
+</templates>

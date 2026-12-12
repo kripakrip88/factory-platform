@@ -6,7 +6,7 @@
     # справочников по прайсам, гайки и шайбы — покупные (цену вписывают); наценка —
     # «Ценовая политика» по сезонам.
     "name": "ПМК: фундаментные болты",
-    "version": "19.0.1.3.0",  # 19.0.1.1.0 — болты в расчёте и счёте; 19.0.1.2.0 — шапка, Excel; 19.0.1.3.0 — в расчёт изделием «Конструкций»
+    "version": "19.0.1.4.0",  # 19.0.1.4.0 — подбор болта прямо из счёта (11.12); 19.0.1.3.0 — в расчёт изделием «Конструкций»
     "summary": "Калькулятор фундаментных болтов по ГОСТ 24379.1-2012, нормы, ценовая политика",
     "category": "Manufacturing",
     "author": "ПМК Парк",
@@ -16,9 +16,11 @@
         "security/ir.model.access.csv",
         "data/sequence.xml",
         "data/policy.xml",
+        "data/product.xml",
         "views/bolt_views.xml",
         "views/policy_views.xml",
         "views/spec_views.xml",
+        "views/invoice_wizard_views.xml",
         "views/menus.xml",
     ],
     "assets": {

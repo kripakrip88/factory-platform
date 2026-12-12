@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <t t-name="pmk_orders.LineIconField">
+    <span t-if="key"
+          t-attf-class="pmk-pi-badge pmk-pi-badge--sm pmk-pi-badge--{{key}}"
+          t-att-title="title">
+      <t t-call="pmk_orders.PickerIconSvg">
+        <t t-set="icon_key" t-value="key"/>
+      </t>
+    </span>
+  </t>
+</templates>

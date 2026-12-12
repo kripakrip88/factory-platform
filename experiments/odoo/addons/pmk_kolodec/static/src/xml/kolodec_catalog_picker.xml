@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <t t-name="pmk_kolodec.KolodecCatalogPicker">
+    <div class="pmk-kcp" t-ref="root">
+      <!-- Поиск и фильтры по альбомам / группам -->
+      <div class="pmk-kcp__bar">
+        <input type="text" class="pmk-kcp__search"
+               placeholder="Поиск: С1-04, МС-5, МН1, Ду300, ЗО, К1…"
+               t-att-value="state.search"
+               t-on-input="(ev) => this.onSearchInput(ev)"/>
+        <div class="pmk-kcp__tabs">
+          <button type="button"
+                  t-att-class="'pmk-kcp__tab' + (state.activeGroup == 'all' ? ' is-active' : '')"
+                  t-on-click="() => this.setGroup('all')">Все</button>
+          <button type="button"
+                  t-att-class="'pmk-kcp__tab' + (state.activeGroup == 'selected' ? ' is-active' : '')"
+                  t-if="selectedCount > 0"
+                  t-on-click="() => this.setGroup('selected')">
+            Выбранные (<t t-esc="selectedCount"/>)
+          </button>
+          <t t-foreach="state.groups" t-as="g" t-key="g.key">
+            <button type="button"
+                    t-att-class="'pmk-kcp__tab' + (state.activeGroup == g.key ? ' is-active' : '')"
+                    t-on-click="() => this.setGroup(g.key)"
+                    t-esc="g.label"/>
+          </t>
+        </div>
+      </div>
+
+      <!-- Список позиций -->
+      <div class="pmk-kcp__scroll">
+        <div class="pmk-kcp__loading" t-if="state.loading">Загружаю справочник ТПР…</div>
+        <div class="pmk-kcp__empty" t-if="!state.loading and !visibleGroups.length">
+          Ничего не найдено
+        </div>
+
+        <t t-foreach="visibleGroups" t-as="grp" t-key="grp.key">
+          <div class="pmk-kcp__grp-head">
+            <strong t-esc="grp.label"/>
+            <span class="pmk-kcp__grp-alb" t-esc="grp.album"/>
+          </div>
+          <table class="pmk-vg__tbl pmk-kcp__tbl">
+            <thead>
+              <tr>
+                <th class="pmk-kcp__c-mark">Марка</th>
+                <th class="pmk-kcp__c-qty">Кол-во</th>
+                <th class="pmk-kcp__c-desc">Размеры / состав</th>
+                <th class="pmk-kcp__c-num">Масса, кг</th>
+                <th class="pmk-kcp__c-num">Металл, ₽</th>
+                <th class="pmk-kcp__c-price">Цена, ₽</th>
+                <th class="pmk-kcp__c-num">Сумма, ₽</th>
+              </tr>
+            </thead>
+            <tbody>
+              <t t-foreach="grp.items" t-as="item" t-key="item.key">
+                <tr t-att-class="this.itemQty(item) > 0 ? 'pmk-kcp__row--picked' : (item.outside ? 'pmk-kcp__row--out' : '')">
+                  <td class="pmk-kcp__c-mark">
+                    <strong t-esc="item.designation"/>
+                  </td>
+                  <td class="pmk-vg__cell pmk-kcp__c-qty">
+                    <input type="text" inputmode="numeric"
+                           class="pmk-vg__input pmk-vg__input--c pmk-kcp__qty"
+                           placeholder="0"
+                           t-att-value="state.qtyMap[item.key] or ''"
+                           t-on-input="(ev) => this.onQtyInput(item, ev)"
+                           t-on-keydown="(ev) => this.onQtyKeydown(ev)"/>
+                  </td>
+                  <td class="pmk-kcp__c-desc">
+                    <span t-esc="item.dims or item.name"/>
+                    <span class="pmk-kcp__warn" t-if="item.missing"
+                          t-att-title="'Нет цены: ' + item.missing"> · нет цены</span>
+                  </td>
+                  <td class="pmk-vg__calc" t-esc="this.fmt(item.mass_one, 2)"/>
+                  <td class="pmk-vg__calc" t-esc="this.fmt(item.metal_cost, 0)"/>
+                  <td class="pmk-vg__cell">
+                    <input type="text" inputmode="decimal" class="pmk-vg__input"
+                           placeholder="0"
+                           t-att-value="this.itemPriceDisplay(item)"
+                           t-on-input="(ev) => this.onPriceInput(item, ev)"/>
+                  </td>
+                  <td class="pmk-vg__calc fw-medium" t-esc="this.fmt(this.itemTotal(item), 0)"/>
+                </tr>
+              </t>
+            </tbody>
+          </table>
+        </t>
+      </div>
+
+      <!-- Итого -->
+      <div class="pmk-kcp__foot">
+        <div class="pmk-vg__hint">Enter / ↑↓ — переход по количеству · цены считаются по прайсам + наценка %</div>
+        <div class="pmk-vg__totals" t-if="totals.qty">
+          <span>Позиций: <strong t-esc="totals.items"/></span>
+          <span>Шт: <strong t-esc="totals.qty"/></span>
+          <span t-if="totals.massKg">Вес: <strong t-esc="this.fmt(totals.massKg, 1)"/> кг</span>
+          <span t-if="totals.metalCost">Металл: <strong t-esc="this.fmt(totals.metalCost, 0)"/> ₽</span>
+          <span t-if="totals.amount">Итого: <strong t-esc="this.fmt(totals.amount, 0)"/> ₽</span>
+        </div>
+      </div>
+    </div>
+  </t>
+</templates>

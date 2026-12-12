@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <t t-name="pmk_orders.VentBatchGrid">
+    <div class="pmk-vg" t-ref="root">
+      <table class="pmk-vg__tbl">
+        <thead>
+          <tr>
+            <th class="pmk-vg__num">#</th>
+            <th class="pmk-vg__in">Ширина, мм</th>
+            <th class="pmk-vg__in">Длина, мм</th>
+            <th class="pmk-vg__qty">Кол-во</th>
+            <th class="pmk-vg__calc">Зонт, мм</th>
+            <th class="pmk-vg__calc">Лист, м</th>
+            <th class="pmk-vg__calc">Масса, кг</th>
+            <th class="pmk-vg__calc">Металл, ₽</th>
+            <th class="pmk-vg__price">Цена, ₽</th>
+            <th class="pmk-vg__calc">Сумма, ₽</th>
+            <th class="pmk-vg__del"/>
+          </tr>
+        </thead>
+        <tbody>
+          <t t-foreach="state.rows" t-as="row" t-key="row.uid">
+            <tr t-att-class="row.error ? 'pmk-vg__row--err' : ''">
+              <td class="pmk-vg__num" t-esc="row_index + 1"/>
+              <td class="pmk-vg__cell">
+                <input type="text" inputmode="numeric" class="pmk-vg__input"
+                       t-att-data-row="row_index" data-col="width"
+                       t-att-value="row.width" placeholder="500"
+                       t-on-input="(ev) => this.onInput(row_index, 'width', ev)"
+                       t-on-keydown="(ev) => this.onKeydown(row_index, 'width', ev)"
+                       t-on-paste="(ev) => this.onPaste(row_index, 'width', ev)"/>
+              </td>
+              <td class="pmk-vg__cell">
+                <input type="text" inputmode="numeric" class="pmk-vg__input"
+                       t-att-data-row="row_index" data-col="length"
+                       t-att-value="row.length" placeholder="1000"
+                       t-on-input="(ev) => this.onInput(row_index, 'length', ev)"
+                       t-on-keydown="(ev) => this.onKeydown(row_index, 'length', ev)"
+                       t-on-paste="(ev) => this.onPaste(row_index, 'length', ev)"/>
+              </td>
+              <td class="pmk-vg__cell">
+                <input type="text" inputmode="numeric" class="pmk-vg__input pmk-vg__input--c"
+                       t-att-data-row="row_index" data-col="qty"
+                       t-att-value="row.qty" placeholder="1"
+                       t-on-input="(ev) => this.onInput(row_index, 'qty', ev)"
+                       t-on-keydown="(ev) => this.onKeydown(row_index, 'qty', ev)"
+                       t-on-paste="(ev) => this.onPaste(row_index, 'qty', ev)"/>
+              </td>
+              <td class="pmk-vg__calc">
+                <span t-if="row.error" class="text-danger small" t-esc="row.error"/>
+                <span t-else="" t-esc="row.hood_size"/>
+              </td>
+              <td class="pmk-vg__calc" t-esc="this.fmt(row.sheet_1250_m, 2)"/>
+              <td class="pmk-vg__calc" t-esc="this.fmt(row.mass_net_kg, 1)"/>
+              <td class="pmk-vg__calc" t-esc="this.fmt(row.metal_cost, 0)"/>
+              <td class="pmk-vg__cell">
+                <input type="text" inputmode="decimal" class="pmk-vg__input"
+                       t-att-data-row="row_index" data-col="price_unit"
+                       t-att-value="row.price_unit" placeholder="0"
+                       t-on-input="(ev) => this.onInput(row_index, 'price_unit', ev)"
+                       t-on-keydown="(ev) => this.onKeydown(row_index, 'price_unit', ev)"
+                       t-on-paste="(ev) => this.onPaste(row_index, 'price_unit', ev)"/>
+              </td>
+              <td class="pmk-vg__calc fw-medium" t-esc="this.fmt(this.rowTotal(row), 0)"/>
+              <td class="pmk-vg__del">
+                <button type="button" class="pmk-vg__rm" title="Удалить строку"
+                        t-on-click="() => this.removeRow(row_index)">×</button>
+              </td>
+            </tr>
+          </t>
+        </tbody>
+      </table>
+
+      <div class="pmk-vg__foot">
+        <button type="button" class="pmk-vg__add" t-on-click="() => this.addRow()">
+          + Добавить строку
+        </button>
+        <div class="pmk-vg__hint">
+          Стрелки ↑↓←→ · Enter — новая строка · Ctrl+V из Excel
+        </div>
+        <div class="pmk-vg__totals" t-if="totals.qty">
+          <span>Зонтов: <strong t-esc="totals.qty"/> шт</span>
+          <span>Лист: <strong t-esc="this.fmt(totals.sheetM, 2)"/> м</span>
+          <span>Масса: <strong t-esc="this.fmt(totals.massKg, 1)"/> кг</span>
+          <span>Металл: <strong t-esc="this.fmt(totals.metalCost, 0)"/> ₽</span>
+          <span>Итого: <strong t-esc="this.fmt(totals.amount, 0)"/> ₽</span>
+        </div>
+      </div>
+    </div>
+  </t>
+</templates>

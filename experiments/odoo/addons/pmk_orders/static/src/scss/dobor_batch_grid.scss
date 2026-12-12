@@ -1,0 +1,313 @@
+// Сетка быстрого подбора доборных элементов (ДЭ) и пластин в счёт (2026-12-11)
+.o_field_pmk_dobor_batch_grid,
+.o_field_pmk_plate_batch_grid,
+.o_field_pmk_laser_tariff_grid {
+  display: block !important;
+  width: 100% !important;
+}
+
+.pmk-ltg {
+  max-width: 780px;
+
+  th.pmk-ltg__num {
+    width: 130px;
+  }
+
+  th.pmk-ltg__note {
+    text-align: left !important;
+  }
+}
+
+.pmk-pg {
+  th.pmk-pg__chk,
+  td.pmk-pg__chk {
+    width: 28px;
+    text-align: center !important;
+    padding: 0 4px !important;
+
+    input[type="checkbox"] {
+      cursor: pointer;
+      accent-color: var(--pmk-accent, #84a91f);
+    }
+  }
+
+  th.pmk-pg__thick {
+    width: 112px;
+    text-align: left !important;
+  }
+
+  th.pmk-pg__holes {
+    width: 66px;
+    text-align: center !important;
+  }
+
+  th.pmk-vg__qty {
+    width: 60px;
+    text-align: center !important;
+  }
+
+  th.pmk-pg__pierce {
+    width: 52px;
+    text-align: center !important;
+  }
+
+  tr.pmk-pg__row--sel {
+    background: rgba(132, 169, 31, 0.08);
+  }
+
+  .pmk-pg__thick-wrap {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .pmk-pg__select {
+    width: 100%;
+    height: 28px;
+    padding: 0 4px;
+    font-size: 12px;
+    color: var(--pmk-text-strong, #1f242c);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    outline: none;
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--pmk-border, #d8dde3);
+      background: var(--pmk-surface, #fff);
+    }
+
+    &:focus {
+      background: var(--pmk-surface, #fff);
+      border-color: var(--pmk-accent-border, var(--pmk-accent, #84a91f));
+    }
+  }
+
+  .pmk-pg__steel-tag {
+    flex-shrink: 0;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: rgba(132, 169, 31, 0.14);
+    color: var(--pmk-text-strong, #2c3e10);
+  }
+
+  .pmk-pg__bulk {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    margin-bottom: 8px;
+    background: var(--pmk-surface-2, #f6f8f4);
+    border: 1px solid var(--pmk-border, #d8dde3);
+    border-radius: 8px;
+    font-size: 12px;
+  }
+
+  .pmk-pg__bulk-cnt {
+    color: var(--pmk-text-strong, #1f242c);
+    margin-right: 4px;
+  }
+
+  .pmk-pg__bulk-grp {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .pmk-pg__bulk-sel,
+  .pmk-pg__bulk-in {
+    height: 26px;
+    padding: 0 6px;
+    font-size: 12px;
+    border: 1px solid var(--pmk-border, #cfd6de);
+    border-radius: 6px;
+    background: var(--pmk-surface, #fff);
+    color: var(--pmk-text-strong, #1f242c);
+  }
+
+  .pmk-pg__bulk-sel {
+    max-width: 155px;
+  }
+
+  .pmk-pg__bulk-sel--sm {
+    max-width: 120px;
+  }
+
+  .pmk-pg__bulk-in {
+    width: 60px;
+    text-align: center;
+  }
+
+  .pmk-pg__bulk-btn {
+    height: 26px;
+    padding: 0 8px;
+    font-size: 12px;
+    font-weight: 500;
+    border: 1px solid var(--pmk-border, #cfd6de);
+    border-radius: 6px;
+    background: var(--pmk-surface, #fff);
+    color: var(--pmk-text-strong, #1f242c);
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--pmk-accent, #84a91f);
+      background: rgba(132, 169, 31, 0.08);
+    }
+  }
+
+  .pmk-pg__bulk-btn--del {
+    margin-left: auto;
+    color: #b43c3c;
+
+    &:hover {
+      border-color: #d67a7a;
+      background: rgba(180, 60, 60, 0.08);
+    }
+  }
+
+  .pmk-pg__summary {
+    margin-top: 10px;
+    padding: 8px 10px;
+    background: var(--pmk-surface-2, #f7f9f5);
+    border: 1px solid var(--pmk-border, #dce2e8);
+    border-radius: 8px;
+  }
+
+  .pmk-pg__summary-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--pmk-text-muted, #6b7280);
+    margin-bottom: 6px;
+  }
+
+  .pmk-pg__sum-tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+
+    th,
+    td {
+      padding: 4px 6px;
+      text-align: right;
+      border-bottom: 1px solid var(--pmk-border-subtle, #e6ebf0);
+      white-space: nowrap;
+    }
+
+    th {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--pmk-text-muted, #6b7280);
+    }
+
+    .pmk-pg__sum-l {
+      text-align: left;
+    }
+
+    .pmk-pg__sum-rate {
+      margin-left: 6px;
+      font-size: 11px;
+      color: var(--pmk-text-muted, #6b7280);
+    }
+
+    .pmk-pg__sum-warn {
+      margin-left: 6px;
+      font-size: 11px;
+      color: #b07a18;
+    }
+
+    tfoot .pmk-pg__sum-tot td {
+      border-top: 1px solid var(--pmk-border, #cfd6de);
+      border-bottom: none;
+      padding-top: 6px;
+      font-weight: 700;
+      color: var(--pmk-text-strong, #1f242c);
+    }
+  }
+}
+
+.pmk-dg {
+  th.pmk-dg__title {
+    text-align: left !important;
+    min-width: 130px;
+  }
+
+  th.pmk-dg__dev {
+    min-width: 112px;
+  }
+
+  th.pmk-dg__bends {
+    width: 56px;
+    text-align: center !important;
+  }
+
+  th.pmk-dg__len {
+    width: 72px;
+  }
+
+  th.pmk-dg__coat {
+    text-align: left !important;
+    width: 132px;
+  }
+
+  th.pmk-vg__qty {
+    width: 58px;
+    text-align: center !important;
+  }
+
+  th.pmk-vg__price {
+    width: 82px;
+  }
+
+  .pmk-dg__input-l {
+    text-align: left !important;
+  }
+
+  .pmk-dg__select {
+    width: 100%;
+    height: 28px;
+    padding: 0 4px;
+    font-size: 12px;
+    color: var(--pmk-text-strong, #1f242c);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    outline: none;
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--pmk-border, #d8dde3);
+      background: var(--pmk-surface, #fff);
+    }
+
+    &:focus {
+      background: var(--pmk-surface, #fff);
+      border-color: var(--pmk-accent-border, var(--pmk-accent, #84a91f));
+    }
+  }
+
+  td.pmk-dg__err {
+    text-align: left;
+    white-space: normal;
+    line-height: 1.3;
+  }
+}
+
+// Колонка «Раскрой, мм» в таблице доборных элементов (2026-12-12)
+.pmk-dg {
+  th.pmk-dg__cut {
+    width: 102px;
+    text-align: left !important;
+  }
+
+  .pmk-dg__select--cut {
+    min-width: 92px;
+    font-variant-numeric: tabular-nums;
+  }
+}

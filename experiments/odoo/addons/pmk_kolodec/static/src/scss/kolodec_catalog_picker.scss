@@ -1,0 +1,140 @@
+// Каталог металлоизделий колодцев (ТПР) в окне подбора в счёт (2026-12-11)
+.o_field_pmk_kolodec_catalog_picker {
+  display: block !important;
+  width: 100% !important;
+}
+
+.pmk-kcp {
+  .pmk-kcp__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .pmk-kcp__search {
+    width: 240px;
+    height: 30px;
+    padding: 0 10px;
+    font-size: 13px;
+    border: 1px solid var(--pmk-border, #cfd6de);
+    border-radius: 7px;
+    background: var(--pmk-surface, #fff);
+    color: var(--pmk-text-strong, #1f242c);
+    outline: none;
+
+    &:focus {
+      border-color: var(--pmk-accent, #84a91f);
+    }
+  }
+
+  .pmk-kcp__tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .pmk-kcp__tab {
+    height: 26px;
+    padding: 0 9px;
+    font-size: 12px;
+    border: 1px solid var(--pmk-border, #d8dde3);
+    border-radius: 6px;
+    background: var(--pmk-surface, #fff);
+    color: var(--pmk-text-muted, #4b5563);
+    cursor: pointer;
+
+    &.is-active {
+      background: rgba(132, 169, 31, 0.14);
+      border-color: var(--pmk-accent, #84a91f);
+      color: var(--pmk-text-strong, #1f242c);
+      font-weight: 600;
+    }
+  }
+
+  .pmk-kcp__scroll {
+    max-height: 390px;
+    overflow-y: auto;
+    border: 1px solid var(--pmk-border, #dce2e8);
+    border-radius: 8px;
+    padding: 4px 8px 8px;
+    background: var(--pmk-surface, #fff);
+  }
+
+  .pmk-kcp__loading,
+  .pmk-kcp__empty {
+    padding: 20px;
+    text-align: center;
+    color: var(--pmk-text-muted, #6b7280);
+    font-size: 13px;
+  }
+
+  .pmk-kcp__grp-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 8px 4px 4px;
+    font-size: 12px;
+    color: var(--pmk-text-strong, #1f242c);
+  }
+
+  .pmk-kcp__grp-alb {
+    font-size: 11px;
+    color: var(--pmk-text-muted, #6b7280);
+  }
+
+  .pmk-kcp__tbl {
+    margin-bottom: 6px;
+
+    th.pmk-kcp__c-mark,
+    td.pmk-kcp__c-mark {
+      width: 110px;
+      text-align: left !important;
+      padding-left: 6px !important;
+    }
+
+    th.pmk-kcp__c-qty,
+    td.pmk-kcp__c-qty {
+      width: 68px;
+      text-align: center !important;
+    }
+
+    th.pmk-kcp__c-desc,
+    td.pmk-kcp__c-desc {
+      text-align: left !important;
+      font-size: 12px;
+      color: var(--pmk-text-muted, #4b5563);
+    }
+
+    th.pmk-kcp__c-num {
+      width: 82px;
+    }
+
+    th.pmk-kcp__c-price {
+      width: 86px;
+    }
+  }
+
+  tr.pmk-kcp__row--picked {
+    background: rgba(132, 169, 31, 0.1);
+  }
+
+  tr.pmk-kcp__row--out td.pmk-kcp__c-mark {
+    color: var(--pmk-text-muted, #6b7280);
+  }
+
+  .pmk-kcp__warn {
+    font-size: 11px;
+    color: #b07a18;
+  }
+
+  .pmk-kcp__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 8px;
+  }
+}

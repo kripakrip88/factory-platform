@@ -44,6 +44,19 @@
     <field name="inherit_id" ref="sale.view_order_form"/>
     <field name="active" eval="True"/>
     <field name="arch" type="xml">
+      <!-- Кнопка ручной отправки счёта в МойСклад (2026-12-12):
+           при первой отправке МС сам выдаёт следующий свободный номер,
+           при повторной — обновляет строки и цены без смены номера. -->
+      <xpath expr="//header/widget[@name='pmk_deal_doc_menu']" position="after">
+        <button name="action_pmk_send_to_moysklad" type="object"
+                string="В МойСклад" class="btn-secondary" icon="fa-cloud-upload"
+                title="Отправить счёт в МойСклад (МойСклад сам присвоит следующий сквозной номер)"
+                invisible="pmk_ms_id or pmk_is_revision or state == 'cancel'"/>
+        <button name="action_pmk_send_to_moysklad" type="object"
+                string="Обновить в МС" class="btn-secondary" icon="fa-refresh"
+                title="Обновить строки, цены и контрагента в уже выгруженном счёте МоегоСклада"
+                invisible="not pmk_ms_id or not pmk_ms_from_odoo or pmk_is_revision or state == 'cancel'"/>
+      </xpath>
       <!-- Счёт из МоегоСклада «В работе» в Odoo не бывает — расчёт по нему заводится в любом
            статусе, кроме отменённого (Антон 12.10: «сделать по нему внутренний расчёт»). -->
       <xpath expr="//header/button[@name='action_pmk_tech_spec'][1]" position="attributes">
@@ -54,13 +67,19 @@
           <!-- Счёт, сделанный в Odoo (этап 6): как идёт выгрузка в МС — строкой и подробности под ней. -->
           <field name="pmk_ms_from_odoo" invisible="1"/>
           <div class="mb-3" invisible="not pmk_ms_from_odoo">
-            <div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
               <span class="fw-bold">Выгрузка в МойСклад:</span>
-              <field name="pmk_ms_export_state" nolabel="1" class="d-inline ms-1"/>
+              <field name="pmk_ms_export_state" nolabel="1" class="d-inline"/>
               <span invisible="not pmk_ms_export_at"> · </span>
               <field name="pmk_ms_export_at" nolabel="1" class="d-inline" invisible="not pmk_ms_export_at"/>
+              <button name="action_pmk_send_to_moysklad" type="object"
+                      string="Отправить в МойСклад" class="btn btn-secondary btn-sm ms-2"
+                      invisible="pmk_ms_id or pmk_is_revision or state == 'cancel'"/>
+              <button name="action_pmk_send_to_moysklad" type="object"
+                      string="Обновить в МойСклад" class="btn btn-secondary btn-sm ms-2"
+                      invisible="not pmk_ms_id or pmk_is_revision or state == 'cancel'"/>
             </div>
-            <div class="text-muted" invisible="not pmk_ms_export_note">
+            <div class="text-muted mt-1" invisible="not pmk_ms_export_note">
               <field name="pmk_ms_export_note" nolabel="1"/>
             </div>
           </div>

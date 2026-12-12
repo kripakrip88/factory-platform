@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <t t-name="pmk_orders.PlateBatchGrid">
+    <div class="pmk-vg pmk-pg" t-ref="root">
+      <!-- Панель массовой корректировки (видна, когда выбрана ≥ 1 строка) -->
+      <div class="pmk-pg__bulk" t-if="selectedCount > 0">
+        <span class="pmk-pg__bulk-cnt">Выбрано: <strong t-esc="selectedCount"/></span>
+
+        <div class="pmk-pg__bulk-grp">
+          <select class="pmk-pg__bulk-sel" t-on-change="(ev) => this.onBulkSheetChange(ev)">
+            <option value="0" t-att-selected="state.bulkSheetId == 0" t-esc="defaultSheetLabel"/>
+            <t t-foreach="state.sheets" t-as="s" t-key="s.id">
+              <option t-att-value="s.id" t-att-selected="state.bulkSheetId == s.id" t-esc="s.label"/>
+            </t>
+          </select>
+          <button type="button" class="pmk-pg__bulk-btn" t-on-click="() => this.applyBulkSheet()">
+            Применить толщину
+          </button>
+        </div>
+
+        <div class="pmk-pg__bulk-grp">
+          <select class="pmk-pg__bulk-sel pmk-pg__bulk-sel--sm" t-on-change="(ev) => this.onBulkSteelChange(ev)">
+            <option value="" t-att-selected="state.bulkSteel == ''">Сталь из шапки</option>
+            <t t-foreach="state.steels" t-as="st" t-key="st">
+              <option t-att-value="st" t-att-selected="state.bulkSteel == st" t-esc="st"/>
+            </t>
+          </select>
+          <button type="button" class="pmk-pg__bulk-btn" t-on-click="() => this.applyBulkSteel()">
+            Сталь
+          </button>
+        </div>
+
+        <div class="pmk-pg__bulk-grp">
+          <input type="text" inputmode="numeric" class="pmk-pg__bulk-in"
+                 placeholder="Кол-во" t-att-value="state.bulkQty"
+                 t-on-input="(ev) => this.onBulkQtyInput(ev)"/>
+          <button type="button" class="pmk-pg__bulk-btn" t-on-click="() => this.applyBulkQty()">
+            Кол-во
+          </button>
+        </div>
+
+        <button type="button" class="pmk-pg__bulk-btn" title="Сбросить ручные цены и пересчитать по формуле"
+                t-on-click="() => this.resetBulkPrices()">
+          Пересчитать
+        </button>
+        <button type="button" class="pmk-pg__bulk-btn pmk-pg__bulk-btn--del"
+                t-on-click="() => this.deleteSelectedRows()">
+          Удалить
+        </button>
+      </div>
+
+      <table class="pmk-vg__tbl">
+        <thead>
+          <tr>
+            <th class="pmk-pg__chk">
+              <input type="checkbox" title="Выделить все"
+                     t-att-checked="allSelected"
+                     t-on-change="(ev) => this.toggleAll(ev)"/>
+            </th>
+            <th class="pmk-vg__num">#</th>
+            <th class="pmk-vg__in">Ширина</th>
+            <th class="pmk-vg__in">Длина</th>
+            <th class="pmk-pg__thick">Толщина</th>
+            <th class="pmk-pg__holes">Отв.</th>
+            <th class="pmk-vg__qty">Кол-во</th>
+            <th class="pmk-vg__calc">Масса</th>
+            <th class="pmk-vg__calc" t-if="calcMethod == 'cut'">Рез, м</th>
+            <th class="pmk-vg__calc">Металл</th>
+            <th class="pmk-vg__price">Цена, ₽</th>
+            <th class="pmk-vg__calc">Сумма, ₽</th>
+            <th class="pmk-vg__del"/>
+          </tr>
+        </thead>
+        <tbody>
+          <t t-foreach="state.rows" t-as="row" t-key="row.uid">
+            <tr t-att-class="(row.error ? 'pmk-vg__row--err ' : '') + (row.selected ? 'pmk-pg__row--sel' : '')">
+              <td class="pmk-pg__chk">
+                <input type="checkbox"
+                       t-att-checked="row.selected"
+                       t-on-change="(ev) => this.toggleRow(row_index, ev)"/>
+              </td>
+              <td class="pmk-vg__num" t-esc="row_index + 1"/>
+              <td class="pmk-vg__cell">
+                <input type="text" inputmode="numeric" class="pmk-vg__input"
+                       t-att-data-row="row_index" data-col="width"
+                       t-att-value="row.width" placeholder="300"
+                       t-on-input="(ev) => this.onInput(row_index, 'width', ev)"
+                       t-on-keydown="(ev) => this.onKeydown(row_index, 'width', ev)"
+                       t-on-paste="(ev) => this.onPaste(row_index, 'width', ev)"/>
+              </td>
+              <td class="pmk-vg__cell">
+                <input type="text" inputmode="numeric" class="pmk-vg__input"
+                       t-att-data-row="row_index" data-col="length"
+                       t-att-value="row.length" placeholder="400"
+                       t-on-input="(ev) => this.onInput(row_index, 'length', ev)"
+                       t-on-keydown="(ev) => this.onKeydown(row_index, 'length', ev)"
+                       t-on-paste="(ev) => this.onPaste(row_index, 'length', ev)"/>
+              </td>
+              <td class="pmk-vg__cell pmk-pg__thick-cell">
+                <div class="pmk-pg__thick-wrap">
+                  <select class="pmk-dg__select pmk-pg__select"
+                          t-att-title="this.rateTitle(row)"
+                          t-on-change="(ev) => this.onRowSheetChange(row_index, ev)">
+                    <option value="0" t-att-selected="row.sheet_id == 0">из шапки</option>
+                    <t t-foreach="state.sheets" t-as="s" t-key="s.id">
+                      <option t-att-value="s.id" t-att-selected="row.sheet_id == s.id" t-esc="s.label"/>
+                    </t>
+                  </select>
+                  <span class="pmk-pg__steel-tag" t-if="row.steel" t-esc="row.steel"/>
+                </div>
+              </td>
+              <td class="pmk-vg__cell">
+                <input type="text" class="pmk-vg__input pmk-vg__input--c"
+                       t-att-data-row="row_index" data-col="holes_expr"
+                       t-att-value="row.holes_expr" placeholder="4х18"
+                       t-on-input="(ev) => this.onInput(row_index, 'holes_expr', ev)"
+                       t-on-keydown="(ev) => this.onKeydown(row_index, 'holes_expr', ev)"
+                       t-on-paste="(ev) => this.onPaste(row_index, 'holes_expr', ev)"/>
+              </td>
+              <td class="pmk-vg__cell">
+                <input type="text" inputmode="numeric" class="pmk-vg__input pmk-vg__input--c"
+                       t-att-data-row="row_index" data-col="qty"
+                       t-att-value="row.qty" placeholder="1"
+                       t-on-input="(ev) => this.onInput(row_index, 'qty', ev)"
+                       t-on-keydown="(ev) => this.onKeydown(row_index, 'qty', ev)"
+                       t-on-paste="(ev) => this.onPaste(row_index, 'qty', ev)"/>
+              </td>
+              <td class="pmk-vg__calc" t-esc="this.fmt(row.mass_one, 2)"/>
+              <td class="pmk-vg__calc" t-if="calcMethod == 'cut'" t-esc="this.fmt(row.cut_m, 2)"/>
+              <td class="pmk-vg__calc" t-esc="this.fmt(row.metal_cost, 0)"/>
+              <td class="pmk-vg__cell">
+                <input type="text" inputmode="decimal" class="pmk-vg__input"
+                       t-att-data-row="row_index" data-col="price_unit"
+                       t-att-value="row.price_unit" placeholder="0"
+                       t-att-title="this.rateTitle(row)"
+                       t-on-input="(ev) => this.onInput(row_index, 'price_unit', ev)"
+                       t-on-keydown="(ev) => this.onKeydown(row_index, 'price_unit', ev)"
+                       t-on-paste="(ev) => this.onPaste(row_index, 'price_unit', ev)"/>
+              </td>
+              <td class="pmk-vg__calc fw-medium" t-esc="this.fmt(this.rowTotal(row), 0)"/>
+              <td class="pmk-vg__del">
+                <button type="button" class="pmk-vg__rm" title="Удалить строку"
+                        t-on-click="() => this.removeRow(row_index)">×</button>
+              </td>
+            </tr>
+          </t>
+        </tbody>
+      </table>
+
+      <div class="pmk-vg__foot">
+        <button type="button" class="pmk-vg__add" t-on-click="() => this.addRow()">
+          + Добавить строку
+        </button>
+        <div class="pmk-vg__hint" t-if="calcMethod == 'cut'">
+          Цена = металл × коэф. + рез × тариф + проколы × пробивка · Вставка «300х400х10»
+        </div>
+        <div class="pmk-vg__hint" t-if="calcMethod == 'weight'">
+          Цена = металл (по весу) × коэф. · Вставка «300х400х10»
+        </div>
+      </div>
+
+      <!-- Детальная сводка по каждому листу (толщине) -->
+      <div class="pmk-pg__summary" t-if="summaryBySheet.length > 0">
+        <div class="pmk-pg__summary-title">Сводка по заказу</div>
+        <table class="pmk-pg__sum-tbl">
+          <thead>
+            <tr>
+              <th class="pmk-pg__sum-l">Лист / сталь</th>
+              <th>Шт</th>
+              <th>Площадь, м²</th>
+              <th>Вес, кг</th>
+              <th t-if="calcMethod == 'cut'">Рез, м</th>
+              <th t-if="calcMethod == 'cut'">Проколы</th>
+              <th>Металл, ₽</th>
+              <th t-if="calcMethod == 'cut'">Рез + прок., ₽</th>
+              <th>Итого, ₽</th>
+            </tr>
+          </thead>
+          <tbody>
+            <t t-foreach="summaryBySheet" t-as="g" t-key="g.key">
+              <tr>
+                <td class="pmk-pg__sum-l">
+                  <strong t-esc="g.label"/>
+                  <span class="pmk-pg__sum-rate" t-if="calcMethod == 'cut' and (g.cutRate or g.pierceRate)">
+                    (<t t-esc="g.cutRate"/> ₽/м · <t t-esc="g.pierceRate"/> ₽/пр)
+                  </span>
+                  <span class="pmk-pg__sum-warn" t-if="calcMethod == 'cut' and !g.cutRate and !g.pierceRate">
+                    (тариф не задан)
+                  </span>
+                </td>
+                <td t-esc="g.qty"/>
+                <td t-esc="this.fmt(g.areaM2, 2)"/>
+                <td t-esc="this.fmt(g.massKg, 1)"/>
+                <td t-if="calcMethod == 'cut'" t-esc="this.fmt(g.cutM, 1)"/>
+                <td t-if="calcMethod == 'cut'" t-esc="g.pierces"/>
+                <td t-esc="this.fmt(g.metalCost, 0)"/>
+                <td t-if="calcMethod == 'cut'" t-esc="g.workCost ? this.fmt(g.workCost, 0) : '0'"/>
+                <td class="fw-medium" t-esc="this.fmt(g.amount, 0)"/>
+              </tr>
+            </t>
+          </tbody>
+          <tfoot>
+            <tr class="pmk-pg__sum-tot">
+              <td class="pmk-pg__sum-l">Итого по заказу</td>
+              <td t-esc="totals.qty"/>
+              <td t-esc="this.fmt(totals.areaM2, 2)"/>
+              <td t-esc="this.fmt(totals.massKg, 1)"/>
+              <td t-if="calcMethod == 'cut'" t-esc="this.fmt(totals.cutM, 1)"/>
+              <td t-if="calcMethod == 'cut'" t-esc="totals.pierces"/>
+              <td t-esc="this.fmt(totals.metalCost, 0)"/>
+              <td t-if="calcMethod == 'cut'" t-esc="totals.workCost ? this.fmt(totals.workCost, 0) : '0'"/>
+              <td t-esc="this.fmt(totals.amount, 0)"/>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  </t>
+</templates>

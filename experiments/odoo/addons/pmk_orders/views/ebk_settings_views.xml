@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <record id="view_pmk_ebk_settings_list" model="ir.ui.view">
+    <field name="name">pmk.ebk.settings.list</field>
+    <field name="model">pmk.ebk.settings</field>
+    <field name="arch" type="xml">
+      <list string="Нормативы ЭБК">
+        <field name="name"/>
+        <field name="date_from" options="{'numeric': True}"/>
+        <field name="date_to" options="{'numeric': True}"/>
+        <field name="metal_coef"/>
+        <field name="paint_price_kg"/>
+        <field name="price_vostok_600"/>
+        <field name="price_vostok_600_sng"/>
+        <field name="price_snezhok"/>
+        <field name="active" widget="boolean_toggle"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="view_pmk_ebk_settings_form" model="ir.ui.view">
+    <field name="name">pmk.ebk.settings.form</field>
+    <field name="model">pmk.ebk.settings</field>
+    <field name="arch" type="xml">
+      <form string="Нормативы ЭБК">
+        <header>
+          <button name="action_new_version" type="object" string="Новая версия" class="btn-secondary"/>
+        </header>
+        <sheet>
+          <div class="oe_title">
+            <h1><field name="name"/></h1>
+          </div>
+          <group>
+            <group string="Период действия">
+              <field name="date_from" options="{'numeric': True}"/>
+              <field name="date_to" options="{'numeric': True}"/>
+              <field name="active" widget="boolean_toggle"/>
+            </group>
+            <group string="Общие ставки (от металла)">
+              <field name="metal_coef"/>
+              <field name="paint_price_kg"/>
+              <field name="fallback_metal_price_kg"/>
+            </group>
+          </group>
+          <notebook>
+            <page string="Прайс по комплектам" name="price">
+              <p class="text-muted">
+                Базовые цены за 1 комплект в режиме «По прайсу» (профлист/МЧ, без глухарей).
+                При выборе фальца или галочки глухарей прибавляются доплаты справа.
+              </p>
+              <group>
+                <group string="Ограждения и снегозадержатели">
+                  <field name="price_vostok_600"/>
+                  <field name="price_vostok_600_sng"/>
+                  <field name="price_vostok_1200_sng"/>
+                  <field name="price_snezhok"/>
+                </group>
+                <group string="Мостики, лестницы и доплаты">
+                  <field name="price_pm_1250"/>
+                  <field name="price_pm_1200_og"/>
+                  <field name="price_kl_1860"/>
+                  <field name="price_falts_per_support"/>
+                  <field name="price_glukhar_unit"/>
+                </group>
+              </group>
+            </page>
+            <page string="Металл и метизы" name="metal">
+              <group>
+                <group string="Прокат из справочника металла">
+                  <field name="sheet_15_id" options="{'no_create': True}"/>
+                  <field name="pipe_20x20_15_id" options="{'no_create': True}"/>
+                  <field name="pipe_20x20_2_id" options="{'no_create': True}"/>
+                  <field name="pipe_15x15_15_id" options="{'no_create': True}"/>
+                  <field name="pipe_40x20_2_id" options="{'no_create': True}"/>
+                  <field name="pipe_vgp_20_id" options="{'no_create': True}"/>
+                </group>
+                <group string="Себестоимость метизов, ₽">
+                  <field name="cost_bolt_m6x16_set"/>
+                  <field name="cost_bolt_m8x40_set"/>
+                  <field name="cost_screw_48x16"/>
+                  <field name="cost_screw_42x16"/>
+                  <field name="cost_epdm_4"/>
+                  <field name="cost_epdm_10"/>
+                  <field name="cost_glukhar_8x60"/>
+                  <field name="cost_falts_clamp_set"/>
+                </group>
+              </group>
+            </page>
+            <page string="Нормы расхода листа" name="norms">
+              <group>
+                <group string="Лист г/к 1,5 мм на 1 комплект, м²">
+                  <field name="sheet_sqm_vostok_600"/>
+                  <field name="sheet_sqm_vostok_1200"/>
+                  <field name="sheet_sqm_snezhok"/>
+                  <field name="sheet_sqm_pm_1250"/>
+                  <field name="sheet_sqm_pm_1200_og"/>
+                  <field name="sheet_sqm_kl_1860"/>
+                </group>
+                <group string="Фальцевые крепления">
+                  <field name="falts_clamps_per_support"/>
+                </group>
+              </group>
+            </page>
+            <page string="Заметка" name="note">
+              <field name="note" placeholder="Основание пересмотра нормативов ЭБК..."/>
+            </page>
+          </notebook>
+        </sheet>
+      </form>
+    </field>
+  </record>
+
+  <record id="action_pmk_ebk_settings" model="ir.actions.act_window">
+    <field name="name">Нормативы ЭБК</field>
+    <field name="res_model">pmk.ebk.settings</field>
+    <field name="view_mode">list,form</field>
+  </record>
+
+  <menuitem id="menu_pmk_ebk_settings"
+            name="Нормативы ЭБК"
+            parent="pmk_calc.menu_pmk_calc_reference"
+            action="action_pmk_ebk_settings"
+            sequence="58"/>
+</odoo>

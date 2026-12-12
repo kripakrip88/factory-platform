@@ -35,9 +35,26 @@
     <field name="parent_id" ref="pmk_theme.menu_pmk_production"/>
     <field name="sequence">6</field>
   </record>
+  <!-- Единая «Номенклатура» (2026-12-11): прокат, лист, метизы и ЛКП теперь
+       живут в «Справочники → Номенклатура» вместе с инженерными характеристиками.
+       Здесь остаются только нормативы расчётов (марки стали, покрытия доборки,
+       опоры, ценовая политика, позиции «на разнос»). Дублирующие пункты не
+       удалены, а убраны под pmk_theme.group_pmk_removed. -->
   <record id="pmk_calc.menu_pmk_calc_reference" model="ir.ui.menu">
-    <field name="name">Металл и изделия</field>
+    <field name="name">Нормативы расчётов</field>
     <field name="parent_id" ref="pmk_theme.menu_pmk_people"/>
     <field name="sequence">50</field>
+  </record>
+  <record id="pmk_calc.menu_pmk_calc_profile" model="ir.ui.menu">
+    <field name="group_ids" eval="[Command.set([ref('pmk_theme.group_pmk_removed')])]"/>
+  </record>
+  <record id="pmk_calc.menu_pmk_calc_sheet" model="ir.ui.menu">
+    <field name="group_ids" eval="[Command.set([ref('pmk_theme.group_pmk_removed')])]"/>
+  </record>
+  <record id="pmk_calc.menu_pmk_calc_fastener" model="ir.ui.menu">
+    <field name="group_ids" eval="[Command.set([ref('pmk_theme.group_pmk_removed')])]"/>
+  </record>
+  <record id="pmk_calc.menu_pmk_calc_paint" model="ir.ui.menu">
+    <field name="group_ids" eval="[Command.set([ref('pmk_theme.group_pmk_removed')])]"/>
   </record>
 </odoo>

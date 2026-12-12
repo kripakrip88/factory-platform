@@ -30,7 +30,8 @@ import urllib.parse
 import urllib.request
 from datetime import timedelta
 
-from odoo import api, fields, models
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError
 
 from odoo.addons.pmk_org.tools import regime as rg
 
@@ -53,6 +54,20 @@ UOM_MS = {"units": "шт", "единицы": "шт", "шт": "шт", "kg": "кг
           "m": "м", "м": "м", "m²": "м2", "м²": "м2", "m2": "м2", "м2": "м2"}
 EXPORT_STATES = [("pending", "Ждёт выгрузки"), ("done", "Выгружен"), ("dry", "Вхолостую"),
                  ("error", "Ошибка выгрузки"), ("skip", "Не выгружается: создан до включения")]
+# Подпапки категорий внутри корневой группы товаров «Из Odoo» в МоёмСкладе (2026-12-12)
+MS_SUBFOLDERS = {
+    "vent": "Зонты вентиляционные",
+    "dobor": "Доборные элементы",
+    "plate": "Пластины (лазерная резка)",
+    "fence3d": "3D-забор",
+    "ebk": "Элементы безопасности кровли (ЭБК)",
+    "gutter": "Водосточная система",
+    "bolt": "Фундаментные болты",
+    "zk": "Закладные детали МН",
+    "kolodec": "Изделия колодцев (ТПР)",
+    "service": "Услуги",
+    "metal": "Прочее",
+}
 
 
 class MsWriteError(Exception):
@@ -97,6 +112,97 @@ class SaleOrderMsExport(models.Model):
             self.filtered("pmk_ms_from_odoo")._pmk_ms_queue()
         return res
 
+    # ─── Ручная отправка по кнопке «Отправить в МойСклад» (2026-12-12) ──
+    def action_pmk_send_to_moysklad(self):
+        """Отправить собранный счёт в МойСклад (или обновить уже выгруженный).
+
+        Чтобы нумерация МоегоСклада никогда не сбивалась:
+          • при первой отправке (POST) поле `name` НЕ передаётся — МойСклад сам
+            выдаёт следующий свободный сквозной номер и возвращает его в ответе;
+          • полученный номер тут же прописывается в `sale.order.name` в Odoo;
+          • при повторной отправке (PUT) обновляются строки/цены/клиент, номер прежний.
+        На нейтрализованной тестовой копии (odoo_stage) запись в МС жёстко заблокирована.
+        """
+        self.ensure_one()
+        if self.pmk_is_revision:
+            raise UserError(_("Нельзя отправлять в МойСклад архивную редакцию счёта."))
+        if self.state == "cancel":
+            raise UserError(_("Нельзя отправлять в МойСклад отменённый счёт."))
+        if self.pmk_ms_id and not self.pmk_ms_from_odoo:
+            raise UserError(_("Этот счёт уже пришёл из МоегоСклада — повторная выгрузка не требуется."))
+
+        lines = self.order_line.filtered(lambda l: not l.display_type)
+        if not lines:
+            raise UserError(_("В счёте нет позиций — добавьте изделия перед отправкой в МойСклад."))
+        if not self.partner_id:
+            raise UserError(_("Укажите контрагента перед отправкой в МойСклад."))
+        if not self.pmk_org_id:
+            raise UserError(_("Укажите организацию перед отправкой в МойСклад."))
+
+        Param = self.env["ir.config_parameter"].sudo()
+        is_neutralized = Param.get_param("database.is_neutralized") in ("True", "true", "1")
+        mode = Param.get_param(MODE_PARAM) or "off"
+        token = Param.get_param("pmk_moysklad.token")
+        live = (mode == "live") and not is_neutralized
+
+        # Отмечаем счёт как созданный в Odoo, чтобы синхронизация МС → Odoo не перетёрла его строки.
+        if not self.pmk_ms_from_odoo:
+            super(SaleOrderMsExport, self.sudo()).write({"pmk_ms_from_odoo": True})
+
+        if not live:
+            zero_cnt = len(lines.filtered(lambda l: not (l.price_unit or 0.0)))
+            warn_zero = f" (внимание: {zero_cnt} поз. с ценой 0)" if zero_cnt else ""
+            action_lbl = "обновили бы" if self.pmk_ms_id else "создали бы с автономером МС"
+            reason = "тестовая копия" if is_neutralized else "режим выгрузки не live"
+            msg = (
+                f"Вхолостую ({reason}, в боевой МойСклад не записано): {action_lbl}, "
+                f"{len(lines)} поз. на {self.amount_total:,.2f} ₽{warn_zero}."
+            ).replace(",", " ")
+            self.sudo().message_post(body=msg)
+            super(SaleOrderMsExport, self.sudo()).write({
+                "pmk_ms_export_state": "dry",
+                "pmk_ms_export_note": msg[:250],
+            })
+            return {
+                "type": "ir.actions.client",
+                "tag": "display_notification",
+                "params": {
+                    "title": _("Проверка отправки в МойСклад (вхолостую)"),
+                    "message": msg,
+                    "type": "info",
+                    "sticky": False,
+                    "next": {"type": "ir.actions.act_window_close"},
+                },
+            }
+
+        if not token:
+            raise UserError(_("Не задан токен API МоегоСклада (pmk_moysklad.token)."))
+
+        ms = self.env["pmk.moysklad"].sudo()
+        cache = {}
+        was_created = not bool(self.pmk_ms_id)
+        try:
+            self.sudo()._pmk_ms_export_one(ms, "live", cache, auto_number=True)
+        except MsWriteError as exc:
+            super(SaleOrderMsExport, self.sudo()).write({
+                "pmk_ms_export_state": "error",
+                "pmk_ms_export_note": str(exc)[:250],
+            })
+            raise UserError(_("Не удалось отправить счёт в МойСклад: %s") % exc) from exc
+
+        title = _("Счёт № %s создан в МоёмСкладе") % self.name if was_created else _("Счёт № %s обновлён в МоёмСкладе") % self.name
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": title,
+                "message": self.pmk_ms_export_note or "",
+                "type": "success",
+                "sticky": False,
+                "next": {"type": "ir.actions.client", "tag": "soft_reload"},
+            },
+        }
+
     # ─── Крон ───────────────────────────────────────────────────────────
     @api.model
     def _cron_ms_export(self):
@@ -129,14 +235,15 @@ class SaleOrderMsExport(models.Model):
                     "pmk_ms_export_state": "error", "pmk_ms_export_note": str(exc)[:250]})
             ms._ms_commit()
 
-    def _pmk_ms_export_one(self, ms, mode, cache):
+    def _pmk_ms_export_one(self, ms, mode, cache, auto_number=False):
         self.ensure_one()
         dry = mode != "live"
         notes = []
-        body = self._pmk_ms_payload(ms, dry, cache, notes)
+        body = self._pmk_ms_payload(ms, dry, cache, notes, auto_number=auto_number)
         if dry:
             text = "Вхолостую (в МС не записано): %s %s «%s», %s строк(и) на %.2f ₽%s" % (
-                "обновили бы" if self.pmk_ms_id else "создали бы", "счёт", body.get("name"),
+                "обновили бы" if self.pmk_ms_id else "создали бы", "счёт",
+                body.get("name") or "(автономер МС)",
                 len(body.get("positions", [])), self.amount_total, ("; " + "; ".join(notes)) if notes else "")
             self.message_post(body=text)
             super(SaleOrderMsExport, self).write({"pmk_ms_export_state": "dry", "pmk_ms_export_note": text[:250]})
@@ -146,7 +253,13 @@ class SaleOrderMsExport(models.Model):
             what = "обновлён"
         else:
             row = ms._ms_write("POST", "entity/invoiceout", body)
-            super(SaleOrderMsExport, self).write({"pmk_ms_id": row["id"], "pmk_ms_updated": row.get("updated")})
+            upd = {"pmk_ms_id": row["id"], "pmk_ms_updated": row.get("updated")}
+            ms_name = (row.get("name") or "").strip()
+            if auto_number and ms_name and ms_name != self.name:
+                old_name = self.name
+                upd["name"] = ms_name
+                notes.insert(0, "присвоен номер МС %s (был %s)" % (ms_name, old_name))
+            super(SaleOrderMsExport, self.with_context(pmk_ms_sync=True)).write(upd)
             what = "создан"
         if body.get("state"):
             super(SaleOrderMsExport, self).write({"pmk_ms_state": STATE_CANCEL if self.state == "cancel"
@@ -157,7 +270,7 @@ class SaleOrderMsExport(models.Model):
                                               "pmk_ms_export_at": fields.Datetime.now()})
 
     # ─── Документ МС ────────────────────────────────────────────────────
-    def _pmk_ms_payload(self, ms, dry, cache, notes):
+    def _pmk_ms_payload(self, ms, dry, cache, notes, auto_number=False):
         self.ensure_one()
         org = self.pmk_org_id
         if not org or not org.pmk_ms_id:
@@ -180,7 +293,11 @@ class SaleOrderMsExport(models.Model):
             name = (line.name or "").strip() or "Позиция"
             if len(name) > 255:
                 long_names.append(name)
-            product = ms._ms_product(name[:255], self._pmk_ms_uom(line), dry, cache, notes)
+            icon_key = getattr(line, "pmk_line_icon_key", None) or "metal"
+            subfolder = MS_SUBFOLDERS.get(icon_key, "Прочее")
+            product = ms._ms_product(
+                name[:255], self._pmk_ms_uom(line), dry, cache, notes, subfolder=subfolder,
+            )
             pos = {"quantity": line.product_uom_qty, "price": round(line.price_unit * 100),
                    "discount": line.discount or 0, "vat": rate, "vatEnabled": bool(rate),
                    "assortment": product}
@@ -192,7 +309,6 @@ class SaleOrderMsExport(models.Model):
         if long_names:
             description += "\nПолные названия строк: " + "; ".join(long_names)
         body = {
-            "name": self.name,
             "moment": (day + timedelta(hours=3)).strftime("%Y-%m-%d %H:%M:%S"),  # МС — московское
             "organization": meta("organization", org.pmk_ms_id),
             "agent": agent,
@@ -201,6 +317,10 @@ class SaleOrderMsExport(models.Model):
             "description": description[:4000],
             "positions": positions,
         }
+        # При первой отправке с автонумерацией МС поле `name` не передаём —
+        # МойСклад сам выдаст следующий свободный номер без конфликтов.
+        if self.pmk_ms_id or not auto_number:
+            body["name"] = self.name
         if state:
             body["state"] = state
         return body
@@ -300,8 +420,57 @@ class PmkMoyskladWrite(models.AbstractModel):
         return uoms[name]
 
     @api.model
-    def _ms_product(self, name, uom, dry, cache, notes):
-        """Товар МС по точному названию; нет — создаём в группе «Из Odoo»."""
+    def _ms_odoo_folder(self, dry, cache):
+        """ID группы товаров «Из Odoo» в МС: из параметра, иначе ищем/создаём автоматически."""
+        if cache.get("odoo_folder"):
+            return cache["odoo_folder"]
+        Param = self.env["ir.config_parameter"].sudo()
+        folder = Param.get_param(FOLDER_PARAM)
+        if not folder:
+            rows = self._ms_get("entity/productfolder", {"filter": "name=%s" % STATE_ODOO, "limit": 1}).get("rows", [])
+            if rows:
+                folder = rows[0]["id"]
+                if not dry:
+                    Param.set_param(FOLDER_PARAM, folder)
+            elif dry:
+                folder = "dry-folder"
+            else:
+                row = self._ms_write("POST", "entity/productfolder", {"name": STATE_ODOO})
+                folder = row["id"]
+                Param.set_param(FOLDER_PARAM, folder)
+        cache["odoo_folder"] = folder
+        return folder
+
+    @api.model
+    def _ms_odoo_subfolder(self, subfolder_name, dry, cache):
+        """ID подпапки категории внутри «Из Odoo»: ищем по имени + родителю или создаём."""
+        root_id = self._ms_odoo_folder(dry, cache)
+        if not subfolder_name:
+            return root_id
+        subs = cache.setdefault("odoo_subfolders", {})
+        if subfolder_name in subs:
+            return subs[subfolder_name]
+        rows = self._ms_get(
+            "entity/productfolder", {"filter": "name=%s" % subfolder_name, "limit": 20},
+        ).get("rows", [])
+        for r in rows:
+            parent_href = ((r.get("productFolder") or {}).get("meta") or {}).get("href") or ""
+            if parent_href.rstrip("/").endswith("/" + str(root_id)):
+                subs[subfolder_name] = r["id"]
+                return r["id"]
+        if dry:
+            subs[subfolder_name] = "dry-sub"
+            return subs[subfolder_name]
+        row = self._ms_write("POST", "entity/productfolder", {
+            "name": subfolder_name,
+            "productFolder": meta("productfolder", root_id),
+        })
+        subs[subfolder_name] = row["id"]
+        return row["id"]
+
+    @api.model
+    def _ms_product(self, name, uom, dry, cache, notes, subfolder=None):
+        """Товар МС по точному названию; нет — создаём в группе «Из Odoo / <Категория>»."""
         products = cache.setdefault("products", {})
         if name in products:
             return products[name]
@@ -311,11 +480,10 @@ class PmkMoyskladWrite(models.AbstractModel):
         if rows:
             products[name] = meta("product", rows[0]["id"])
             return products[name]
-        folder = self.env["ir.config_parameter"].sudo().get_param(FOLDER_PARAM)
-        if not folder:
-            raise MsWriteError("не задана группа товаров «Из Odoo» (pmk_moysklad.odoo_folder_id)")
+        folder = self._ms_odoo_subfolder(subfolder, dry, cache) if subfolder else self._ms_odoo_folder(dry, cache)
+        folder_lbl = "%s / %s" % (STATE_ODOO, subfolder) if subfolder else STATE_ODOO
         if dry:
-            notes.append("новый товар «%s» — завели бы в группе «Из Odoo»" % name[:60])
+            notes.append("новый товар «%s» — завели бы в группе «%s»" % (name[:60], folder_lbl))
             products[name] = meta("product", "dry-new")
             return products[name]
         body = {"name": name, "productFolder": meta("productfolder", folder)}
@@ -323,7 +491,7 @@ class PmkMoyskladWrite(models.AbstractModel):
         if uom_id:
             body["uom"] = meta("uom", uom_id)
         row = self._ms_write("POST", "entity/product", body)
-        notes.append("новый товар «%s»" % name[:60])
+        notes.append("новый товар «%s» (%s)" % (name[:60], folder_lbl))
         products[name] = meta("product", row["id"])
         return products[name]
 

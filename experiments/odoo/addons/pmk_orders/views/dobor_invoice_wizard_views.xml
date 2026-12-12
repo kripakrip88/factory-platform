@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <!-- Подбор доборных элементов: переключатель «Партия (таблица)» / «Один элемент (подробно)» -->
+  <record id="view_pmk_dobor_invoice_wizard_form" model="ir.ui.view">
+    <field name="name">pmk.dobor.invoice.wizard.form</field>
+    <field name="model">pmk.dobor.invoice.wizard</field>
+    <field name="arch" type="xml">
+      <form string="Доборные элементы">
+        <field name="order_id" invisible="1"/>
+        <field name="line_id" invisible="1"/>
+        <field name="currency_id" invisible="1"/>
+
+        <!-- Переключатель режимов в заголовке модалки (при редактировании одной строки скрыт) -->
+        <field name="mode" widget="pmk_modal_mode_switch" nolabel="1" invisible="line_id"/>
+
+        <!-- ── РЕЖИМ 1: ПАРТИЯ (БЫСТРАЯ ТАБЛИЦА) ── -->
+        <div invisible="mode != 'batch'">
+          <div class="pmk-vent-head">
+            <div class="pmk-vent-head__item pmk-vent-head__item--sheet">
+              <label for="sheet_id" string="Металл"/>
+              <field name="sheet_id" options="{'no_create': True, 'no_open': True}"/>
+            </div>
+            <div class="pmk-vent-head__item pmk-vent-head__item--coat">
+              <label for="coating_id" string="Цвет / покрытие"/>
+              <field name="coating_id"
+                     options="{'no_create': True, 'no_open': True}"
+                     placeholder="Цинк или RAL (на всю партию)"/>
+            </div>
+            <div class="pmk-vent-head__item pmk-vent-head__item--sves">
+              <label for="plank_length" string="Длина, мм"/>
+              <field name="plank_length"/>
+            </div>
+            <div class="pmk-vent-head__item pmk-vent-head__item--coef">
+              <label for="markup_coef" string="Коэф."/>
+              <field name="markup_coef" placeholder="напр. 2,0"/>
+            </div>
+            <div class="pmk-vent-head__item pmk-vent-head__item--coef">
+              <label for="bend_price" string="Гиб, ₽"/>
+              <field name="bend_price" placeholder="напр. 50"/>
+            </div>
+          </div>
+
+          <field name="batch_json" widget="pmk_dobor_batch_grid" nolabel="1"/>
+        </div>
+
+        <!-- ── РЕЖИМ 2: ОДИН ЭЛЕМЕНТ (ПОДРОБНО + БЫСТРЫЙ ВВОД + ИСТОРИЯ ПРОДАЖ) ── -->
+        <div invisible="mode != 'single'">
+          <group>
+            <field name="quick_text"
+                   placeholder="Быстрый ввод: отлив 20+150+30 L2000 8017 10шт  или  парапет 350 2500 7024 5шт"/>
+            <field name="parse_error" invisible="not parse_error"
+                   class="text-danger" nolabel="1" colspan="2"/>
+          </group>
+          <group>
+            <group string="Параметры доборного элемента">
+              <field name="title" placeholder="Отлив, Парапет, Конёк…"/>
+              <field name="dev_expr" placeholder="250 или 20+150+30"/>
+              <field name="hems"/>
+              <field name="bends_count"/>
+              <field name="plank_length"/>
+              <field name="sheet_id" options="{'no_create': True, 'no_open': True}"/>
+              <field name="coating_id" options="{'no_create': True, 'no_open': True}"/>
+              <field name="qty"/>
+            </group>
+            <group string="Расчёт и цена">
+              <field name="developed_mm" readonly="1"/>
+              <field name="strips_info" readonly="1"/>
+              <label for="area_one" string="Площадь / масса"/>
+              <div class="pmk-vent-inline pmk-vent-inline--text">
+                <field name="area_one" readonly="1"/>
+                <span class="pmk-vent-unit">м² ·</span>
+                <field name="mass_one" readonly="1"/>
+                <span class="pmk-vent-unit">кг</span>
+              </div>
+              <field name="metal_cost" readonly="1"/>
+              <field name="markup_coef" string="Коэффициент"/>
+              <field name="bend_price"/>
+              <field name="price_unit" class="fw-bold"/>
+              <field name="price_total" readonly="1" class="fw-bold"/>
+            </group>
+          </group>
+          <group>
+            <field name="name" readonly="1"/>
+            <field name="history" readonly="1" invisible="not history"/>
+            <field name="warning" readonly="1" invisible="not warning" class="text-warning"/>
+          </group>
+        </div>
+
+        <footer>
+          <button name="action_add_to_invoice" string="Добавить в счёт"
+                  type="object" class="btn-primary" invisible="line_id"/>
+          <button name="action_add_to_invoice" string="Обновить строку"
+                  type="object" class="btn-primary" invisible="not line_id"/>
+          <button name="action_add_and_next" string="Добавить и ещё элемент"
+                  type="object" class="btn-secondary" invisible="line_id or mode != 'single'"/>
+          <button string="Отмена" class="btn-secondary" special="cancel"/>
+        </footer>
+      </form>
+    </field>
+  </record>
+</odoo>

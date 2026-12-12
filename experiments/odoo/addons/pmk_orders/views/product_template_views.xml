@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <!--
+    Единая «Номенклатура» для продаж и производства (2026-12-11):
+    • Поиск: быстрые фильтры «Изделия и услуги» и «Материалы и сырьё».
+    • Список: колонка «Цена продажи, ₽» у продажных позиций (рядом с закупочной).
+    • Карточка: для продажных позиций (Типовые / Индивидуальные / Услуги)
+      возвращены «Цена продажи» и «Единица», добавлены «Упаковки / ед. хранения»
+      и «Описание для счёта»; пустая вкладка «Покупка» скрыта при purchase_ok=False.
+  -->
+
+  <!-- Поиск Номенклатуры -->
+  <record id="view_product_template_search_pmk_sales_catalog" model="ir.ui.view">
+    <field name="name">product.template.search.pmk.sales.catalog</field>
+    <field name="model">product.template</field>
+    <field name="inherit_id" ref="product.product_template_search_view"/>
+    <field name="priority">105</field>
+    <field name="active" eval="True"/>
+    <field name="arch" type="xml">
+      <xpath expr="//filter[@name='filter_to_sell']" position="before">
+        <filter name="pmk_sales_catalog" string="Изделия и услуги"
+                domain="[('pmk_in_sales_catalog', '=', True)]"/>
+        <filter name="pmk_raw_materials" string="Материалы и сырьё"
+                domain="[('pmk_in_sales_catalog', '=', False)]"/>
+        <separator/>
+      </xpath>
+    </field>
+  </record>
+
+  <!-- Список Номенклатуры: цена продажи для продажных позиций -->
+  <record id="view_product_template_list_pmk_sales_catalog" model="ir.ui.view">
+    <field name="name">product.template.list.pmk.sales.catalog</field>
+    <field name="model">product.template</field>
+    <field name="inherit_id" ref="product.product_template_tree_view"/>
+    <field name="priority">105</field>
+    <field name="active" eval="True"/>
+    <field name="arch" type="xml">
+      <xpath expr="//field[@name='uom_id']" position="after">
+        <field name="pmk_in_sales_catalog" column_invisible="1"/>
+        <field name="list_price" string="Продажа, ₽" optional="show"
+               invisible="not pmk_in_sales_catalog"/>
+      </xpath>
+    </field>
+  </record>
+
+  <!-- Карточка Номенклатуры: цена продажи, единица, упаковки, описание для счёта -->
+  <record id="view_product_template_form_pmk_sales_catalog" model="ir.ui.view">
+    <field name="name">product.template.form.pmk.sales.catalog</field>
+    <field name="model">product.template</field>
+    <field name="inherit_id" ref="product.product_template_only_form_view"/>
+    <field name="priority">105</field>
+    <field name="active" eval="True"/>
+    <field name="arch" type="xml">
+      <xpath expr="//group[@name='group_standard_price']" position="inside">
+        <field name="pmk_in_sales_catalog" invisible="1"/>
+      </xpath>
+      <xpath expr="//label[@for='list_price']" position="attributes">
+        <attribute name="groups"/>
+        <attribute name="invisible">not pmk_in_sales_catalog</attribute>
+      </xpath>
+      <xpath expr="//div[@name='list_price_uom']" position="attributes">
+        <attribute name="groups"/>
+        <attribute name="invisible">not pmk_in_sales_catalog</attribute>
+      </xpath>
+      <xpath expr="//div[@name='list_price_uom']" position="after">
+        <field name="uom_id" string="Единица измерения" widget="many2one_uom"
+               options="{'no_quick_create': True}"
+               invisible="type == 'combo' or not pmk_in_sales_catalog"/>
+        <field name="uom_ids" string="Упаковки / ед." widget="many2many_tags"
+               invisible="type == 'combo'"/>
+        <field name="description_sale" string="Описание для счёта"
+               invisible="not pmk_in_sales_catalog"
+               placeholder="Уточнение, которое автоматически подставится в строку счёта…"/>
+      </xpath>
+      <xpath expr="//page[@name='purchase']" position="attributes">
+        <attribute name="invisible">not purchase_ok</attribute>
+      </xpath>
+    </field>
+  </record>
+  <!-- Снимаем фильтр «Товары» по умолчанию у «Номенклатуры», чтобы в общем
+       списке сразу были видны и «Изделия и услуги» (type=service), и сырьё. -->
+  <record id="stock.product_template_action_product" model="ir.actions.act_window">
+    <field name="context">{'default_is_storable': True, 'search_default_group_by_categ_id': 1}</field>
+  </record>
+</odoo>

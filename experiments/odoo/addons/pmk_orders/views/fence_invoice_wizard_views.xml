@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <!-- Подбор комплектации 3D-забора -->
+  <record id="view_pmk_fence_invoice_wizard_form" model="ir.ui.view">
+    <field name="name">pmk.fence.invoice.wizard.form</field>
+    <field name="model">pmk.fence.invoice.wizard</field>
+    <field name="arch" type="xml">
+      <form string="Комплектация 3D-забора">
+        <field name="order_id" invisible="1"/>
+        <field name="currency_id" invisible="1"/>
+
+        <group>
+          <group string="Ограждение и панели 3D">
+            <field name="perimeter_m"/>
+            <field name="closed_loop"/>
+            <field name="panel_height"/>
+            <field name="panel_width"/>
+            <field name="wire_dia"/>
+            <field name="coating_id" options="{'no_create': True}"/>
+          </group>
+          <group string="Столбы, барьер и проёмы">
+            <field name="mount_type"/>
+            <field name="post_section"/>
+            <field name="fastener_type"/>
+            <field name="barrier_type"/>
+            <field name="sbb_dia" invisible="barrier_type not in ('g_sbb', 'v_sbb')"/>
+            <label for="wicket_qty" string="Калитки (шт × ширина, мм)"/>
+            <div class="pmk-vent-inline pmk-vent-inline--inputs">
+              <field name="wicket_qty" class="pmk-vent-num"/>
+              <span class="pmk-vent-sep">×</span>
+              <field name="wicket_width_mm" class="pmk-vent-num"/>
+            </div>
+            <label for="gate_qty" string="Ворота (шт × ширина, мм)"/>
+            <div class="pmk-vent-inline pmk-vent-inline--inputs">
+              <field name="gate_qty" class="pmk-vent-num"/>
+              <span class="pmk-vent-sep">×</span>
+              <field name="gate_width_mm" class="pmk-vent-num"/>
+            </div>
+            <field name="settings_id" options="{'no_create': True}"/>
+          </group>
+        </group>
+
+        <div class="d-flex align-items-center justify-content-between my-2 small text-muted">
+          <field name="summary_text" readonly="1" nolabel="1"/>
+          <div>
+            <span>Итого: </span>
+            <strong class="text-dark"><field name="amount_total" readonly="1" nolabel="1"/> ₽</strong>
+          </div>
+        </div>
+
+        <field name="line_ids" nolabel="1">
+          <list editable="bottom">
+            <field name="sequence" widget="handle"/>
+            <field name="include" string="✓"/>
+            <field name="name"/>
+            <field name="qty"/>
+            <field name="uom_code"/>
+            <field name="price_unit"/>
+            <field name="price_total" readonly="1"/>
+            <field name="item_key" column_invisible="1"/>
+          </list>
+        </field>
+
+        <footer>
+          <button name="action_add_to_invoice" string="Добавить комплектацию в счёт"
+                  type="object" class="btn-primary"/>
+          <button name="action_open_settings" string="Нормативы 3D"
+                  type="object" class="btn-link"/>
+          <button string="Отмена" class="btn-secondary" special="cancel"/>
+        </footer>
+      </form>
+    </field>
+  </record>
+</odoo>

@@ -313,6 +313,12 @@
       <xpath expr="//field[@name='order_line']" position="attributes">
         <attribute name="readonly">state in ('cancel', 'sent') or locked</attribute>
       </xpath>
+      <xpath expr="//field[@name='order_line']" position="after">
+        <div class="pmk-inv-picker-bar d-print-none"
+             invisible="state in ('cancel', 'sent') or locked or pmk_is_revision">
+          <widget name="pmk_invoice_picker_menu"/>
+        </div>
+      </xpath>
       <!-- Кнопки под строками: «Добавить товар / раздел / заметку» и
            «Каталог» — в «Убранном», вместо них «Добавить услугу». -->
       <xpath expr="//field[@name='order_line']/list/control/create[@name='add_product_control']" position="attributes">
@@ -327,9 +333,12 @@
       <xpath expr="//field[@name='order_line']/list/control/button[@name='action_add_from_catalog']" position="attributes">
         <attribute name="groups">pmk_theme.group_pmk_removed</attribute>
       </xpath>
-      <!-- Корзина — только у услуг: изделие убирают из расчёта (иначе
-           строка пропадала на экране, а сохранение счёта целиком падало). -->
+      <!-- Корзина — только у ручных строк и услуг: изделие из расчёта убирают
+           из расчёта (иначе строка пропадала на экране, а сохранение счёта
+           целиком падало). Кнопки: «Добавить позицию» (изделие из чистого
+           каталога продаж или быстрое создание) и «Добавить услугу» (1 клик). -->
       <xpath expr="//field[@name='order_line']/list/control" position="inside">
+        <create name="pmk_add_position" string="Добавить позицию"/>
         <create name="pmk_add_service" string="Добавить услугу"
                 context="{'pmk_add_service': True}"/>
         <delete invisible="pmk_from_spec"/>
@@ -347,6 +356,7 @@
         <attribute name="groups">pmk_theme.group_pmk_removed</attribute>
       </xpath>
       <xpath expr="//field[@name='order_line']/kanban/control" position="inside">
+        <create name="pmk_add_position" string="Добавить позицию"/>
         <create name="pmk_add_service" string="Добавить услугу"
                 context="{'pmk_add_service': True}"/>
         <delete invisible="pmk_from_spec"/>
@@ -367,23 +377,45 @@
       <!-- Строки списка: изделие из расчёта — только для чтения. -->
       <xpath expr="//field[@name='order_line']/list/field[@name='display_type']" position="after">
         <field name="pmk_from_spec" column_invisible="1"/>
+        <field name="pmk_has_picker" column_invisible="1"/>
       </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='product_id']" position="attributes">
         <attribute name="readonly">not product_updatable or pmk_from_spec</attribute>
+        <attribute name="domain">[('pmk_in_sales_catalog', '=', True)]</attribute>
+        <attribute name="context">{'default_lst_price': price_unit, 'default_uom_id': product_uom_id, 'partner_id': parent.partner_id, 'pmk_sales_quick_create': True}</attribute>
+      </xpath>
+      <xpath expr="//field[@name='order_line']/list/field[@name='product_template_id']" position="before">
+        <field name="pmk_line_icon_key" string="" widget="pmk_line_icon" class="pmk-line-icon-col" readonly="1"/>
       </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='product_template_id']" position="attributes">
+        <attribute name="string">Номенклатура</attribute>
+        <attribute name="placeholder">Найти или создать изделие…</attribute>
         <attribute name="readonly">(id and not product_updatable) or pmk_from_spec</attribute>
-        <attribute name="groups">pmk_theme.group_pmk_removed</attribute>
+        <attribute name="domain">[('pmk_in_sales_catalog', '=', True)]</attribute>
+        <attribute name="context">{'default_list_price': price_unit, 'default_uom_id': product_uom_id, 'partner_id': parent.partner_id, 'pmk_sales_quick_create': True}</attribute>
+      </xpath>
+      <xpath expr="//field[@name='order_line']/list/field[@name='product_template_id']" position="after">
+        <button name="action_pmk_open_line_picker" type="object"
+                icon="fa-calculator" title="Подобрать / пересчитать параметры"
+                class="btn btn-link p-0 px-1 text-muted pmk-line-picker-btn"
+                invisible="not pmk_has_picker or parent.state in ('cancel', 'sent') or parent.locked"/>
       </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='name']" position="attributes">
-        <attribute name="string">Изделие, услуга</attribute>
+        <attribute name="string">Наименование в счёте</attribute>
         <attribute name="readonly">pmk_from_spec</attribute>
       </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='product_uom_qty']" position="attributes">
         <attribute name="readonly">is_downpayment or pmk_from_spec</attribute>
       </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='product_uom_id']" position="attributes">
+        <attribute name="string">Ед.</attribute>
+        <attribute name="groups"/>
+        <attribute name="optional">show</attribute>
+        <attribute name="width">62px</attribute>
         <attribute name="readonly">product_uom_readonly or pmk_from_spec</attribute>
+      </xpath>
+      <xpath expr="//field[@name='order_line']/list/field[@name='price_unit']" position="before">
+        <field name="pmk_price_dot" string="" readonly="1" width="22px" class="pmk-price-dot-col"/>
       </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='price_unit']" position="attributes">
         <attribute name="string">Цена</attribute>
@@ -413,6 +445,8 @@
       </xpath>
       <xpath expr="//field[@name='order_line']/form//field[@name='product_id']" position="attributes">
         <attribute name="readonly">not product_updatable or pmk_from_spec</attribute>
+        <attribute name="domain">[('pmk_in_sales_catalog', '=', True)]</attribute>
+        <attribute name="context">{'default_uom_id': product_uom_id, 'partner_id': parent.partner_id, 'pmk_sales_quick_create': True}</attribute>
       </xpath>
       <xpath expr="//field[@name='order_line']/form//field[@name='product_uom_qty']" position="attributes">
         <attribute name="readonly">pmk_from_spec</attribute>

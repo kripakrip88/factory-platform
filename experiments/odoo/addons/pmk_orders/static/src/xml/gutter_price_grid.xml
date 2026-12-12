@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <t t-name="pmk_orders.GutterPriceGrid">
+    <div class="pmk-vg pmk-gpg" t-ref="root">
+      <!-- Панель мгновенных фильтров по диаметру и источнику -->
+      <div class="pmk-gpg__bar">
+        <div class="pmk-gpg__pills">
+          <t t-foreach="diaFilters" t-as="f" t-key="f.key">
+            <button type="button"
+                    t-attf-class="pmk-gpg__pill {{state.diaFilter == f.key ? 'is-active' : ''}}"
+                    t-on-click="() => this.setDiaFilter(f.key)"
+                    t-esc="f.label"/>
+          </t>
+        </div>
+        <div class="pmk-gpg__pills pmk-gpg__pills--src">
+          <t t-foreach="srcFilters" t-as="sf" t-key="sf.key">
+            <button type="button"
+                    t-attf-class="pmk-gpg__pill {{state.srcFilter == sf.key ? 'is-active' : ''}}"
+                    t-on-click="() => this.setSrcFilter(sf.key)"
+                    t-esc="sf.label"/>
+          </t>
+        </div>
+      </div>
+
+      <div class="pmk-gpg__scroll">
+        <table class="pmk-vg__tbl pmk-gpg__tbl">
+          <thead>
+            <tr>
+              <th class="pmk-gpg__col-name">Позиция</th>
+              <th class="pmk-gpg__col-dia">Ø</th>
+              <th class="pmk-gpg__col-src">Источник</th>
+              <th class="pmk-gpg__col-num">Цинк, ₽</th>
+              <th class="pmk-gpg__col-num">RAL, ₽</th>
+              <th class="pmk-gpg__col-num">Разв., мм</th>
+              <th class="pmk-gpg__col-num">Длина, мм</th>
+              <th class="pmk-gpg__col-num">Работа, ₽</th>
+              <th class="pmk-gpg__col-num">Шт/лист</th>
+            </tr>
+          </thead>
+          <tbody>
+            <t t-foreach="visibleRows" t-as="row" t-key="row.uid">
+              <tr>
+                <td class="pmk-gpg__name" t-esc="row.label"/>
+                <td class="pmk-gpg__dia" t-esc="row.diameter"/>
+                <td class="pmk-gpg__src">
+                  <button type="button"
+                          t-attf-class="pmk-gpg__src-btn {{row.default_source == 'make' ? 'is-make' : 'is-buy'}}"
+                          t-on-click="() => this.toggleSource(row)"
+                          title="Нажмите, чтобы переключить Своё пр-во / Закупка">
+                    <t t-if="row.default_source == 'make'">Своё пр-во</t>
+                    <t t-else="">Закупка</t>
+                  </button>
+                </td>
+                <td class="pmk-vg__cell">
+                  <input type="text" inputmode="decimal" class="pmk-vg__input"
+                         t-att-data-row="row_index" data-col="buy_price_zinc"
+                         t-att-value="row.buy_price_zinc" placeholder="0"
+                         t-on-input="(ev) => this.onInput(row, 'buy_price_zinc', ev)"
+                         t-on-keydown="(ev) => this.onKeydown(row_index, 'buy_price_zinc', ev)"/>
+                </td>
+                <td class="pmk-vg__cell">
+                  <input type="text" inputmode="decimal" class="pmk-vg__input"
+                         t-att-data-row="row_index" data-col="buy_price_ral"
+                         t-att-value="row.buy_price_ral" placeholder="0"
+                         t-on-input="(ev) => this.onInput(row, 'buy_price_ral', ev)"
+                         t-on-keydown="(ev) => this.onKeydown(row_index, 'buy_price_ral', ev)"/>
+                </td>
+                <td t-attf-class="pmk-vg__cell {{row.default_source != 'make' ? 'pmk-gpg__dim' : ''}}">
+                  <input type="text" inputmode="decimal" class="pmk-vg__input"
+                         t-att-data-row="row_index" data-col="blank_width_mm"
+                         t-att-value="row.blank_width_mm" placeholder="—"
+                         t-on-input="(ev) => this.onInput(row, 'blank_width_mm', ev)"
+                         t-on-keydown="(ev) => this.onKeydown(row_index, 'blank_width_mm', ev)"/>
+                </td>
+                <td t-attf-class="pmk-vg__cell {{row.default_source != 'make' ? 'pmk-gpg__dim' : ''}}">
+                  <input type="text" inputmode="decimal" class="pmk-vg__input"
+                         t-att-data-row="row_index" data-col="blank_length_mm"
+                         t-att-value="row.blank_length_mm" placeholder="—"
+                         t-on-input="(ev) => this.onInput(row, 'blank_length_mm', ev)"
+                         t-on-keydown="(ev) => this.onKeydown(row_index, 'blank_length_mm', ev)"/>
+                </td>
+                <td t-attf-class="pmk-vg__cell {{row.default_source != 'make' ? 'pmk-gpg__dim' : ''}}">
+                  <input type="text" inputmode="decimal" class="pmk-vg__input"
+                         t-att-data-row="row_index" data-col="work_cost"
+                         t-att-value="row.work_cost" placeholder="—"
+                         t-on-input="(ev) => this.onInput(row, 'work_cost', ev)"
+                         t-on-keydown="(ev) => this.onKeydown(row_index, 'work_cost', ev)"/>
+                </td>
+                <td t-attf-class="pmk-vg__cell {{row.default_source != 'make' ? 'pmk-gpg__dim' : ''}}">
+                  <input type="text" inputmode="numeric" class="pmk-vg__input"
+                         t-att-data-row="row_index" data-col="batch_sheet_qty"
+                         t-att-value="row.batch_sheet_qty" placeholder="—"
+                         t-on-input="(ev) => this.onInput(row, 'batch_sheet_qty', ev)"
+                         t-on-keydown="(ev) => this.onKeydown(row_index, 'batch_sheet_qty', ev)"/>
+                </td>
+              </tr>
+            </t>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pmk-vg__foot">
+        <div class="pmk-vg__hint">
+          Клик по «Своё пр-во / Закупка» переключает источник · Стрелки ↑↓←→ и Enter — быстрый ввод
+        </div>
+        <div class="pmk-vg__totals">
+          <span>Показано: <strong t-esc="visibleRows.length"/> из <strong t-esc="state.rows.length"/></span>
+        </div>
+      </div>
+    </div>
+  </t>
+</templates>

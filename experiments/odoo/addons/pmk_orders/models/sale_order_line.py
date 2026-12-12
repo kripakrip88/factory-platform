@@ -22,6 +22,8 @@
 и без типа (раздел, заметка) у нашего счёта тоже получает «Услугу» —
 страховка, если кнопку подменят.
 """
+from markupsafe import Markup, escape
+
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
@@ -53,6 +55,153 @@ class SaleOrderLine(models.Model):
         help="Строка выставлена из расчёта: меняют её в расчёте, новая редакция заменит "
              "её заново. Услуги (доставка, монтаж) правятся в счёте, редакция их "
              "переносит.")
+    pmk_has_picker = fields.Boolean(
+        "Есть калькулятор подбора", compute="_compute_pmk_has_picker",
+        help="Точка расширения: для типовых параметрических изделий (болты, закладные, "
+             "опоры…) показывает иконку калькулятора прямо в строке счёта.")
+    pmk_price_status = fields.Selection(
+        [("green", "Полный расчёт"), ("yellow", "Не хватает цен"), ("red", "Без расчёта")],
+        "Статус цены", compute="_compute_pmk_price_status",
+    )
+    pmk_price_dot = fields.Html(
+        "Индикатор цены", compute="_compute_pmk_price_status", sanitize=False,
+    )
+    pmk_line_icon_key = fields.Char(
+        "Тип изделия", compute="_compute_pmk_line_icon_key",
+    )
+
+    @api.depends("display_type", "product_id", "product_template_id", "name")
+    def _compute_pmk_line_icon_key(self):
+        ref = lambda xid: self.env.ref(xid, raise_if_not_found=False)
+        by_tmpl = {}
+        for xid, key in (
+            ("pmk_orders.product_vent_typical", "vent"),
+            ("pmk_orders.product_dobor_typical", "dobor"),
+            ("pmk_orders.product_plate_typical", "plate"),
+            ("pmk_orders.product_fence_typical", "fence3d"),
+            ("pmk_orders.product_ebk_typical", "ebk"),
+            ("pmk_orders.product_gutter_typical", "gutter"),
+            ("pmk_bolt.product_bolt_typical", "bolt"),
+            ("pmk_zakladnye.product_zk_typical", "zk"),
+            ("pmk_kolodec.product_kolodec_typical", "kolodec"),
+            ("pmk_orders.product_extra_service", "service"),
+        ):
+            rec = ref(xid)
+            if rec:
+                by_tmpl[rec.id] = key
+        service_cat = ref("pmk_orders.product_categ_services")
+
+        for line in self:
+            if line.display_type or line.is_downpayment:
+                line.pmk_line_icon_key = False
+                continue
+            tmpl = line.product_template_id or line.product_id.product_tmpl_id
+            key = by_tmpl.get(tmpl.id) if tmpl else None
+            if not key and tmpl and service_cat and tmpl.categ_id == service_cat:
+                key = "service"
+            line.pmk_line_icon_key = key or "metal"
+
+    @api.depends(
+        "display_type", "price_unit", "product_id", "product_template_id",
+        "pmk_from_spec", "pmk_spec_product_id", "pmk_spec_product_id.price_customer_unit",
+        "pmk_spec_product_id.line_ids",
+        "pmk_dobor_line_id", "pmk_dobor_line_id.price_unit", "pmk_dobor_line_id.developed_width",
+        "pmk_vent_line_id", "pmk_vent_line_id.price_unit", "pmk_vent_line_id.spec_json",
+    )
+    def _compute_pmk_price_status(self):
+        service_tmpl = self.env.ref("pmk_orders.product_extra_service", raise_if_not_found=False)
+        service_cat = self.env.ref("pmk_orders.product_categ_services", raise_if_not_found=False)
+        for line in self:
+            if line.display_type or line.is_downpayment:
+                line.pmk_price_status = False
+                line.pmk_price_dot = False
+                continue
+            tmpl = line.product_template_id or line.product_id.product_tmpl_id
+            if not line.pmk_from_spec and tmpl and (
+                (service_tmpl and tmpl == service_tmpl)
+                or (service_cat and tmpl.categ_id == service_cat)
+            ):
+                line.pmk_price_status = False
+                line.pmk_price_dot = False
+                continue
+
+            status = "red"
+            tip = _("Цена без расчёта (вписана вручную)")
+
+            if line.pmk_spec_product_id:
+                p = line.pmk_spec_product_id
+                has_details = bool(p.line_ids)
+                no_price = (p["no_price_count"] if "no_price_count" in p._fields else 0) or 0
+                price = p.price_customer_unit or 0.0
+                if has_details and not no_price and price > 0:
+                    status = "green"
+                    tip = _("Есть полный расчёт по спецификации")
+                elif not has_details and price > 0:
+                    status = "red"
+                    tip = _("Цена указана без спецификации деталей")
+                elif no_price:
+                    status = "yellow"
+                    tip = _("Не хватает цен в спецификации (без цены: %d поз.)") % no_price
+                else:
+                    status = "yellow"
+                    tip = _("Расчёт не окончен — нет конечной цены")
+            elif line.pmk_dobor_line_id:
+                d = line.pmk_dobor_line_id
+                if (d.developed_width or 0.0) > 0 and (d.price_unit or 0.0) > 0:
+                    status = "green"
+                    tip = _("Есть полный расчёт доборки")
+                else:
+                    status = "yellow"
+                    tip = _("Не хватает профиля или цены в расчёте доборки")
+            elif line.pmk_vent_line_id:
+                v = line.pmk_vent_line_id
+                if v.spec_json and (v.price_unit or 0.0) > 0:
+                    status = "green"
+                    tip = _("Есть полный расчёт вентзонта")
+                else:
+                    status = "yellow"
+                    tip = _("Не хватает размеров или цены в расчёте вентзонта")
+
+            line.pmk_price_status = status
+            line.pmk_price_dot = Markup(
+                '<span class="pmk-pdot pmk-pdot--%s" title="%s"></span>'
+            ) % (status, escape(tip))
+
+    def _compute_pmk_has_picker(self):
+        for line in self:
+            line.pmk_has_picker = bool(line.pmk_from_spec and line.order_id.pmk_spec_id)
+
+    def action_pmk_open_line_picker(self):
+        """Открыть калькулятор подбора/пересчёта для текущей строки счёта
+        (или сам расчёт СМ-…, если это обычная металлоконструкция из расчёта)."""
+        self.ensure_one()
+        if self.pmk_from_spec and self.order_id.pmk_spec_id:
+            return self.order_id.action_open_spec()
+        return False
+
+    def _pmk_update_from_picker(self, vals, vent_vals=None, dobor_vals=None):
+        """Обновить строку из окна подбора: если строка ручная — пишем в неё,
+        если из расчёта (pmk_from_spec) — обновляем позицию в расчёте, а черновик
+        счёта обновится сам (без «двух правд»)."""
+        self.ensure_one()
+        if not self.pmk_from_spec:
+            self.write(vals)
+            return
+        if self.pmk_vent_line_id and vent_vals:
+            self.pmk_vent_line_id.write(vent_vals)
+            return
+        if self.pmk_dobor_line_id and dobor_vals:
+            self.pmk_dobor_line_id.write(dobor_vals)
+            return
+        if self.pmk_spec_product_id:
+            prod_vals = {
+                "name": vals.get("name") or self.name,
+                "qty": max(1, int(round(vals.get("product_uom_qty") or self.product_uom_qty or 1))),
+                "price_customer_unit": vals.get("price_unit", self.price_unit),
+            }
+            self.pmk_spec_product_id.write(prod_vals)
+            return
+        self.sudo().with_context(pmk_spec_lines_allowed=True).write(vals)
 
     def _pmk_check_not_snapshot(self, orders=None):
         if freeze_allowed(self.env):

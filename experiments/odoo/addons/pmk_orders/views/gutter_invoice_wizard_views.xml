@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <record id="view_pmk_gutter_invoice_wizard_form" model="ir.ui.view">
+    <field name="name">pmk.gutter.invoice.wizard.form</field>
+    <field name="model">pmk.gutter.invoice.wizard</field>
+    <field name="arch" type="xml">
+      <form string="Водосточная система">
+        <field name="order_id" invisible="1"/>
+        <field name="currency_id" invisible="1"/>
+
+        <!-- Основные параметры: Ø желоба, Ø трубы, цвет, варианты, коэффициенты — строго в 1 строку -->
+        <div class="pmk-vent-head pmk-vent-head--compact" style="flex-wrap: nowrap; gap: 6px;">
+          <div class="pmk-vent-head__item" style="flex: 0 0 76px; min-width: 74px;">
+            <label for="gutter_diameter"/>
+            <field name="gutter_diameter" nolabel="1"/>
+          </div>
+          <div class="pmk-vent-head__item" style="flex: 0 0 76px; min-width: 74px;">
+            <label for="pipe_diameter"/>
+            <field name="pipe_diameter" nolabel="1"/>
+          </div>
+          <div class="pmk-vent-head__item" style="flex: 1 1 125px; min-width: 115px;">
+            <label for="coating_id"/>
+            <field name="coating_id" nolabel="1" options="{'no_create': True, 'no_open': True}"/>
+          </div>
+          <div class="pmk-vent-head__item" style="flex: 0 0 124px; min-width: 118px;">
+            <label for="elbow_type"/>
+            <field name="elbow_type" nolabel="1"/>
+          </div>
+          <div class="pmk-vent-head__item" style="flex: 0 0 132px; min-width: 126px;">
+            <label for="pipe_holder_type"/>
+            <field name="pipe_holder_type" nolabel="1"/>
+          </div>
+          <div class="pmk-vent-head__item" style="flex: 0 0 78px; min-width: 74px;">
+            <label for="buy_coef" string="Коэф. зак."/>
+            <field name="buy_coef" nolabel="1"/>
+          </div>
+          <div class="pmk-vent-head__item" style="flex: 0 0 78px; min-width: 74px;">
+            <label for="make_coef" string="Коэф. пр."/>
+            <field name="make_coef" nolabel="1"/>
+          </div>
+        </div>
+
+        <!-- Быстрый автоподбор по геометрии здания + выбор версии нормативов в 1 строку -->
+        <div class="pmk-vent-head pmk-vent-head--compact px-2 py-2 mb-2 rounded bg-100 border"
+             style="flex-wrap: nowrap; gap: 8px; align-items: flex-end;">
+          <span class="text-muted small fw-semibold text-nowrap pb-1">По кровле:</span>
+          <div class="pmk-vent-head__item" style="flex: 0 0 78px; min-width: 72px;">
+            <label for="eaves_m"/>
+            <field name="eaves_m" nolabel="1"/>
+          </div>
+          <div class="pmk-vent-head__item" style="flex: 0 0 78px; min-width: 72px;">
+            <label for="height_m"/>
+            <field name="height_m" nolabel="1"/>
+          </div>
+          <div class="pmk-vent-head__item" style="flex: 0 0 68px; min-width: 64px;">
+            <label for="downspouts"/>
+            <field name="downspouts" nolabel="1"/>
+          </div>
+          <div class="pmk-vent-head__item" style="flex: 0 0 72px; min-width: 66px;">
+            <label for="corners_qty"/>
+            <field name="corners_qty" nolabel="1"/>
+          </div>
+          <div class="pmk-vent-head__item" style="flex: 0 0 74px; min-width: 68px;">
+            <label for="endcaps_qty"/>
+            <field name="endcaps_qty" nolabel="1"/>
+          </div>
+          <div class="pmk-vent-head__item ms-auto" style="flex: 1 1 175px; min-width: 150px;">
+            <label for="settings_id" string="Нормативы"/>
+            <field name="settings_id" nolabel="1" options="{'no_create': True}"/>
+          </div>
+        </div>
+
+        <!-- Таблица комплектации с переключением Своё пр-во / Закупка и правкой развёртки -->
+        <field name="line_ids" nolabel="1">
+          <list editable="bottom" create="0" delete="0">
+            <field name="sequence" column_invisible="1" force_save="1"/>
+            <field name="item_code" column_invisible="1" force_save="1"/>
+            <field name="batch_sheet_qty" column_invisible="1" force_save="1"/>
+            <field name="name" readonly="1" force_save="1"/>
+            <field name="source_mode" string="Источник"/>
+            <field name="qty" string="Кол-во"/>
+            <field name="blank_width_mm" string="Разв., мм"
+                   readonly="source_mode != 'make'" force_save="1"/>
+            <field name="blank_length_mm" string="Длина, мм"
+                   readonly="source_mode != 'make'" force_save="1"/>
+            <field name="cost_unit" string="Себ./Дил., ₽" readonly="1" force_save="1"/>
+            <field name="price_unit" string="Цена, ₽"/>
+            <field name="price_subtotal" string="Сумма, ₽" readonly="1" sum="Итого"/>
+          </list>
+        </field>
+
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 py-2 px-3 mt-2 rounded bg-100 border">
+          <div>
+            <span class="text-muted small me-2">Позиций:</span>
+            <strong><field name="total_qty" class="oe_inline" readonly="1"/> шт</strong>
+            <span class="text-muted small ms-3 me-2">Закупка Профиль ДВ:</span>
+            <strong><field name="buy_total" class="oe_inline" readonly="1"/> ₽</strong>
+          </div>
+          <div>
+            <span class="text-muted small me-2">Итого клиенту:</span>
+            <strong class="fs-5"><field name="amount_total" class="oe_inline" readonly="1"/> ₽</strong>
+          </div>
+        </div>
+
+        <div class="mt-2 p-2 border rounded">
+          <field name="summary_html" nolabel="1" readonly="1"/>
+        </div>
+
+        <footer>
+          <button name="action_add_to_order" type="object" string="Добавить в счёт" class="btn-primary"/>
+          <button name="action_open_settings" type="object" string="Нормативы и прайс" class="btn-secondary"/>
+          <button string="Отмена" special="cancel" class="btn-secondary"/>
+        </footer>
+      </form>
+    </field>
+  </record>
+</odoo>

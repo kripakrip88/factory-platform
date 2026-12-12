@@ -27,6 +27,8 @@
 Вернуть: убрать строку из EMPTY_HELP или VIEW_MODES и выложить pmk_purchase.
 Таблица — docs/disabled-features.md.
 """
+import ast
+
 from odoo import api, models
 
 from odoo.addons.pmk_theme.models.ir_actions_act_window import hint
@@ -77,4 +79,21 @@ class IrActionsActWindow(models.Model):
             result["views"] = [view for view in result.get("views") or [] if view[1] in modes]
             result["view_mode"] = ",".join(
                 mode for mode in (result.get("view_mode") or "").split(",") if mode in modes)
+        # Единая «Номенклатура» (2026-12-11): снимаем фильтр «Товары» по умолчанию
+        # (search_default_goods), иначе продажные позиции (Типовые / Индивидуальные
+        # изделия, услуги с type='service') не видны в общем списке.
+        if result.get("xml_id") == "stock.product_template_action_product":
+            raw_ctx = result.get("context")
+            if isinstance(raw_ctx, str):
+                try:
+                    parsed = ast.literal_eval(raw_ctx)
+                except Exception:
+                    parsed = None
+                if isinstance(parsed, dict) and "search_default_goods" in parsed:
+                    parsed.pop("search_default_goods", None)
+                    result["context"] = repr(parsed)
+            elif isinstance(raw_ctx, dict) and "search_default_goods" in raw_ctx:
+                ctx = dict(raw_ctx)
+                ctx.pop("search_default_goods", None)
+                result["context"] = ctx
         return result

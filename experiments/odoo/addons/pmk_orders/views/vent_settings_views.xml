@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <!-- Нормативы зонтов вентиляционных (Справочники → Нормативы расчётов) -->
+  <record id="view_pmk_vent_settings_form" model="ir.ui.view">
+    <field name="name">pmk.vent.settings.form</field>
+    <field name="model">pmk.vent.settings</field>
+    <field name="arch" type="xml">
+      <form string="Нормативы зонтов вентиляционных">
+        <header>
+          <button name="action_new_version" type="object" string="Новая версия" class="btn-secondary"/>
+        </header>
+        <sheet>
+          <div class="oe_title">
+            <h1><field name="name" placeholder="Например: Нормативы зонтов (с 01.01.2026)"/></h1>
+          </div>
+          <group>
+            <group string="Период действия">
+              <field name="date_from"/>
+              <field name="date_to"/>
+            </group>
+            <group string="Клёпки и наценка">
+              <field name="klepka_product_id" options="{'no_create': True}"/>
+              <field name="default_markup_coef"/>
+              <field name="active" widget="boolean_toggle"/>
+            </group>
+          </group>
+          <group string="Лапки крепления">
+            <group>
+              <field name="lapka_sheet_id" options="{'no_create': True}"/>
+              <field name="lapka_width_mm"/>
+              <field name="lapka_length_mm"/>
+              <field name="lapka_waste_pct"/>
+            </group>
+            <group>
+              <field name="lapka_area_m2" readonly="1"/>
+              <field name="lapka_mass_kg" readonly="1"/>
+              <field name="lapka_cost" readonly="1" class="fw-bold"/>
+            </group>
+          </group>
+          <field name="note" placeholder="Комментарий к версии (например: перешли на лист 3 мм, длина лапки 400 мм)"/>
+        </sheet>
+      </form>
+    </field>
+  </record>
+
+  <record id="view_pmk_vent_settings_list" model="ir.ui.view">
+    <field name="name">pmk.vent.settings.list</field>
+    <field name="model">pmk.vent.settings</field>
+    <field name="arch" type="xml">
+      <list string="Нормативы зонтов">
+        <field name="name"/>
+        <field name="date_from"/>
+        <field name="date_to"/>
+        <field name="lapka_sheet_id"/>
+        <field name="lapka_width_mm"/>
+        <field name="lapka_length_mm"/>
+        <field name="lapka_waste_pct"/>
+        <field name="lapka_cost"/>
+        <field name="default_markup_coef"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="action_pmk_vent_settings" model="ir.actions.act_window">
+    <field name="name">Нормативы зонтов</field>
+    <field name="res_model">pmk.vent.settings</field>
+    <field name="view_mode">list,form</field>
+  </record>
+
+  <menuitem id="menu_pmk_vent_settings" name="Нормативы зонтов"
+            parent="pmk_calc.menu_pmk_calc_reference"
+            action="action_pmk_vent_settings" sequence="55"/>
+</odoo>

@@ -1,0 +1,93 @@
+// Сетка быстрого подбора закладных МН в счёт (2026-12-11)
+.pmk-zk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-bottom: 10px;
+
+  .pmk-zk-head__tip {
+    font-size: 12.5px;
+    color: var(--pmk-text-muted, #6b7280);
+  }
+
+  .pmk-zk-head__coef {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    > label {
+      margin: 0;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--pmk-label, #5c6370);
+      white-space: nowrap;
+    }
+
+    .o_field_widget {
+      width: 84px !important;
+      margin: 0 !important;
+    }
+  }
+}
+
+.pmk-zk-ig {
+  th.pmk-zk-ig__mark,
+  th.pmk-zk-ig__info {
+    text-align: left !important;
+  }
+
+  th.pmk-zk-ig__mark {
+    min-width: 190px;
+  }
+
+  th.pmk-vg__qty {
+    width: 68px;
+    text-align: center !important;
+  }
+
+  th.pmk-zk-ig__uom,
+  td.pmk-zk-ig__uom {
+    width: 58px;
+    text-align: center !important;
+    white-space: nowrap;
+  }
+
+  td.pmk-zk-ig__err {
+    text-align: left;
+    white-space: normal;
+    line-height: 1.3;
+  }
+
+  th.pmk-vg__price {
+    width: 96px;
+  }
+
+  td.pmk-zk-ig__info {
+    text-align: left;
+    color: var(--pmk-text-muted, #5c6370);
+    font-size: 12.5px;
+    white-space: nowrap;
+    max-width: 185px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pmk-zk-ig__input-l {
+    text-align: left !important;
+  }
+
+  .pmk-zk-ig__miss {
+    color: #d97706;
+    font-weight: 600;
+    margin-left: 2px;
+  }
+}
+
+.pmk-zk-comp {
+  white-space: pre-line;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--pmk-text-muted, #4b5563);
+}

@@ -1227,10 +1227,47 @@ $pmk-nav-tones: (
     }
   }
 
+  header.o_navbar {
+    position: relative;
+
+    // Мягкая дымка-градиент под плавающей шапкой (2026-12-12):
+    // только в карточках документов (формах), чтобы лист плавно уходил под шапку;
+    // в списках и канбане отключаем, чтобы не засвечивать кнопку «Создать» и заголовок.
+    &::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 100%;
+      height: 12px;
+      pointer-events: none;
+      z-index: 20;
+      background: linear-gradient(
+        to bottom,
+        var(--pmk-nav-page, #f3f3f3) 0%,
+        rgba(243, 243, 243, 0.65) 45%,
+        rgba(243, 243, 243, 0) 100%
+      );
+    }
+  }
+
+  body:has(.o_list_view, .o_kanban_view, .o_pivot_view, .o_graph_view, .o_calendar_view) header.o_navbar::after {
+    display: none;
+  }
+
+  body.o_nexus_dark header.o_navbar::after {
+    background: linear-gradient(
+      to bottom,
+      var(--pmk-bg, #1f2227) 0%,
+      rgba(31, 34, 39, 0.65) 45%,
+      rgba(31, 34, 39, 0) 100%
+    );
+  }
+
   header.o_navbar .o_main_navbar {
     background: var(--pmk-nav-page, #f3f3f3) !important;
     border-bottom: 0 !important;
-    padding-bottom: 8px;
+    padding-bottom: 4px;
   }
 
   // Адаптивное боковое поле: на ноутбуках (< 1500 px) компактнее (10 px),
