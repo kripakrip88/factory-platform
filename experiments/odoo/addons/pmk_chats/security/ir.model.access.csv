@@ -1,0 +1,11 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_pmk_chat_channel_user,pmk.chat.channel user,model_pmk_chat_channel,base.group_user,1,1,1,0
+access_pmk_chat_channel_manager,pmk.chat.channel manager,model_pmk_chat_channel,pmk_chats.group_chats_manager,1,1,1,1
+access_pmk_chat_thread_user,pmk.chat.thread user,model_pmk_chat_thread,base.group_user,1,1,1,0
+access_pmk_chat_thread_manager,pmk.chat.thread manager,model_pmk_chat_thread,pmk_chats.group_chats_manager,1,1,1,1
+access_pmk_chat_message_user,pmk.chat.message user,model_pmk_chat_message,base.group_user,1,1,1,0
+access_pmk_chat_message_manager,pmk.chat.message manager,model_pmk_chat_message,pmk_chats.group_chats_manager,1,1,1,1
+access_pmk_mail_matrix_bridge_manager,pmk.mail.matrix.bridge manager,model_pmk_mail_matrix_bridge,pmk_chats.group_chats_manager,1,1,1,1
+access_pmk_mail_matrix_bridge_sys,pmk.mail.matrix.bridge system,model_pmk_mail_matrix_bridge,base.group_system,1,1,1,1
+access_pmk_mail_matrix_room_manager,pmk.mail.matrix.room manager,model_pmk_mail_matrix_room,pmk_chats.group_chats_manager,1,1,1,1
+access_pmk_mail_matrix_room_sys,pmk.mail.matrix.room system,model_pmk_mail_matrix_room,base.group_system,1,1,1,1

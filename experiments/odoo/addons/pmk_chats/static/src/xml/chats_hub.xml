@@ -1,0 +1,582 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <t t-name="pmk_chats.Hub">
+    <div class="pmk-ch">
+      <!-- 1. Левая колонка: список диалогов и фильтры -->
+      <aside class="pmk-ch__list">
+        <div class="pmk-ch__list-head">
+          <div class="pmk-ch__title-row">
+            <span class="pmk-ch__title">Чаты</span>
+            <div class="pmk-ch__head-btns">
+              <button type="button" class="pmk-ch__icon-btn" title="Инструкция по подключению мессенджеров"
+                      t-on-click="() => this.openGuide('start')">
+                <i class="fa fa-question-circle"/>
+              </button>
+              <button type="button" class="pmk-ch__icon-btn" title="Обновить входящие"
+                      t-on-click="() => this.manualRefresh()">
+                <i t-attf-class="fa fa-refresh {{state.polling ? 'fa-spin' : ''}}"/>
+              </button>
+              <button type="button" class="pmk-ch__btn-sm" title="Подключить рабочие номера TG / WA / MAX"
+                      t-on-click="() => this.openChannels()">
+                <i class="fa fa-cog me-1"/>Номера (<t t-esc="state.channels.length"/>)
+              </button>
+            </div>
+          </div>
+
+          <input type="text" class="pmk-ch__search" placeholder="Поиск по имени, телефону, клиенту..."
+                 t-att-value="state.search" t-on-input="(ev) => this.onSearchInput(ev)"/>
+
+          <div class="pmk-ch__pills">
+            <button type="button"
+                    t-attf-class="pmk-ch__pill {{state.filterType == 'all' ? 'is-active' : ''}}"
+                    t-on-click="() => this.setFilter('all')">Все</button>
+            <button type="button"
+                    t-attf-class="pmk-ch__pill {{state.filterType == 'unread' ? 'is-active' : ''}}"
+                    t-on-click="() => this.setFilter('unread')">Новые</button>
+            <span class="pmk-ch__sep"/>
+            <button type="button"
+                    t-attf-class="pmk-ch__pill {{state.channelType == 'all' ? 'is-active' : ''}}"
+                    t-on-click="() => this.setChannelType('all')">Все</button>
+            <button type="button" t-translation="off"
+                    t-attf-class="pmk-ch__pill {{state.channelType == 'telegram' ? 'is-active' : ''}}"
+                    t-on-click="() => this.setChannelType('telegram')">TG</button>
+            <button type="button" t-translation="off"
+                    t-attf-class="pmk-ch__pill {{state.channelType == 'whatsapp' ? 'is-active' : ''}}"
+                    t-on-click="() => this.setChannelType('whatsapp')">WA</button>
+            <button type="button" t-translation="off"
+                    t-attf-class="pmk-ch__pill {{state.channelType == 'max' ? 'is-active' : ''}}"
+                    t-on-click="() => this.setChannelType('max')">MAX</button>
+          </div>
+        </div>
+
+        <div class="pmk-ch__threads">
+          <t t-if="!state.threads.length">
+            <div class="pmk-ch__empty-list">
+              <div class="mb-2">Диалогов пока нет</div>
+              <t t-if="!state.channels.length">
+                <button type="button" class="btn btn-primary btn-sm mb-2" t-on-click="() => this.openChannels()">
+                  Подключить рабочий номер
+                </button>
+              </t>
+              <t t-else="">
+                <div class="small text-muted mb-2">Как только клиент напишет на подключённый номер — диалог появится здесь.</div>
+              </t>
+              <div>
+                <button type="button" class="pmk-ch__link-btn" t-on-click="() => this.openGuide('start')">
+                  <i class="fa fa-book me-1"/>Инструкция по подключению
+                </button>
+              </div>
+            </div>
+          </t>
+
+          <t t-foreach="state.threads" t-as="th" t-key="th.id">
+            <div t-attf-class="pmk-ch__thread {{state.activeThreadId == th.id ? 'is-active' : ''}}"
+                 t-on-click="() => this.openThread(th.id)"
+                 t-on-contextmenu.prevent="(ev) => this.openThreadMenu(ev, th)">
+              <div class="pmk-ch__av-wrap">
+                <t t-if="th.avatar_url">
+                  <img class="pmk-ch__av" t-att-src="th.avatar_url" t-att-alt="th.peer_name"/>
+                </t>
+                <t t-else="">
+                  <div class="pmk-ch__av pmk-ch__av--init" t-attf-style="background: {{th.avatar_color}}"
+                       t-esc="th.initials"/>
+                </t>
+                <span t-attf-class="pmk-ch__av-dot pmk-ch__av-dot--{{th.channel_type}}">
+                  <t t-if="th.channel_type == 'telegram'">T</t>
+                  <t t-elif="th.channel_type == 'whatsapp'">W</t>
+                  <t t-elif="th.channel_type == 'max'">M</t>
+                  <t t-else="">Ч</t>
+                </span>
+              </div>
+              <div class="pmk-ch__thread-body">
+                <div class="pmk-ch__thread-top">
+                  <span class="pmk-ch__peer" t-esc="th.partner_name or th.peer_name"/>
+                  <span class="pmk-ch__time" t-esc="fmtTime(th.last_message_at)"/>
+                </div>
+                <div class="pmk-ch__thread-sub">
+                  <span class="pmk-ch__preview" t-esc="th.last_message_preview or th.peer_phone"/>
+                  <span t-if="th.unread_count > 0" class="pmk-ch__unread" t-esc="th.unread_count"/>
+                </div>
+                <div class="pmk-ch__thread-meta">
+                  <span t-esc="th.channel_name"/>
+                  <t t-if="th.lead_count > 0">
+                    · <span class="pmk-ch__has-lead">Сделок: <t t-esc="th.lead_count"/></span>
+                  </t>
+                  <t t-if="th.is_shared_for_me">
+                    · <span class="pmk-ch__shared-tag" title="Вам открыт доступ к просмотру"><i class="fa fa-eye me-1"/>Доступ</span>
+                  </t>
+                  <t t-elif="th.shared_count > 0">
+                    · <span class="pmk-ch__shared-tag" title="Открыт доступ коллегам"><i class="fa fa-users me-1"/><t t-esc="th.shared_count"/></span>
+                  </t>
+                </div>
+              </div>
+            </div>
+          </t>
+        </div>
+      </aside>
+
+      <!-- 2. Центр: переписка и строка отправки -->
+      <section class="pmk-ch__main">
+        <t t-if="!state.detail">
+          <div class="pmk-ch__placeholder">
+            <i class="fa fa-comments-o fa-3x mb-3 opacity-25"/>
+            <div class="fw-semibold">Выберите диалог слева</div>
+            <div class="small text-muted mt-1">Или подключите рабочий номер Telegram / WhatsApp / MAX кнопкой «Номера»</div>
+            <button type="button" class="btn btn-outline-secondary btn-sm mt-3" t-on-click="() => this.openGuide('start')">
+              <i class="fa fa-book me-1"/>Пошаговая инструкция по подключению
+            </button>
+          </div>
+        </t>
+        <t t-else="">
+          <header class="pmk-ch__chat-head">
+            <div class="d-flex align-items-center gap-2">
+              <div class="pmk-ch__av-wrap">
+                <t t-if="state.detail.avatar_url">
+                  <img class="pmk-ch__av" t-att-src="state.detail.avatar_url" t-att-alt="state.detail.peer_name"/>
+                </t>
+                <t t-else="">
+                  <div class="pmk-ch__av pmk-ch__av--init" t-attf-style="background: {{state.detail.avatar_color}}"
+                       t-esc="state.detail.initials"/>
+                </t>
+                <span t-attf-class="pmk-ch__av-dot pmk-ch__av-dot--{{state.detail.channel_type}}">
+                  <t t-if="state.detail.channel_type == 'telegram'">T</t>
+                  <t t-elif="state.detail.channel_type == 'whatsapp'">W</t>
+                  <t t-elif="state.detail.channel_type == 'max'">M</t>
+                  <t t-else="">Ч</t>
+                </span>
+              </div>
+              <div>
+                <div class="fw-semibold" t-esc="state.detail.peer_name"/>
+                <div class="small text-muted">
+                  <t t-esc="state.detail.channel_name"/>
+                  <t t-if="state.detail.peer_phone"> · <t t-esc="state.detail.peer_phone"/></t>
+                  <t t-if="state.detail.peer_username"> · @<t t-esc="state.detail.peer_username"/></t>
+                </div>
+              </div>
+            </div>
+            <div class="d-flex align-items-center gap-2" t-if="state.detail.can_manage_share">
+              <button type="button" class="pmk-ch__btn-sm" title="Дать доступ к этой переписке инженеру или коллеге"
+                      t-on-click="() => this.openShareModal()">
+                <i class="fa fa-user-plus me-1"/>Доступ
+                <t t-if="state.detail.shared_users.length"> (<t t-esc="state.detail.shared_users.length"/>)</t>
+              </button>
+            </div>
+          </header>
+
+          <div class="pmk-ch__messages">
+            <t t-foreach="state.detail.messages" t-as="msg" t-key="msg.id">
+              <div t-attf-class="pmk-ch__msg pmk-ch__msg--{{msg.direction}}">
+                <!-- Маленькая аватарка клиента слева от входящего сообщения -->
+                <t t-if="msg.direction == 'in'">
+                  <div class="pmk-ch__msg-av" t-att-title="msg.author_name or state.detail.peer_name">
+                    <t t-if="state.detail.avatar_url">
+                      <img t-att-src="state.detail.avatar_url" t-att-alt="state.detail.peer_name"/>
+                    </t>
+                    <t t-else="">
+                      <span class="pmk-ch__msg-av-init" t-attf-style="background: {{state.detail.avatar_color}}"
+                            t-esc="state.detail.initials"/>
+                    </t>
+                  </div>
+                </t>
+
+                <div class="pmk-ch__bubble"
+                     t-on-contextmenu.prevent="(ev) => this.openMsgMenu(ev, msg, null)">
+                  <t t-if="msg.attachments.length">
+                    <div class="pmk-ch__atts">
+                      <t t-foreach="msg.attachments" t-as="att" t-key="att.id">
+                        <t t-if="att.is_image">
+                          <a t-att-href="att.url" target="_blank" class="pmk-ch__att-img"
+                             t-on-contextmenu.prevent.stop="(ev) => this.openMsgMenu(ev, msg, att)">
+                            <img t-att-src="att.url" t-att-alt="att.name"/>
+                          </a>
+                        </t>
+                        <t t-else="">
+                          <a t-att-href="att.download_url" target="_blank" class="pmk-ch__att-file"
+                             t-on-contextmenu.prevent.stop="(ev) => this.openMsgMenu(ev, msg, att)">
+                            <i class="fa fa-paperclip me-1"/>
+                            <span t-esc="att.name"/>
+                          </a>
+                        </t>
+                      </t>
+                    </div>
+                  </t>
+                  <div t-if="msg.body" class="pmk-ch__text" t-esc="msg.body"/>
+                  <div class="pmk-ch__msg-time" t-esc="fmtTime(msg.sent_at)"/>
+                </div>
+
+                <!-- Маленькая аватарка сотрудника справа от исходящего сообщения -->
+                <t t-if="msg.direction == 'out'">
+                  <div class="pmk-ch__msg-av" t-att-title="msg.author_name or state.detail.owner_name">
+                    <t t-if="state.detail.owner_avatar_url">
+                      <img t-att-src="state.detail.owner_avatar_url" t-att-alt="state.detail.owner_name"/>
+                    </t>
+                    <t t-else="">
+                      <span class="pmk-ch__msg-av-init pmk-ch__msg-av-init--out"
+                            t-esc="state.detail.owner_initials"/>
+                    </t>
+                  </div>
+                </t>
+              </div>
+            </t>
+            <div t-ref="msgEnd"/>
+          </div>
+
+          <footer class="pmk-ch__composer">
+            <t t-if="state.detail.can_send">
+              <div t-if="state.pendingFile" class="pmk-ch__pending-file">
+                <i class="fa fa-paperclip me-1"/>
+                <span t-esc="state.pendingFile.name"/>
+                <button type="button" class="pmk-ch__rm-file" t-on-click="() => this.clearPendingFile()">×</button>
+              </div>
+              <div class="pmk-ch__composer-row">
+                <input type="file" t-ref="fileInput" class="d-none" t-on-change="(ev) => this.onFileChange(ev)"/>
+                <button type="button" class="pmk-ch__icon-btn" title="Прикрепить файл / чертёж / счёт"
+                        t-on-click="() => this.pickFile()">
+                  <i class="fa fa-paperclip"/>
+                </button>
+                <textarea class="pmk-ch__input" rows="1" placeholder="Написать сообщение (Enter — отправить)..."
+                          t-att-value="state.draft"
+                          t-on-input="(ev) => this.onDraftInput(ev)"
+                          t-on-keydown="(ev) => this.onDraftKeydown(ev)"/>
+                <button type="button" class="pmk-ch__send-btn" t-att-disabled="state.sending"
+                        t-on-click="() => this.sendMessage()">
+                  <i class="fa fa-paper-plane"/>
+                </button>
+              </div>
+            </t>
+            <t t-else="">
+              <div class="pmk-ch__readonly-bar">
+                <i class="fa fa-eye me-1"/>Режим просмотра — доступ к переписке выдал <strong t-esc="state.detail.owner_name"/>. Вы можете смотреть сообщения и скачивать файлы.
+              </div>
+            </t>
+          </footer>
+        </t>
+      </section>
+
+      <!-- 3. Правая колонка: контрагент, сделки, счета и доступ -->
+      <aside class="pmk-ch__crm">
+        <t t-if="state.detail">
+          <div class="pmk-ch__crm-section">
+            <div class="pmk-ch__crm-label">Действия в ERP</div>
+            <button type="button" class="btn btn-primary w-100 mb-2"
+                    t-att-disabled="state.creatingLead"
+                    t-on-click="() => this.createLead()">
+              <i class="fa fa-plus me-1"/>Создать сделку из чата
+              <t t-if="state.detail.files_count > 0">
+                (<t t-esc="state.detail.files_count"/> ф.)
+              </t>
+            </button>
+          </div>
+
+          <div class="pmk-ch__crm-section">
+            <div class="pmk-ch__crm-label">Контрагент</div>
+            <t t-if="state.detail.partner">
+              <div class="pmk-ch__card pmk-ch__card--click"
+                   t-on-click="() => this.openRecord('res.partner', state.detail.partner.id)">
+                <div class="fw-semibold" t-esc="state.detail.partner.name"/>
+                <div class="small text-muted" t-if="state.detail.partner.vat">
+                  ИНН <t t-esc="state.detail.partner.vat"/>
+                </div>
+                <div class="small text-muted" t-if="state.detail.partner.phone" t-esc="state.detail.partner.phone"/>
+              </div>
+            </t>
+            <t t-else="">
+              <div class="small text-muted">Не привязан (не найден по телефону). При создании сделки создастся новый контакт.</div>
+            </t>
+          </div>
+
+          <div class="pmk-ch__crm-section">
+            <div class="pmk-ch__crm-label">Сделки (<t t-esc="state.detail.leads.length"/>)</div>
+            <t t-if="!state.detail.leads.length">
+              <div class="small text-muted">Сделок пока нет</div>
+            </t>
+            <t t-foreach="state.detail.leads" t-as="ld" t-key="ld.id">
+              <div class="pmk-ch__card">
+                <div class="pmk-ch__card-title" t-on-click="() => this.openRecord('crm.lead', ld.id)"
+                     t-esc="ld.name"/>
+                <div class="d-flex justify-content-between align-items-center mt-1">
+                  <span class="small text-muted" t-esc="ld.stage"/>
+                  <button t-if="state.detail.files_count > 0" type="button" class="pmk-ch__link-btn"
+                          t-on-click="() => this.attachToLead(ld.id)">
+                    + Файлы
+                  </button>
+                </div>
+              </div>
+            </t>
+          </div>
+
+          <div class="pmk-ch__crm-section" t-if="state.detail.orders.length">
+            <div class="pmk-ch__crm-label">Счета (<t t-esc="state.detail.orders.length"/>)</div>
+            <t t-foreach="state.detail.orders" t-as="ord" t-key="ord.id">
+              <div class="pmk-ch__card pmk-ch__card--click"
+                   t-on-click="() => this.openRecord('sale.order', ord.id)">
+                <div class="d-flex justify-content-between">
+                  <span class="fw-semibold">№ <t t-esc="ord.name"/></span>
+                  <span class="fw-semibold" t-esc="fmtMoney(ord.amount_total)"/>
+                </div>
+                <div class="small text-muted" t-esc="ord.date"/>
+              </div>
+            </t>
+          </div>
+
+          <div class="pmk-ch__crm-section">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <div class="pmk-ch__crm-label mb-0">Доступ к переписке</div>
+              <button t-if="state.detail.can_manage_share" type="button" class="pmk-ch__link-btn"
+                      t-on-click="() => this.openShareModal()">
+                Настроить
+              </button>
+            </div>
+            <t t-if="!state.detail.shared_users.length">
+              <div class="small text-muted">Только владелец номера и руководитель</div>
+            </t>
+            <t t-else="">
+              <div class="pmk-ch__shared-list">
+                <t t-foreach="state.detail.shared_users" t-as="su" t-key="su.id">
+                  <span class="pmk-ch__shared-chip">
+                    <img t-att-src="su.avatar_url" t-att-alt="su.name"/>
+                    <span t-esc="su.name"/>
+                  </span>
+                </t>
+              </div>
+            </t>
+          </div>
+        </t>
+      </aside>
+
+      <!-- Контекстное меню (правый клик по сообщению или диалогу) -->
+      <div t-if="state.ctxMenu" class="pmk-ch__ctx"
+           t-attf-style="left: {{state.ctxMenu.x}}px; top: {{state.ctxMenu.y}}px;"
+           t-on-click.stop="">
+        <t t-if="state.ctxMenu.kind == 'msg'">
+          <button t-if="state.ctxMenu.att or (state.ctxMenu.msg.attachments and state.ctxMenu.msg.attachments.length)"
+                  type="button" class="pmk-ch__ctx-item"
+                  t-on-click="() => this.saveMessageFiles(state.ctxMenu.msg, state.ctxMenu.att)">
+            <i class="fa fa-download"/>Сохранить файл
+          </button>
+          <button type="button" class="pmk-ch__ctx-item"
+                  t-on-click="() => this.openForwardModal(state.ctxMenu.msg, state.ctxMenu.att)">
+            <i class="fa fa-share"/>Отправить в другой чат…
+          </button>
+          <div class="pmk-ch__ctx-sep"/>
+          <button type="button" class="pmk-ch__ctx-item"
+                  t-on-click="() => this.openLinkModal('crm.lead', state.ctxMenu.msg, state.ctxMenu.att)">
+            <i class="fa fa-briefcase"/>Привязать к сделке…
+          </button>
+          <button type="button" class="pmk-ch__ctx-item"
+                  t-on-click="() => this.openLinkModal('sale.order', state.ctxMenu.msg, state.ctxMenu.att)">
+            <i class="fa fa-file-text-o"/>Привязать к счёту…
+          </button>
+          <t t-if="state.ctxMenu.msg.body">
+            <div class="pmk-ch__ctx-sep"/>
+            <button type="button" class="pmk-ch__ctx-item"
+                    t-on-click="() => this.copyMessageText(state.ctxMenu.msg)">
+              <i class="fa fa-copy"/>Копировать текст
+            </button>
+          </t>
+        </t>
+        <t t-elif="state.ctxMenu.kind == 'thread'">
+          <button t-if="state.ctxMenu.thread.can_manage_share" type="button" class="pmk-ch__ctx-item"
+                  t-on-click="() => this.openShareModal(state.ctxMenu.thread)">
+            <i class="fa fa-user-plus"/>Дать доступ сотруднику…
+          </button>
+          <button type="button" class="pmk-ch__ctx-item"
+                  t-on-click="() => this.createLead(state.ctxMenu.thread.id)">
+            <i class="fa fa-plus"/>Создать сделку из чата
+          </button>
+          <div class="pmk-ch__ctx-sep"/>
+          <button type="button" class="pmk-ch__ctx-item"
+                  t-on-click="() => this.toggleUnread(state.ctxMenu.thread)">
+            <i class="fa fa-envelope-o"/>
+            <t t-if="state.ctxMenu.thread.unread_count > 0">Отметить прочитанным</t>
+            <t t-else="">Отметить непрочитанным</t>
+          </button>
+        </t>
+      </div>
+
+      <!-- Модалка 1: Дать доступ к диалогу сотрудникам -->
+      <div t-if="state.shareModal" class="pmk-ch__backdrop" t-on-click="() => this.closeShareModal()">
+        <div class="pmk-ch__modal" t-on-click.stop="">
+          <div class="pmk-ch__modal-head">
+            <div>
+              <div class="pmk-ch__modal-title">Доступ к диалогу</div>
+              <div class="small text-muted" t-esc="state.shareModal.peerName"/>
+            </div>
+            <button type="button" class="pmk-ch__modal-x" t-on-click="() => this.closeShareModal()">×</button>
+          </div>
+          <div class="pmk-ch__modal-body">
+            <div class="small text-muted mb-2">
+              Отмеченные сотрудники (например, инженер) увидят этот диалог в «Чатах» и смогут скачивать чертежи и файлы в режиме просмотра.
+            </div>
+            <input type="text" class="pmk-ch__search mb-2" placeholder="Поиск сотрудника..."
+                   t-att-value="state.shareModal.search"
+                   t-on-input="(ev) => this.onShareSearchInput(ev)"/>
+            <div class="pmk-ch__pick-list">
+              <t t-foreach="filteredShareUsers" t-as="u" t-key="u.id">
+                <label class="pmk-ch__pick-row">
+                  <input type="checkbox"
+                         t-att-checked="state.shareModal.selectedIds.includes(u.id)"
+                         t-on-change="() => this.toggleShareUser(u.id)"/>
+                  <img class="pmk-ch__pick-av" t-att-src="u.avatar_url" t-att-alt="u.name"/>
+                  <div class="pmk-ch__pick-info">
+                    <div class="fw-semibold" t-esc="u.name"/>
+                    <div class="small text-muted" t-esc="u.login"/>
+                  </div>
+                </label>
+              </t>
+              <div t-if="!filteredShareUsers.length" class="small text-muted text-center py-3">
+                Сотрудники не найдены
+              </div>
+            </div>
+          </div>
+          <div class="pmk-ch__modal-foot">
+            <button type="button" class="btn btn-light btn-sm" t-on-click="() => this.closeShareModal()">Отмена</button>
+            <button type="button" class="btn btn-primary btn-sm" t-att-disabled="state.shareModal.saving"
+                    t-on-click="() => this.saveShareModal()">
+              Сохранить доступ
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Модалка 2: Привязать сообщение/файл к сделке или счёту -->
+      <div t-if="state.linkModal" class="pmk-ch__backdrop" t-on-click="() => this.closeLinkModal()">
+        <div class="pmk-ch__modal" t-on-click.stop="">
+          <div class="pmk-ch__modal-head">
+            <div class="pmk-ch__modal-title" t-esc="state.linkModal.title"/>
+            <button type="button" class="pmk-ch__modal-x" t-on-click="() => this.closeLinkModal()">×</button>
+          </div>
+          <div class="pmk-ch__modal-body">
+            <input type="text" class="pmk-ch__search mb-2" placeholder="Поиск по номеру, названию или клиенту..."
+                   t-att-value="state.linkModal.query"
+                   t-on-input="(ev) => this.onLinkSearchInput(ev)"/>
+            <div class="pmk-ch__pick-list">
+              <div t-if="state.linkModal.loading" class="small text-muted text-center py-3">Поиск…</div>
+              <t t-else="">
+                <t t-foreach="state.linkModal.items" t-as="it" t-key="it.id">
+                  <button type="button" class="pmk-ch__pick-btn" t-att-disabled="state.linkModal.saving"
+                          t-on-click="() => this.confirmLinkTarget(it)">
+                    <div class="fw-semibold" t-esc="it.name"/>
+                    <div class="small text-muted" t-if="it.sub" t-esc="it.sub"/>
+                  </button>
+                </t>
+                <div t-if="!state.linkModal.items.length" class="small text-muted text-center py-3">
+                  Ничего не найдено
+                </div>
+              </t>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Модалка 3: Переслать файл/сообщение в другой чат -->
+      <div t-if="state.fwdModal" class="pmk-ch__backdrop" t-on-click="() => this.closeForwardModal()">
+        <div class="pmk-ch__modal" t-on-click.stop="">
+          <div class="pmk-ch__modal-head">
+            <div class="pmk-ch__modal-title">Отправить в другой чат</div>
+            <button type="button" class="pmk-ch__modal-x" t-on-click="() => this.closeForwardModal()">×</button>
+          </div>
+          <div class="pmk-ch__modal-body">
+            <input type="text" class="pmk-ch__search mb-2" placeholder="Поиск диалога..."
+                   t-att-value="state.fwdModal.search"
+                   t-on-input="(ev) => this.onForwardSearchInput(ev)"/>
+            <div class="pmk-ch__pick-list">
+              <t t-foreach="forwardTargets" t-as="th" t-key="th.id">
+                <button type="button" class="pmk-ch__pick-btn" t-att-disabled="state.fwdModal.sending"
+                        t-on-click="() => this.confirmForward(th)">
+                  <div class="fw-semibold" t-esc="th.partner_name or th.peer_name"/>
+                  <div class="small text-muted">
+                    <t t-esc="th.channel_name"/>
+                    <t t-if="th.peer_phone"> · <t t-esc="th.peer_phone"/></t>
+                  </div>
+                </button>
+              </t>
+              <div t-if="!forwardTargets.length" class="small text-muted text-center py-3">
+                Диалогов не найдено
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Модалка 4: Пошаговая инструкция по подключению мессенджеров -->
+      <div t-if="state.guideOpen" class="pmk-ch__backdrop" t-on-click="() => this.closeGuide()">
+        <div class="pmk-ch__modal pmk-ch__modal--wide" t-on-click.stop="">
+          <div class="pmk-ch__modal-head">
+            <div>
+              <div class="pmk-ch__modal-title">Инструкция: как подключить мессенджеры</div>
+              <div class="small text-muted">Пошаговая настройка для нового сотрудника ПМК Парк</div>
+            </div>
+            <button type="button" class="pmk-ch__modal-x" t-on-click="() => this.closeGuide()">×</button>
+          </div>
+          <div class="pmk-ch__guide-tabs">
+            <button type="button" t-attf-class="pmk-ch__guide-tab {{state.guideTab == 'start' ? 'is-active' : ''}}"
+                    t-on-click="() => this.setGuideTab('start')">1. Вход</button>
+            <button type="button" t-translation="off"
+                    t-attf-class="pmk-ch__guide-tab {{state.guideTab == 'whatsapp' ? 'is-active' : ''}}"
+                    t-on-click="() => this.setGuideTab('whatsapp')">2. WhatsApp</button>
+            <button type="button" t-translation="off"
+                    t-attf-class="pmk-ch__guide-tab {{state.guideTab == 'max' ? 'is-active' : ''}}"
+                    t-on-click="() => this.setGuideTab('max')">3. MAX</button>
+            <button type="button" t-translation="off"
+                    t-attf-class="pmk-ch__guide-tab {{state.guideTab == 'telegram' ? 'is-active' : ''}}"
+                    t-on-click="() => this.setGuideTab('telegram')">4. Telegram</button>
+            <button type="button" t-attf-class="pmk-ch__guide-tab {{state.guideTab == 'erp' ? 'is-active' : ''}}"
+                    t-on-click="() => this.setGuideTab('erp')">5. Подключение в ERP</button>
+          </div>
+          <div class="pmk-ch__modal-body pmk-ch__guide-body">
+            <t t-if="state.guideTab == 'start'">
+              <p>Все рабочие мессенджеры подключаются через наш корпоративный сервер <code>chat.erppark.ru</code>. После подключения переписки появятся и на телефоне (в приложении <b>Element X</b>), и прямо здесь в ERP.</p>
+              <ol class="pmk-ch__steps">
+                <li>Получите у руководителя свой корпоративный логин (например, <code>@ivan:chat.erppark.ru</code>) и временный пароль.</li>
+                <li>Установите на телефон приложение <b>Element X</b> (App Store / Google Play) или откройте в браузере <a href="https://chat.erppark.ru" target="_blank">chat.erppark.ru</a>.</li>
+                <li>Нажмите «Войти» → «Изменить сервер» → укажите <code>chat.erppark.ru</code> → введите свой логин и пароль.</li>
+                <li>Сразу смените временный пароль на свой личный в настройках аккаунта.</li>
+                <li><b>Совет про «синие галочки»:</b> в Element X откройте <i>Настройки → Конфиденциальность</i> и выключите «Отправлять уведомления о прочтении» — тогда клиенты не увидят отметку о прочтении, пока вы не ответите. В ERP отметки о прочтении не отправляются никогда.</li>
+              </ol>
+            </t>
+
+            <t t-elif="state.guideTab == 'whatsapp'">
+              <ol class="pmk-ch__steps">
+                <li>В <b>Element X</b> (или на <code>chat.erppark.ru</code>) нажмите «Новый чат» и начните диалог с ботом <code>@whatsappbot:chat.erppark.ru</code> (WhatsApp Мост).</li>
+                <li>Отправьте боту команду: <code>login phone</code> (удобнее всего на одном телефоне) или <code>login qr</code> (если сканируете с компьютера).</li>
+                <li>При выборе <code>login phone</code> введите свой рабочий номер WhatsApp в формате <code>+79...</code> — бот пришлёт 8-значный код.</li>
+                <li>Откройте обычный <b>WhatsApp</b> на телефоне → <i>Настройки → Связанные устройства → Привязка устройства → Связать по номеру телефона</i> и введите код от бота.</li>
+                <li>Готово! Все новые чаты WhatsApp начнут автоматически появляться в Element X и в ERP.</li>
+              </ol>
+            </t>
+
+            <t t-elif="state.guideTab == 'max'">
+              <ol class="pmk-ch__steps">
+                <li>В <b>Element X</b> начните личный диалог с ботом <code>@maxbot:chat.erppark.ru</code> (MAX Бот).</li>
+                <li>Отправьте команду: <code>вход +79...</code> (ваш рабочий номер MAX).</li>
+                <li>Когда придёт SMS-код — отправьте боту <code>код 123456</code> (сообщение с кодом удалится автоматически). Если стоит облачный пароль — отправьте <code>пароль ваш_пароль</code>.</li>
+                <li>Новые входящие чаты появятся автоматически. Если нужно подтянуть старые диалоги выборочно — отправьте боту <code>чаты</code>, а затем <code>создать 1, 2</code>.</li>
+              </ol>
+            </t>
+
+            <t t-elif="state.guideTab == 'telegram'">
+              <ol class="pmk-ch__steps">
+                <li>Подключение Telegram работает через корпоративный мост на <code>chat.erppark.ru</code> (активируется администратором после привязки API-ключа Telegram).</li>
+                <li>После активации начните чат с ботом <code>@telegrambot:chat.erppark.ru</code> и отправьте команду <code>login</code>.</li>
+                <li>Введите номер рабочего Telegram и код подтверждения из приложения Telegram — диалоги синхронизируются с Element X и ERP.</li>
+              </ol>
+            </t>
+
+            <t t-elif="state.guideTab == 'erp'">
+              <ol class="pmk-ch__steps">
+                <li>В окне «Чаты» нажмите сверху кнопку <b>«Номера»</b> → <b>«Создать»</b>.</li>
+                <li>Заполните название (например, «Иван — рабочий»), тип канала оставьте <b>Matrix (единый хаб)</b>, укажите адрес <code>https://chat.erppark.ru</code> и свой рабочий номер телефона.</li>
+                <li>Введите логин и пароль от <code>chat.erppark.ru</code> и нажмите кнопку <b>«Войти в Matrix»</b> — пароль сразу сотрётся, сохранится только защищённый токен.</li>
+                <li>Вернитесь в <b>Продажи → Чаты</b>: здесь появятся все ваши диалоги. Правый клик по сообщению позволяет сохранить файл, переслать его в другой чат или привязать к сделке/счёту. Правый клик по диалогу — выдать доступ инженеру.</li>
+              </ol>
+            </t>
+          </div>
+          <div class="pmk-ch__modal-foot">
+            <button type="button" class="btn btn-primary btn-sm" t-on-click="() => this.closeGuide()">Понятно</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </t>
+</templates>

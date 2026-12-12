@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <!-- Менеджер видит только свои закреплённые рабочие номера и их диалоги -->
+  <record id="rule_pmk_chat_channel_own" model="ir.rule">
+    <field name="name">Чаты: каналы — только свои номера</field>
+    <field name="model_id" ref="model_pmk_chat_channel"/>
+    <field name="domain_force">[('user_id', '=', user.id)]</field>
+    <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+  </record>
+  <record id="rule_pmk_chat_channel_all" model="ir.rule">
+    <field name="name">Чаты: каналы — руководитель видит все</field>
+    <field name="model_id" ref="model_pmk_chat_channel"/>
+    <field name="domain_force">[(1, '=', 1)]</field>
+    <field name="groups" eval="[(4, ref('pmk_chats.group_chats_manager')), (4, ref('base.group_system'))]"/>
+  </record>
+
+  <record id="rule_pmk_chat_thread_own" model="ir.rule">
+    <field name="name">Чаты: диалоги — свои номера и выданный доступ</field>
+    <field name="model_id" ref="model_pmk_chat_thread"/>
+    <field name="domain_force">['|', ('user_id', '=', user.id), ('shared_user_ids', 'in', [user.id])]</field>
+    <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+  </record>
+  <record id="rule_pmk_chat_thread_all" model="ir.rule">
+    <field name="name">Чаты: диалоги — руководитель видит все</field>
+    <field name="model_id" ref="model_pmk_chat_thread"/>
+    <field name="domain_force">[(1, '=', 1)]</field>
+    <field name="groups" eval="[(4, ref('pmk_chats.group_chats_manager')), (4, ref('base.group_system'))]"/>
+  </record>
+
+  <record id="rule_pmk_chat_message_own" model="ir.rule">
+    <field name="name">Чаты: сообщения — свои номера и выданный доступ</field>
+    <field name="model_id" ref="model_pmk_chat_message"/>
+    <field name="domain_force">['|', ('channel_id.user_id', '=', user.id), ('thread_id.shared_user_ids', 'in', [user.id])]</field>
+    <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+  </record>
+  <record id="rule_pmk_chat_message_all" model="ir.rule">
+    <field name="name">Чаты: сообщения — руководитель видит все</field>
+    <field name="model_id" ref="model_pmk_chat_message"/>
+    <field name="domain_force">[(1, '=', 1)]</field>
+    <field name="groups" eval="[(4, ref('pmk_chats.group_chats_manager')), (4, ref('base.group_system'))]"/>
+  </record>
+</odoo>
