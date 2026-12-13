@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <!--
+    Цельная карточка контрагента в один документ (без разрыва на 2 блока):
+      • Верхняя строка: ← | Название | [Организация ▾] | (Действующая) | [Сверить по ИНН | Checko.ru | ⚙ ▾ | ↻]
+      • Подзаголовок под названием: полное наименование ЕГРЮЛ чистым текстом.
+      • 3 логичные колонки:
+          1. Реквизиты (ИНН + КПП/ОГРН/ОКПО/Юр. адрес чистым текстом без рамок в покое)
+          2. Контакты (Телефон, Эл. почта, Веб-сайт, плашка Все контакты Checko.ru)
+          3. Работа с клиентом (Менеджер, Условия оплаты, Теги, Фактический адрес)
+      • Нижняя часть на всю ширину той же карточки: Контактные лица → Банковские счета.
+  -->
+  <record id="view_partner_form_pmk_redesign" model="ir.ui.view">
+    <field name="name">res.partner.form.pmk.redesign</field>
+    <field name="model">res.partner</field>
+    <field name="inherit_id" ref="base.view_partner_form"/>
+    <field name="priority">995</field>
+    <field name="active">True</field>
+    <field name="arch" type="xml">
+
+      <!-- 1. Инлайн-шапка, класс карточки и запрет дублирования (чтобы не плодить дубли по ИНН) -->
+      <xpath expr="/form" position="attributes">
+        <attribute name="class" add="o_pmk_header_up o_pmk_head_a pmk-doc-form o_pmk_partner_form" separator=" "/>
+        <attribute name="duplicate">false</attribute>
+      </xpath>
+
+      <!-- Кнопки в <header> формируют правую капсулу в инлайн-шапке -->
+      <xpath expr="/form/sheet" position="before">
+        <header>
+          <button name="action_pmk_fill_by_inn" type="object"
+                  string="Заполнить по ИНН" class="btn-primary o_pmk_keep"
+                  invisible="pmk_legal_name or kpp or ogrn"/>
+          <button name="action_pmk_check_by_inn" type="object"
+                  string="Сверить по ИНН" class="btn-secondary o_pmk_keep"
+                  invisible="not (pmk_legal_name or kpp or ogrn)"/>
+          <button name="action_pmk_checko_contacts" type="object"
+                  string="Checko.ru" class="btn-secondary o_pmk_keep"/>
+        </header>
+      </xpath>
+
+      <!-- 2. Собираем ВСЮ карточку внутри единого .pmk-doc-top -->
+      <xpath expr="//div[@name='pmk_doc_top']" position="replace" mode="inner">
+        <field name="avatar_128" invisible="1"/>
+
+        <!-- Строка заголовка (прямой .oe_title для инлайн-шапки form_head.js) -->
+        <div class="oe_title pmk-partner-title">
+          <div class="pmk-partner-head-left">
+            <h1 class="pmk-partner-h1">
+              <field name="name" id="company" class="text-break" placeholder="Название организации…"
+                     invisible="not is_company" required="type == 'contact'"/>
+              <field name="name" id="individual" class="text-break" placeholder="ФИО контрагента…"
+                     invisible="is_company" required="type == 'contact'"/>
+            </h1>
+            <span class="pmk-partner-status" invisible="not pmk_dadata_status">
+              <field name="pmk_dadata_status" nolabel="1" readonly="1"/>
+            </span>
+          </div>
+          <div class="pmk-partner-type">
+            <field name="company_type" nolabel="1"/>
+          </div>
+        </div>
+
+        <!-- Полное наименование из ЕГРЮЛ сразу под названием — мелкой припиской без лишней высоты -->
+        <div class="pmk-partner-legal-sub" invisible="not pmk_legal_name">
+          <field name="pmk_legal_name" nolabel="1" readonly="1"/>
+        </div>
+
+        <!-- 3 логичные колонки -->
+        <div class="pmk-partner-cols">
+          <!-- Колонка 1: Реквизиты (ЕГРЮЛ) -->
+          <div class="pmk-pcol">
+            <div class="pmk-pcol-head">Реквизиты</div>
+
+            <div class="pmk-pf">
+              <label for="vat" string="ИНН"/>
+              <div name="pmk_slot_inn"/>
+            </div>
+
+            <div class="pmk-pf-pair">
+              <div class="pmk-pf pmk-pf--plain">
+                <label for="kpp" string="КПП"/>
+                <div name="pmk_slot_kpp"/>
+              </div>
+              <div class="pmk-pf pmk-pf--plain">
+                <label for="ogrn" string="ОГРН"/>
+                <div name="pmk_slot_ogrn"/>
+              </div>
+            </div>
+
+            <div class="pmk-pf pmk-pf--plain" invisible="not okpo">
+              <label for="okpo" string="ОКПО"/>
+              <div name="pmk_slot_okpo"/>
+            </div>
+
+            <div class="pmk-pf pmk-pf--plain">
+              <label for="pmk_legal_address" string="Юридический адрес"/>
+              <div name="pmk_slot_legal_addr"/>
+            </div>
+          </div>
+
+          <!-- Колонка 2: Контакты -->
+          <div class="pmk-pcol">
+            <div class="pmk-pcol-head">Контакты</div>
+
+            <div class="pmk-pf">
+              <label for="phone" string="Телефон"/>
+              <field name="phone" widget="phone" nolabel="1" placeholder="+7 (___) ___-__-__"/>
+            </div>
+
+            <div class="pmk-pf">
+              <label for="email" string="Эл. почта"/>
+              <field name="email" widget="email" nolabel="1" placeholder="info@company.ru"/>
+            </div>
+
+            <div class="pmk-pf">
+              <label for="website" string="Веб-сайт"/>
+              <div name="pmk_slot_website"/>
+            </div>
+
+            <div class="pmk-pf pmk-pf--checko" invisible="not pmk_checko_contacts">
+              <label for="pmk_checko_contacts" string="Все контакты (Checko.ru)"/>
+              <div name="pmk_slot_checko"/>
+            </div>
+          </div>
+
+          <!-- Колонка 3: Работа с клиентом -->
+          <div class="pmk-pcol">
+            <div class="pmk-pcol-head">Работа с клиентом</div>
+
+            <div class="pmk-pf">
+              <label for="user_id" string="Менеджер"/>
+              <div name="pmk_slot_user"/>
+            </div>
+
+            <div class="pmk-pf">
+              <label for="property_payment_term_id" string="Условия оплаты"/>
+              <div name="pmk_slot_term"/>
+            </div>
+
+            <div class="pmk-pf">
+              <label for="category_id" string="Теги"/>
+              <div name="pmk_slot_tags"/>
+            </div>
+
+            <div class="pmk-pf">
+              <label for="pmk_actual_address" string="Фактический адрес"/>
+              <div name="pmk_slot_actual_addr"/>
+            </div>
+          </div>
+        </div>
+
+        <!-- Нижняя часть на всю ширину той же карточки: Контактные лица + Банковские счета -->
+        <div class="pmk-partner-section" invisible="not is_company">
+          <div class="pmk-pcol-head">Контактные лица</div>
+          <div name="pmk_slot_contacts"/>
+        </div>
+
+        <div class="pmk-partner-section">
+          <div class="pmk-pcol-head">Банковские счета</div>
+          <div name="pmk_slot_bank"/>
+        </div>
+      </xpath>
+
+      <!-- 3. Переносим все поля в слоты прямыми xpath position="move" -->
+      <xpath expr="//div[@name='pmk_slot_inn']" position="replace" mode="inner">
+        <xpath expr="//group[@name='pmk_g_requisites']//field[@name='vat']" position="move"/>
+      </xpath>
+
+      <xpath expr="//div[@name='pmk_slot_kpp']" position="replace" mode="inner">
+        <xpath expr="//group[@name='pmk_g_requisites']//field[@name='kpp']" position="move"/>
+      </xpath>
+
+      <xpath expr="//div[@name='pmk_slot_ogrn']" position="replace" mode="inner">
+        <xpath expr="//group[@name='pmk_g_requisites']//field[@name='ogrn']" position="move"/>
+      </xpath>
+
+      <xpath expr="//div[@name='pmk_slot_okpo']" position="replace" mode="inner">
+        <xpath expr="//group[@name='pmk_g_requisites']//field[@name='okpo']" position="move"/>
+      </xpath>
+
+      <xpath expr="//div[@name='pmk_slot_legal_addr']" position="replace" mode="inner">
+        <xpath expr="//group[@name='pmk_g_requisites']//field[@name='pmk_legal_address']" position="move"/>
+      </xpath>
+
+      <xpath expr="//div[@name='pmk_slot_actual_addr']" position="replace" mode="inner">
+        <xpath expr="//group[@name='pmk_g_requisites']//field[@name='pmk_actual_address']" position="move"/>
+      </xpath>
+
+      <xpath expr="//div[@name='pmk_slot_website']" position="replace" mode="inner">
+        <xpath expr="//group[@name='pmk_g_requisites']//field[@name='website']" position="move"/>
+      </xpath>
+
+      <xpath expr="//div[@name='pmk_slot_user']" position="replace" mode="inner">
+        <xpath expr="//page[@name='sales_purchases']//field[@name='user_id']" position="move"/>
+      </xpath>
+
+      <xpath expr="//div[@name='pmk_slot_term']" position="replace" mode="inner">
+        <xpath expr="//page[@name='sales_purchases']//field[@name='property_payment_term_id']" position="move"/>
+      </xpath>
+
+      <xpath expr="//div[@name='pmk_slot_tags']" position="replace" mode="inner">
+        <xpath expr="//group[@name='pmk_g_requisites']//field[@name='category_id']" position="move"/>
+      </xpath>
+
+      <xpath expr="//div[@name='pmk_slot_checko']" position="replace" mode="inner">
+        <xpath expr="//group[@name='pmk_g_requisites']//field[@name='pmk_checko_contacts']" position="move"/>
+      </xpath>
+
+      <xpath expr="//div[@name='pmk_slot_contacts']" position="replace" mode="inner">
+        <xpath expr="//page[@name='contact_addresses']//field[@name='child_ids']" position="move"/>
+      </xpath>
+
+      <xpath expr="//div[@name='pmk_slot_bank']" position="replace" mode="inner">
+        <xpath expr="//group[@name='pmk_g_bank']//field[@name='bank_ids']" position="move"/>
+      </xpath>
+
+      <!-- 4. Прячем опустевшие вкладки и убираем неиспользуемое поле properties (чтобы не было «Редактировать свойства» в ⚙) -->
+      <xpath expr="(//sheet)[1]//field[@name='properties']" position="replace"/>
+      <xpath expr="//page[@name='pmk_requisites']" position="attributes">
+        <attribute name="invisible">1</attribute>
+      </xpath>
+      <xpath expr="//page[@name='contact_addresses']" position="attributes">
+        <attribute name="invisible">1</attribute>
+      </xpath>
+      <xpath expr="//page[@name='sales_purchases']" position="attributes">
+        <attribute name="invisible">1</attribute>
+      </xpath>
+
+    </field>
+  </record>
+</odoo>

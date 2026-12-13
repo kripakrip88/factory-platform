@@ -31,6 +31,12 @@ body:has(.o_mail_client.pmk-next) {
     header.o_navbar {
         position: relative;
         z-index: auto;
+
+        // В Почте под шапкой стоит фиксированный .o_mail_client_topbar (без скролла),
+        // поэтому градиентный засвет для скролла форм здесь наползал бы прямо на кнопку «Написать».
+        &::after {
+            display: none !important;
+        }
     }
 
     header.o_navbar .o_main_navbar {
@@ -59,15 +65,15 @@ body:has(.o_mail_client.pmk-next) {
         position: relative;
         z-index: 1;
         margin: -1px var(--pmk-edge, 16px) 0;
-        height: 36px;
-        min-height: 36px;
-        padding: 3px 6px !important;
+        height: 38px;
+        min-height: 38px;
+        padding: 4px 6px !important;
         background-color: var(--pmk-nav-card, var(--mc-panel-bg)) !important;
         border: 1px solid var(--pmk-border, #cfd3dc);
         border-radius: 10px;
         gap: 6px !important;
 
-        // Высота 28px (+ 3px padding × 2 + 1px border × 2 = ровно 36px, как .o_menu_sections).
+        // Высота 28px (+ 4px padding × 2 + 1px border × 2 = ровно 38px, 1-в-1 как .o_menu_sections).
         .pmk-next-box-btn,
         > button.btn-primary,
         .o_mail_client_filter_toggle,
@@ -78,14 +84,41 @@ body:has(.o_mail_client.pmk-next) {
             align-items: center;
             font-size: 12.5px;
             line-height: 1;
+            transition: background-color 0.14s ease, border-color 0.14s ease;
+        }
+
+        // Спокойный единый вид и hover для служебных кнопок строки подменю (как у «✦ Ассистент»).
+        .pmk-next-box-btn,
+        .o_mail_client_filter_toggle,
+        .o_mail_client_view_toggle {
+            background-color: #fafafa !important;
+            border: 1px solid #d4d8e1 !important;
+            color: var(--pmk-ink, #1f2328) !important;
+            box-shadow: none !important;
+
+            &:hover,
+            &:focus-visible {
+                background-color: #f0f2f5 !important;
+                border-color: #b4bac6 !important;
+                color: var(--pmk-ink, #1f2328) !important;
+            }
+        }
+
+        .o_mail_client_filter_toggle::after {
+            opacity: 0.6;
         }
 
         .o_mail_client_search input {
             height: 28px;
             border-radius: 7px !important;
+            border-color: #d4d8e1;
             font-size: 12.5px;
             padding-top: 2px;
             padding-bottom: 2px;
+
+            &:hover {
+                border-color: #b4bac6;
+            }
         }
 
         // «Непрочитанные» и «Ждут ответа» уже есть внутри выпадашки «Фильтр ▾» — убираем дубли.
@@ -93,18 +126,21 @@ body:has(.o_mail_client.pmk-next) {
             display: none !important;
         }
 
-        // Убираем тяжёлую чёрную заливку у «Написать» — спокойная светлая кнопка.
+        // Акцентная кнопка «Написать» — заметная, без градиентного наплыва темы.
         > button.btn-primary {
-            background-color: var(--mc-panel-bg) !important;
-            color: inherit !important;
-            border: 1px solid var(--mc-border) !important;
+            background: #1f2328 !important;
+            background-image: none !important;
+            color: #ffffff !important;
+            border: 1px solid #1f2328 !important;
             box-shadow: none !important;
-            font-weight: 500;
-            padding: 0 10px;
+            backdrop-filter: none !important;
+            font-weight: 600;
+            padding: 0 11px;
 
             &:hover {
-                background-color: var(--mc-hover-bg) !important;
-                border-color: var(--#{$prefix}secondary-color) !important;
+                background: #32383f !important;
+                background-image: none !important;
+                border-color: #32383f !important;
             }
         }
     }
@@ -116,17 +152,10 @@ body:has(.o_mail_client.pmk-next) {
         gap: 6px;
         max-width: 240px;
         padding: 0 9px;
-        border: 1px solid var(--mc-border);
         border-radius: 7px;
-        background-color: var(--mc-hover-bg);
-        color: inherit;
         font-size: 12.5px;
         font-weight: 600;
         white-space: nowrap;
-
-        &:hover {
-            border-color: var(--#{$prefix}secondary-color);
-        }
 
         .pmk-next-box-caret {
             color: var(--#{$prefix}secondary-color);
@@ -572,6 +601,29 @@ body:has(.o_mail_client.pmk-next) {
 
         > .o_mail_client_topbar {
             border-color: var(--mc-border);
+
+            .pmk-next-box-btn,
+            .o_mail_client_filter_toggle,
+            .o_mail_client_view_toggle {
+                background-color: #2e3138 !important;
+                border-color: #454a54 !important;
+                color: #e4e1da !important;
+
+                &:hover,
+                &:focus-visible {
+                    background-color: #363a43 !important;
+                    border-color: #5b6170 !important;
+                    color: #e4e1da !important;
+                }
+            }
+
+            .o_mail_client_search input {
+                border-color: #454a54;
+
+                &:hover {
+                    border-color: #5b6170;
+                }
+            }
         }
 
         .o_mail_client_folders:not(.o_mail_client_rail) .o_mail_client_folder {
@@ -650,12 +702,13 @@ body:has(.o_mail_client.pmk-next) {
 
         .pmk-next-av-dot {
             position: absolute;
-            top: 0;
-            left: -2px;
-            width: 8px;
-            height: 8px;
+            top: 50%;
+            left: -9px;
+            transform: translateY(-50%);
+            width: 7px;
+            height: 7px;
             border-radius: 50%;
-            border: 1.5px solid var(--mc-panel-bg);
+            border: 0;
             z-index: 2;
         }
 

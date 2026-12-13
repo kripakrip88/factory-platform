@@ -42,13 +42,16 @@ class PmkRefHome(models.AbstractModel):
         stale_before = today - timedelta(days=PRICE_STALE_DAYS)
 
         # ─── Партнёры и команда ─────────────────────────────────────────
-        customers = self._safe_count("res.partner", [("customer_rank", ">", 0)])
-        customers_no_vat = self._safe_count(
-            "res.partner",
-            [("customer_rank", ">", 0), ("is_company", "=", True), ("vat", "=", False)],
-        )
         Partner = self.env["res.partner"]
         has_price_fields = "pmk_price_last_date" in Partner._fields
+        cust_domain = [("is_company", "=", True), ("supplier_rank", "=", 0)]
+        if "pmk_price_supplier" in Partner._fields:
+            cust_domain.append(("pmk_price_supplier", "=", False))
+        customers = self._safe_count("res.partner", cust_domain)
+        customers_no_vat = self._safe_count(
+            "res.partner",
+            cust_domain + [("vat", "=", False)],
+        )
         supp_domain = (
             ["|", ("supplier_rank", ">", 0), ("pmk_price_supplier", "=", True)]
             if "pmk_price_supplier" in Partner._fields
@@ -254,7 +257,7 @@ class PmkRefHome(models.AbstractModel):
                 "title": "%d %s без email для рассылки прайсов" % (
                     no_email_suppliers, plural(no_email_suppliers, "поставщик", "поставщика", "поставщиков"),
                 ),
-                "sub": _("Поле pmk_price_email не заполнено"),
+                "sub": _("Не указан email для запроса прайсов"),
                 "cta": _("Проверить →"),
             })
 
@@ -294,8 +297,14 @@ class PmkRefHome(models.AbstractModel):
         if not action:
             return False
         res = action.read()[0]
-        if key == "customers_no_vat":
-            res["domain"] = [("customer_rank", ">", 0), ("is_company", "=", True), ("vat", "=", False)]
+        Partner = self.env["res.partner"]
+        cust_domain = [("is_company", "=", True), ("supplier_rank", "=", 0)]
+        if "pmk_price_supplier" in Partner._fields:
+            cust_domain.append(("pmk_price_supplier", "=", False))
+        if key == "customers":
+            res["domain"] = cust_domain
+        elif key == "customers_no_vat":
+            res["domain"] = cust_domain + [("vat", "=", False)]
         elif key == "suppliers_stale":
             stale_before = fields.Date.context_today(self) - timedelta(days=PRICE_STALE_DAYS)
             res["domain"] = [

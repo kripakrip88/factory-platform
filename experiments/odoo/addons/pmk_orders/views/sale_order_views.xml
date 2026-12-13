@@ -250,14 +250,14 @@
       </xpath>
 
       <!-- ═══ Шапка листа ═══ -->
-      <!-- Клиент и организация счёта из расчёта — из расчёта (черновик идёт
-           за ним и вернул бы их молча); меняются в расчёте — «Изменить в
-           расчёте». -->
+      <!-- Контрагент и организация правятся прямо в черновике/отправленном счёте
+           (например, переключить ООО с НДС на ИП без НДС); при правке синхронизируются
+           в связанный расчёт, чтобы не откатывались. -->
       <xpath expr="//group[@name='partner_details']/field[@name='partner_id']" position="attributes">
-        <attribute name="readonly">pmk_spec_id or state in ['cancel', 'sale'] or pmk_is_revision</attribute>
+        <attribute name="readonly">state in ['cancel', 'sale'] or pmk_is_revision</attribute>
       </xpath>
       <xpath expr="//field[@name='pmk_org_id']" position="attributes">
-        <attribute name="readonly">pmk_spec_id or state in ['cancel', 'sale'] or pmk_is_revision</attribute>
+        <attribute name="readonly">state in ['cancel', 'sale'] or pmk_is_revision</attribute>
       </xpath>
       <xpath expr="//group[@name='partner_details']/field[@name='partner_invoice_id']" position="attributes">
         <attribute name="groups">pmk_theme.group_pmk_removed</attribute>
@@ -635,6 +635,12 @@
       </xpath>
       <xpath expr="//field[@name='invoice_status']" position="attributes">
         <attribute name="optional">hide</attribute>
+      </xpath>
+      <xpath expr="//field[@name='user_id']" position="attributes">
+        <attribute name="width">160px</attribute>
+      </xpath>
+      <xpath expr="//field[@name='activity_ids']" position="attributes">
+        <attribute name="width">42px</attribute>
       </xpath>
     </field>
   </record>

@@ -1,0 +1,8 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_pmk_tender_user,pmk.tender user,model_pmk_tender,base.group_user,1,1,1,0
+access_pmk_tender_manager,pmk.tender manager,model_pmk_tender,sales_team.group_sale_manager,1,1,1,1
+access_pmk_tender_doc_user,pmk.tender.doc user,model_pmk_tender_doc,base.group_user,1,0,0,0
+access_pmk_tender_doc_manager,pmk.tender.doc manager,model_pmk_tender_doc,sales_team.group_sale_manager,1,1,1,1
+access_pmk_tender_config_user,pmk.tender.config user,model_pmk_tender_config,base.group_user,1,0,0,0
+access_pmk_tender_config_manager,pmk.tender.config manager,model_pmk_tender_config,sales_team.group_sale_manager,1,1,1,1
+access_pmk_tender_config_system,pmk.tender.config system,model_pmk_tender_config,base.group_system,1,1,1,1

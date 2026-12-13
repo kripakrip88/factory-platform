@@ -27,7 +27,13 @@
         "views/res_partner_views.xml",
         # «Сверить по ИНН» (шаг З-17, 11.10.2026): что поменяется — до «Применить».
         "views/dadata_check_views.xml",
+        "views/partner_card_redesign.xml",
     ],
+    "assets": {
+        "web.assets_backend": [
+            "pmk_dadata/static/src/scss/partner_card.scss",
+        ],
+    },
     "license": "LGPL-3",
     "installable": True,
     "application": False,

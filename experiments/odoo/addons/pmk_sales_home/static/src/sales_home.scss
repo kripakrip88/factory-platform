@@ -184,12 +184,13 @@ body.o_nexus_dark .o_pmk_home__k {
 
 .o_pmk_home__fn {
   display: grid;
-  grid-template-columns: 130px minmax(0, 1fr) 80px;
+  grid-template-columns: 180px minmax(0, 1fr) 80px;
   gap: 8px;
   align-items: center;
   font-size: 12px;
   margin: 6px 0;
   cursor: pointer;
+  > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .r { text-align: right; color: var(--sh-muted); font-variant-numeric: tabular-nums; }
 }
 

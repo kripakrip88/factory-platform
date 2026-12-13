@@ -92,6 +92,9 @@
                         string="Сверить по ИНН" class="btn-secondary"
                         invisible="not (pmk_legal_name or kpp or ogrn)"
                         title="Сравнить реквизиты карточки с ЕГРЮЛ: что поменяется — покажет окно, ничего не меняется до «Применить»"/>
+                <button name="action_pmk_checko_contacts" type="object"
+                        string="Checko.ru" class="btn-secondary"
+                        title="Подгрузить телефоны, email и сайт по ИНН из Checko.ru (существующие контакты не перезаписывает, все найденные записывает в заметку)"/>
               </div>
               <field name="pmk_legal_name" placeholder="Как в ЕГРЮЛ, с формой собственности"/>
               <field name="pmk_legal_address" placeholder="Одной строкой, как в выписке"/>
@@ -110,6 +113,7 @@
                    «Заполнить по ИНН», а заполнено оно у одного контрагента из
                    двадцати пяти — у остальных висела подпись без значения. -->
               <field name="pmk_dadata_status" invisible="not pmk_dadata_status"/>
+              <field name="pmk_checko_contacts" invisible="not pmk_checko_contacts"/>
             </group>
           </group>
 

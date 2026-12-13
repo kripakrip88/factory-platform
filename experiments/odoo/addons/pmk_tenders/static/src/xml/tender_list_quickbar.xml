@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="pmk_tenders.ListView" t-inherit="web.ListView" t-inherit-mode="primary">
+        <xpath expr="//t[@t-component='props.Renderer']" position="before">
+            <div class="pmk-tnd-qbar d-print-none" role="toolbar" aria-label="Быстрые фильтры тендеров">
+                <div class="pmk-tnd-qseg" role="group" aria-label="Закон">
+                    <button type="button"
+                            t-attf-class="pmk-tnd-qbtn {{ !anyLawActive ? 'is-on' : '' }}"
+                            t-on-click="() => this.selectLaw(null)">Все</button>
+                    <button type="button"
+                            t-attf-class="pmk-tnd-qbtn {{ isFilterActive('filter_44') ? 'is-on' : '' }}"
+                            t-on-click="() => this.selectLaw('filter_44')">44-ФЗ</button>
+                    <button type="button"
+                            t-attf-class="pmk-tnd-qbtn {{ isFilterActive('filter_223') ? 'is-on' : '' }}"
+                            t-on-click="() => this.selectLaw('filter_223')">223-ФЗ</button>
+                    <button type="button"
+                            t-attf-class="pmk-tnd-qbtn {{ isFilterActive('filter_615') ? 'is-on' : '' }}"
+                            t-on-click="() => this.selectLaw('filter_615')">615-ПП</button>
+                </div>
+
+                <div class="pmk-tnd-qseg" role="group" aria-label="Сумма">
+                    <button type="button"
+                            t-attf-class="pmk-tnd-qbtn {{ !anyPriceActive ? 'is-on' : '' }}"
+                            t-on-click="() => this.selectPrice(null)">Любая сумма</button>
+                    <button type="button"
+                            t-attf-class="pmk-tnd-qbtn {{ isFilterActive('filter_1m') ? 'is-on' : '' }}"
+                            t-on-click="() => this.selectPrice('filter_1m')">От 1 млн ₽</button>
+                    <button type="button"
+                            t-attf-class="pmk-tnd-qbtn {{ isFilterActive('filter_3m') ? 'is-on' : '' }}"
+                            t-on-click="() => this.selectPrice('filter_3m')">От 3 млн ₽</button>
+                    <button type="button"
+                            t-attf-class="pmk-tnd-qbtn {{ isFilterActive('filter_10m') ? 'is-on' : '' }}"
+                            t-on-click="() => this.selectPrice('filter_10m')">От 10 млн ₽</button>
+                </div>
+
+                <div class="pmk-tnd-qseg" role="group" aria-label="Признаки">
+                    <button type="button"
+                            t-attf-class="pmk-tnd-qbtn {{ isFilterActive('filter_in_docs') ? 'is-on' : '' }}"
+                            t-on-click="() => this.toggleSingle('filter_in_docs')">Найдено в ТЗ</button>
+                    <button type="button"
+                            t-attf-class="pmk-tnd-qbtn {{ isFilterActive('filter_existing_partner') ? 'is-on' : '' }}"
+                            t-on-click="() => this.toggleSingle('filter_existing_partner')">Наш контрагент</button>
+                    <button type="button"
+                            t-attf-class="pmk-tnd-qbtn {{ isFilterActive('filter_new') ? 'is-on' : '' }}"
+                            t-on-click="() => this.toggleSingle('filter_new')">Только новые</button>
+                </div>
+            </div>
+        </xpath>
+    </t>
+</templates>

@@ -69,11 +69,10 @@
 
 .pmk-inv-head {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  grid-auto-flow: row dense;
-  gap: 10px 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 16px;
   margin: 6px 0 4px;
-  max-width: 1100px;
+  max-width: 100%;
 }
 
 .pmk-inv-f {
@@ -82,17 +81,23 @@
   gap: 3px;
   min-width: 0;
 
-  &.pmk-inv-half { grid-column: span 6; }
-  // Слева «Срок изготовления», под ним «Условия оплаты»; справа — вся половина
-  // «Условиям доставки» (Антон 14.10.2026: «освободится больше места»).
-  &[name="pmk_f_lead"],
-  &[name="pmk_f_payment"] { grid-column: 1 / 7; }
-  // Доставка — на высоту двух строк (срок + условия оплаты).
-  &[name="pmk_f_delivery"] { grid-column: 7 / 13; grid-row: span 2; }
-  // Последняя строка (19.11.2026): вес слева, сделка — всегда в правой колонке,
-  // даже когда веса нет (иначе плотная раскладка утянула бы её влево).
-  &[name="pmk_f_weight"] { grid-column: 1 / 7; }
-  &[name="pmk_f_deal"] { grid-column: 7 / 13; }
+  // Ровная 3-колоночная сетка (Антон 12.12.2026):
+  // Ряд 1: Организация | Расчётный счёт | Сделка
+  // Ряд 2: Контрагент  | Договор        | Заявка контрагента
+  // Ряд 3: Объект      | Срок изгот.    | Условия оплаты
+  // Ряд 4: Условия доставки (на всю ширину 3 колонок)
+  // Ряд 5: Инфо-полоска «Вес продукции · по расчёту» в самом низу шапки
+  &[name="pmk_f_org"]      { grid-column: 1; grid-row: 1; }
+  &[name="pmk_f_bank"]     { grid-column: 2; grid-row: 1; }
+  &[name="pmk_f_deal"]     { grid-column: 3; grid-row: 1; }
+  &[name="pmk_f_partner"]  { grid-column: 1; grid-row: 2; }
+  &[name="pmk_f_contract"] { grid-column: 2; grid-row: 2; }
+  &[name="pmk_f_request"]  { grid-column: 3; grid-row: 2; }
+  &[name="pmk_f_object"]   { grid-column: 1; grid-row: 3; }
+  &[name="pmk_f_lead"]     { grid-column: 2; grid-row: 3; }
+  &[name="pmk_f_payment"]  { grid-column: 3; grid-row: 3; }
+  &[name="pmk_f_delivery"] { grid-column: 1 / -1; grid-row: 4; }
+  &[name="pmk_f_weight"]   { grid-column: 1 / -1; grid-row: 5; }
 
   > label,
   > .pmk-inv-label > label,
@@ -151,19 +156,24 @@
   }
 }
 
-// Подпись «Контрагент» и ИНН серым в одной строке.
+// Подпись «Организация» / «Контрагент» и ИНН серым в одной строке.
 .pmk-inv-label {
   display: flex;
   align-items: baseline;
   gap: 8px;
+  min-width: 0;
 
   .pmk-inv-vat {
     font-size: 12px;
+    font-variant-numeric: tabular-nums;
     color: var(--pmk-ink-3, #6b7079);
+    white-space: nowrap;
+    line-height: 16px;
 
     .o_field_widget {
       display: inline;
       font-size: inherit;
+      line-height: inherit;
     }
   }
 }
@@ -228,20 +238,23 @@
   }
 }
 
-// Доставка: одно многострочное поле адреса на всю высоту блока.
+// Доставка: компактное поле на 1 строку (растёт при переносе), в одну линию с весом.
 .pmk-inv-f[name="pmk_f_delivery"] {
   > .pmk-inv-delivery {
     flex: 1 1 auto;
-    align-items: stretch;
+    align-items: center;
+    min-height: 28px;
   }
 
-  // Высота — ровно две строки слева: (подпись 16 + 3 + поле 26) × 2 + зазор
-  // 10, минус своя подпись (16 + 3).
   .o_field_text,
   .o_field_text textarea {
     width: 100% !important;
-    height: 81px !important;
-    min-height: 0;
+    min-height: 28px !important;
+    height: auto !important;
+    field-sizing: content;
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+    line-height: 1.35 !important;
     resize: none;
   }
 }
@@ -288,16 +301,64 @@
   }
 }
 
-// Вес продукции: строка высотой с поле соседей, текст по линии букв.
+// Вес продукции + ссылка на расчёт: аккуратная инфо-полоска в самом низу шапки.
+.pmk-inv-f.pmk-inv-weight-bar {
+  margin-top: 2px;
+}
+
 .pmk-inv-weight {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
-  min-height: 26px;
+  padding: 5px 12px;
+  min-height: 30px;
   font-size: 13px;
+  line-height: 1.3;
+  background: var(--pmk-surface-muted, #f6f7f9);
+  border: 1px solid var(--pmk-border, #e5e7eb);
+  border-radius: 8px;
+
+  .pmk-inv-weight__label {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--pmk-label, #57606a);
+  }
+
+  .pmk-inv-weight__val {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--pmk-text-strong, #1f242c);
+  }
 
   .o_field_widget {
     width: auto !important;
+    display: inline-flex;
+    align-items: center;
+    margin: 0 !important;
+    line-height: 1.3;
+
+    > a,
+    > span {
+      display: inline-flex;
+      align-items: center;
+      line-height: 1.3;
+    }
+  }
+
+  .pmk-inv-foot__link a {
+    font-weight: 600;
+    text-decoration: none;
+    padding: 1px 7px;
+    border-radius: 5px;
+    background: var(--pmk-surface, #ffffff);
+    border: 1px solid var(--pmk-border, #d8dde3);
+    color: var(--pmk-text-strong, #1f242c);
+
+    &:hover {
+      border-color: var(--pmk-accent-border, rgba(132, 169, 31, 0.55));
+      background: var(--pmk-accent-soft, rgba(163, 200, 44, 0.14));
+    }
   }
 }
 
@@ -312,10 +373,14 @@
 }
 
 @media (max-width: 991.98px) {
+  .pmk-inv-head {
+    grid-template-columns: 1fr;
+  }
   .pmk-inv-f.pmk-inv-half,
   .pmk-inv-f.pmk-inv-third,
   .pmk-inv-f[name] {
     grid-column: 1 / -1;
+    grid-row: auto;
   }
 }
 

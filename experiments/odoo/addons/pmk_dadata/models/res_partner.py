@@ -19,6 +19,8 @@ SUGGEST_URL = "https://suggestions.dadata.ru/suggestions/api/4_1/rs/suggest/part
 # Одноимённых организаций по стране много («ООО «АПЕКС ГРУПП»» — пять штук):
 # свой край — выше в выдаче (КЛАДР 27 — Хабаровский край).
 BOOST_KLADR = "27"
+CHECKO_COMPANY_URL = "https://api.checko.ru/v2/company"
+CHECKO_ENTREPRENEUR_URL = "https://api.checko.ru/v2/entrepreneur"
 TIMEOUT = 10
 
 
@@ -87,6 +89,11 @@ class ResPartner(models.Model):
     pmk_dadata_status = fields.Char(
         "Состояние по ЕГРЮЛ", readonly=True,
         help="Что ответил справочник при последнем заполнении по ИНН.",
+    )
+    pmk_checko_contacts = fields.Text(
+        "Все контакты (Checko.ru)",
+        readonly=True,
+        help="Полный список телефонов и email, найденных по ИНН в Checko.ru.",
     )
 
     # ------------------------------------------------------------------
@@ -183,6 +190,123 @@ class ResPartner(models.Model):
         inn = self._pmk_inn_checked()
         found, status = self._pmk_dadata_values(self._pmk_dadata_find(inn))
         return self.env["pmk.dadata.check"]._pmk_open(self, inn, found, status)
+
+    def action_pmk_checko_contacts(self):
+        """Подгружает телефоны, email и сайт контрагента по ИНН из Checko.ru.
+
+        Не перезаписывает уже заполненные телефон/email/сайт: пустые поля
+        заполняет сразу, а полный список найденных контактов фиксирует в ленте
+        карточки и показывает в уведомлении.
+        """
+        self.ensure_one()
+        inn = self._pmk_inn_checked()
+        api_key = (self.env["ir.config_parameter"].sudo().get_param("pmk.checko.api_key") or "").strip()
+        if not api_key:
+            raise UserError(_("Не задан ключ Checko.ru. Системный параметр pmk.checko.api_key пуст."))
+
+        url = CHECKO_COMPANY_URL if len(inn) == 10 else CHECKO_ENTREPRENEUR_URL
+        try:
+            response = requests.get(
+                url,
+                params={"key": api_key, "inn": inn},
+                headers={"Accept": "application/json", "User-Agent": "PMK-Park-ERP/1.0"},
+                timeout=TIMEOUT,
+            )
+        except requests.Timeout:
+            raise UserError(_("Checko.ru не ответил за %s секунд. Попробуйте ещё раз.", TIMEOUT))
+        except requests.RequestException as exc:
+            _logger.warning("Checko.ru недоступен: %s", exc)
+            raise UserError(_("Не удалось связаться с Checko.ru: %s", exc))
+
+        if response.status_code != 200:
+            raise UserError(_("Checko.ru ответил ошибкой HTTP %s.", response.status_code))
+
+        payload = response.json() or {}
+        meta = payload.get("meta") or {}
+        if meta.get("status") not in ("ok", None):
+            raise UserError(_("Checko.ru: %s", meta.get("message") or meta.get("status")))
+
+        data = payload.get("data") or {}
+        if not data:
+            return self._pmk_notify(
+                "warning", _("Checko.ru"), _("По ИНН %s компания не найдена.", inn))
+
+        def _to_list(val):
+            if not val:
+                return []
+            if isinstance(val, str):
+                return [val.strip()] if val.strip() else []
+            if isinstance(val, list):
+                return [str(x).strip() for x in val if x and str(x).strip()]
+            return []
+
+        contacts = data.get("Контакты") if isinstance(data.get("Контакты"), dict) else {}
+        phones = _to_list(contacts.get("Тел"))
+        emails = _to_list(contacts.get("Емэйл"))
+        websites = _to_list(contacts.get("ВебСайт"))
+        website = websites[0] if websites else ""
+        if website and not website.startswith(("http://", "https://")):
+            website = "https://" + website
+
+        vals = {}
+        if phones and not self.phone:
+            vals["phone"] = phones[0]
+        if emails and not self.email:
+            vals["email"] = emails[0]
+        if website and not self.website:
+            vals["website"] = website
+
+        # Если карточка совсем пустая (новый контрагент) — заодно заполним базовые поля
+        if not self.name and (data.get("НаимСокр") or data.get("НаимПолн")):
+            vals["name"] = data.get("НаимСокр") or data.get("НаимПолн")
+        if not self.kpp and data.get("КПП"):
+            vals["kpp"] = str(data.get("КПП")).strip()
+        if not self.ogrn and (data.get("ОГРН") or data.get("ОГРНИП")):
+            vals["ogrn"] = str(data.get("ОГРН") or data.get("ОГРНИП")).strip()
+        jur = data.get("ЮрАдрес")
+        if not self.pmk_legal_address and isinstance(jur, dict) and jur.get("АдресРФ"):
+            vals["pmk_legal_address"] = str(jur.get("АдресРФ")).strip()
+
+        if vals:
+            self.write(vals)
+
+        summary_parts = []
+        if phones:
+            summary_parts.append(_("Телефоны: %s", ", ".join(phones[:10])))
+        if emails:
+            summary_parts.append(_("Email: %s", ", ".join(emails[:10])))
+        if website:
+            summary_parts.append(_("Сайт: %s", website))
+
+        if not summary_parts:
+            return self._pmk_notify(
+                "info", _("Checko.ru"),
+                _("В Checko.ru по ИНН %s открытых телефонов, email и сайта не найдено.", inn))
+
+        # Сохраняем полный список найденных телефонов/email в видимое поле на «Реквизитах»
+        extra_lines = []
+        if phones:
+            extra_lines.append("Телефоны: " + ", ".join(phones[:10]))
+        if emails:
+            extra_lines.append("Email: " + ", ".join(emails[:10]))
+        if extra_lines:
+            self.write({"pmk_checko_contacts": "\n".join(extra_lines)})
+
+        self.message_post(
+            body=_("Проверка Checko.ru (ИНН %s): %s", inn, " · ".join(summary_parts)),
+            subtype_xmlid="mail.mt_note",
+        )
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "type": "success",
+                "title": _("Контакты Checko.ru"),
+                "message": " · ".join(summary_parts),
+                "sticky": False,
+                "next": {"type": "ir.actions.client", "tag": "soft_reload"},
+            },
+        }
 
     # ------------------------------------------------------------------
     def _pmk_dadata_find(self, inn):

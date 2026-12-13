@@ -193,14 +193,30 @@ class PmkSalesHome(models.AbstractModel):
         inbox = [("folder_id.role", "=", "inbox"), ("is_spam", "=", False), ("date", ">=", since)]
         unread = inbox + [("flag_seen", "=", False)]
         no_lead = inbox + [("pmk_lead_id", "=", False)]
+        noise_tokens = (
+            "noreply", "no-reply", "donotreply", "mailer-daemon", "newsletter", "digest",
+            "rusprofile", "beeline", "нейровидимость", "ozon", "wildberries", "b2b-center",
+            "sberbank", "tbank", "tinkoff", "alfabank", "vtb", "modulbank", "tochka",
+            "gosuslugi", "nalog.ru", "kontur", "sbis", "moysklad", "bitrix", "beget",
+            "avito", "hh.ru", "promo@", "marketing@", "invoice@beeline",
+        )
         try:
-            latest = Message.search(no_lead, order="date desc", limit=5)
+            candidates = Message.search(no_lead, order="date desc", limit=40)
+            filtered = []
+            for msg in candidates:
+                em = (msg.email_from or "").lower()
+                subj = (msg.subject or "").lower()
+                if any(tok in em or tok in subj for tok in noise_tokens):
+                    continue
+                filtered.append(msg)
+                if len(filtered) >= 5:
+                    break
             items = [{
                 "id": msg.id,
                 "who": msg.partner_id.name or (msg.email_from or "").split("<")[0].strip(' "') or msg.email_from,
                 "subject": msg.subject or _("(без темы)"),
                 "when": self._mail_when(msg.date, today),
-            } for msg in latest]
+            } for msg in filtered]
             return {
                 "unread": Message.search_count(unread),
                 "unread_no_lead": Message.search_count(unread + [("pmk_lead_id", "=", False)]),

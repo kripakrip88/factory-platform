@@ -81,9 +81,13 @@ from ..tools import money_text
 
 SOURCES = [
     ("mail", "Почта"),
+    ("whatsapp", "WhatsApp"),
+    ("max", "Max"),
+    ("tender", "Тендеры ДФО"),
     ("site", "Сайт"),
     ("call", "Звонок"),
     ("b2b", "B2B-Center"),
+    ("ads", "Реклама"),
     ("repeat", "Повторный"),
 ]
 
@@ -159,7 +163,7 @@ class CrmLeadMoney(models.Model):
         "Расчёт на карточке", compute="_compute_pmk_money_text")
     pmk_source = fields.Selection(
         SOURCES, "Откуда пришёл", tracking=True, index=True,
-        help="Кнопка «Лид» в почте ставит «Почта» сама. Остальное — руками.")
+        help="Подставляется автоматически при создании из Почты, Чатов (WhatsApp / Telegram / Max), Тендеров ДФО и МоегоСклада. Остальное — вручную.")
     pmk_client_id = fields.Many2one(
         "res.partner", "Контрагент", related="partner_id.commercial_partner_id",
         help="С кем договор: у человека в компании — компания, у компании — "

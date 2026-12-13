@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="pmk_tenders.DocPreviewDialog">
+        <Dialog title="props.fileName"
+                size="'xl'"
+                contentClass="'pmk-tnd-preview-modal'">
+            <div class="pmk-tnd-preview-body">
+                <div t-if="state.loading" class="pmk-tnd-preview-loader">
+                    <i class="fa fa-spinner fa-spin me-2"/>
+                    <span>Загрузка файла с ЕИС…</span>
+                </div>
+                <iframe class="pmk-tnd-preview-frame"
+                        t-att-src="props.embedUrl"
+                        t-on-load="onIframeLoad"
+                        frameborder="0"/>
+            </div>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-secondary" t-on-click="onOpenNewTab">
+                    <i class="fa fa-external-link me-1"/>В новой вкладке
+                </button>
+                <button type="button" class="btn btn-primary" t-on-click="onDownload">
+                    <i class="fa fa-download me-1"/>Скачать
+                </button>
+                <button type="button" class="btn btn-secondary" t-on-click="props.close">
+                    Закрыть
+                </button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

@@ -23,7 +23,6 @@ TARGET_MODELS = (
     "pmk.metal.spec",
     "pmk.dobor.order",
     "purchase.order",
-    "res.partner",
 )
 
 ACTION_CODE = """

@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="pmk_tender_config_view_list" model="ir.ui.view">
+        <field name="name">pmk.tender.config.list</field>
+        <field name="model">pmk.tender.config</field>
+        <field name="arch" type="xml">
+            <list string="Настройки мониторинга тендеров">
+                <field name="name"/>
+                <field name="provider"/>
+                <field name="min_price"/>
+                <field name="lookback_days"/>
+                <field name="last_sync_at"/>
+                <field name="last_sync_status" widget="badge"
+                       decoration-success="last_sync_status == 'ok'"
+                       decoration-warning="last_sync_status == 'partial'"
+                       decoration-danger="last_sync_status == 'error'"/>
+                <field name="active" widget="boolean_toggle"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="pmk_tender_config_view_form" model="ir.ui.view">
+        <field name="name">pmk.tender.config.form</field>
+        <field name="model">pmk.tender.config</field>
+        <field name="arch" type="xml">
+            <form string="Настройки мониторинга тендеров ДФО"
+                  class="o_pmk_header_up o_pmk_head_a pmk-doc-form o_pmk_tender_cfg_form">
+                <header>
+                    <button name="action_request_sync" type="object"
+                            string="Запустить синхронизацию" class="btn-primary"/>
+                    <field name="last_sync_status" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="pmk-doc-top" name="pmk_doc_top">
+                        <div class="oe_title pmk-tnd-title">
+                            <h1>
+                                <field name="name" placeholder="Название профиля мониторинга…"/>
+                            </h1>
+                        </div>
+
+                        <div class="pmk-tnd-grid">
+                            <div class="pmk-tnd-f">
+                                <label for="provider" string="Источник данных"/>
+                                <field name="provider" nolabel="1"/>
+                            </div>
+                            <div class="pmk-tnd-f">
+                                <label for="min_price" string="Минимальная сумма контракта, ₽"/>
+                                <field name="min_price" nolabel="1"/>
+                            </div>
+                            <div class="pmk-tnd-f">
+                                <label for="lookback_days" string="Глубина проверки (дней)"/>
+                                <field name="lookback_days" nolabel="1"/>
+                            </div>
+
+                            <div class="pmk-tnd-f pmk-tnd-f--span2">
+                                <label for="regions_text" string="Коды регионов ДФО (через запятую)"/>
+                                <field name="regions_text" nolabel="1"/>
+                            </div>
+                            <div class="pmk-tnd-f" invisible="not scan_attachments">
+                                <label for="max_attachment_mb" string="Макс. размер вложения, МБ"/>
+                                <field name="max_attachment_mb" nolabel="1"/>
+                            </div>
+
+                            <div class="pmk-tnd-switches">
+                                <div class="pmk-tnd-sw">
+                                    <field name="active" nolabel="1" widget="boolean_toggle"/>
+                                    <label for="active" string="Активен"/>
+                                </div>
+                                <div class="pmk-tnd-sw">
+                                    <field name="law_44" nolabel="1"/>
+                                    <label for="law_44" string="44-ФЗ"/>
+                                </div>
+                                <div class="pmk-tnd-sw">
+                                    <field name="law_223" nolabel="1"/>
+                                    <label for="law_223" string="223-ФЗ"/>
+                                </div>
+                                <div class="pmk-tnd-sw">
+                                    <field name="law_615" nolabel="1"/>
+                                    <label for="law_615" string="615-ПП (капремонт)"/>
+                                </div>
+                                <div class="pmk-tnd-sw">
+                                    <field name="scan_attachments" nolabel="1"/>
+                                    <label for="scan_attachments" string="Искать в файлах ТЗ и смет"/>
+                                </div>
+                                <div class="pmk-tnd-sw-meta">
+                                    <span invisible="not sync_requested">⏳ В очереди ·</span>
+                                    <field name="sync_requested" invisible="1"/>
+                                    <span>Последний запуск:</span>
+                                    <field name="last_sync_at" nolabel="1" readonly="1"/>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <notebook>
+                        <page string="Ключевые слова и минус-слова" name="keywords">
+                            <div class="pmk-tnd-two-col">
+                                <div class="pmk-tnd-block">
+                                    <label for="keywords" string="Ключевые слова (по одному на строку)"/>
+                                    <field name="keywords" nolabel="1" placeholder="По одному слову/основе на строку…"/>
+                                </div>
+                                <div class="pmk-tnd-block">
+                                    <label for="minus_words" string="Минус-слова (отсечение мусора)"/>
+                                    <field name="minus_words" nolabel="1" placeholder="Слова для отсечения мусора…"/>
+                                </div>
+                            </div>
+                        </page>
+                        <page string="Коды ОКПД 2" name="okpd2">
+                            <div class="pmk-tnd-two-col">
+                                <div class="pmk-tnd-block">
+                                    <label for="okpd2_include" string="Целевые коды ОКПД 2"/>
+                                    <field name="okpd2_include" nolabel="1" placeholder="25.11, 24.33, 43.91…"/>
+                                </div>
+                                <div class="pmk-tnd-block">
+                                    <label for="okpd2_exclude" string="Исключаемые коды ОКПД 2"/>
+                                    <field name="okpd2_exclude" nolabel="1" placeholder="81.22, 81.29…"/>
+                                </div>
+                            </div>
+                        </page>
+                        <page string="Журнал последнего запуска" name="sync_log">
+                            <field name="last_sync_log" nolabel="1" readonly="1" class="pmk-tnd-log"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_pmk_tender_config" model="ir.actions.act_window">
+        <field name="name">Настройки мониторинга тендеров</field>
+        <field name="res_model">pmk.tender.config</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

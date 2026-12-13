@@ -1,0 +1,396 @@
+// Цельная 3-колоночная карточка контрагента (res.partner) в едином стиле ERP.
+
+.o_form_view.o_pmk_partner_form {
+  .o_field_widget.oe_avatar {
+    display: none !important;
+  }
+
+  // Выравниваем ширину карточки ровно по ширине меню второго уровня
+  .o_form_sheet_bg {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+
+  .o_form_sheet {
+    max-width: none !important;
+    width: 100% !important;
+    padding: 0 !important;
+  }
+
+  // Весь документ живёт внутри одного цельного .pmk-doc-top — пустой notebook скрываем
+  .o_notebook {
+    display: none !important;
+  }
+
+  .pmk-doc-top {
+    margin: 0 !important;
+    padding: 18px 22px 22px !important;
+
+    // Верхняя строка: ← | Название + (Действующая) | ... | [Организация ▾ | Сверить по ИНН | Checko.ru | ⚙ ▾ | ↻]
+    .pmk-partner-title {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 10px;
+      margin-bottom: 0 !important;
+      max-width: none !important;
+      width: 100%;
+
+      > .o_pmk_inline_back_slot {
+        order: 0;
+      }
+
+      > .pmk-partner-head-left {
+        order: 1;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        flex: 0 1 auto;
+        min-width: 0;
+        max-width: 52%;
+      }
+
+      .pmk-partner-h1 {
+        margin: 0 !important;
+        min-width: 120px;
+        line-height: 1.15 !important;
+
+        .o_field_widget,
+        input {
+          font-size: 20px !important;
+          font-weight: 700 !important;
+          line-height: 1.15 !important;
+          color: var(--pmk-text-strong, #1f2328) !important;
+          field-sizing: content;
+          width: auto !important;
+          min-width: 140px;
+          max-width: 100%;
+          border-color: transparent !important;
+          background: transparent !important;
+          padding: 0 4px !important;
+          height: 30px !important;
+          box-shadow: none !important;
+
+          &:hover,
+          &:focus {
+            border-color: var(--pmk-border, #d8dde4) !important;
+            background: #ffffff !important;
+            padding: 0 8px !important;
+          }
+        }
+      }
+
+      // Выпадашка «Организация ▾» состыкована вплотную с правой капсулой (30px, radius 9px — 1-в-1 как в Счёте)
+      > .pmk-partner-type {
+        order: 2;
+        margin-left: auto;
+        margin-right: -10px;
+        width: auto;
+        position: relative;
+        z-index: 1;
+
+        &::after {
+          content: "";
+          position: absolute;
+          right: 0;
+          top: 50%;
+          transform: translateY(-50%);
+          width: 1px;
+          height: 16px;
+          background: var(--pmk-border, #dedede);
+          pointer-events: none;
+        }
+      }
+
+      > .o_pmk_inline_actions_slot {
+        order: 3;
+        margin-left: 0 !important;
+
+        .o_pmk_inline_actions {
+          border-top-left-radius: 0 !important;
+          border-bottom-left-radius: 0 !important;
+          border-left: 0 !important;
+
+          // Разделитель между любыми соседними кнопками внутри капсулы («Сверить по ИНН» | «Checko.ru»)
+          button.btn + button.btn::before,
+          .o_pmk_head_a_keep > button.btn + button.btn::before,
+          button[name="action_pmk_checko_contacts"]::before {
+            content: "" !important;
+            position: absolute !important;
+            left: 0 !important;
+            top: 50% !important;
+            transform: translateY(-50%) !important;
+            width: 1px !important;
+            height: 16px !important;
+            background: var(--pmk-border, #dedede) !important;
+            display: block !important;
+          }
+        }
+      }
+    }
+
+    // Выпадашка «Организация ▾ / ИП или физлицо ▾» — 1-в-1 по высоте (30px) и шрифту (12.5px) с капсулой Счёта
+    .pmk-partner-type {
+      .o_field_widget {
+        margin: 0 !important;
+        width: auto !important;
+
+        // Гасим встроенный второй шеврон Odoo/Bootstrap при наведении (в Odoo 19 это <span class="o_select_menu_caret">)
+        &::after,
+        &::before,
+        .o_select_menu_caret,
+        .o_select_menu_toggler::after,
+        .o_select_menu_toggler::before,
+        .dropdown-toggle::after {
+          display: none !important;
+          content: none !important;
+        }
+      }
+
+      select,
+      .o_input,
+      .o_select_menu_toggler {
+        appearance: none !important;
+        -webkit-appearance: none !important;
+        field-sizing: content;
+        height: 30px !important;
+        min-height: 30px !important;
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: 170px !important;
+        padding: 0 24px 0 11px !important;
+        font-size: 12.5px !important;
+        font-weight: 500 !important;
+        line-height: 28px !important;
+        border-radius: 9px 0 0 9px !important;
+        background-color: var(--pmk-surface, #ffffff) !important;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 16 16' fill='none' stroke='%2357606a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E") !important;
+        background-repeat: no-repeat !important;
+        background-position: right 8px center !important;
+        background-size: 11px 11px !important;
+        border: 1px solid var(--pmk-border, #dedede) !important;
+        border-right: 0 !important;
+        color: #1f2328 !important;
+        box-shadow: none !important;
+        cursor: pointer;
+
+        &:hover,
+        &:focus {
+          background-color: rgba(15, 23, 42, 0.045) !important;
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 16 16' fill='none' stroke='%2357606a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E") !important;
+        }
+      }
+    }
+
+    .pmk-partner-status {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #e8f5ee;
+      color: #1e6b3a;
+      white-space: nowrap;
+
+      .o_field_widget {
+        margin: 0 !important;
+        color: inherit !important;
+      }
+    }
+
+    // Подзаголовок под названием: полное наименование из ЕГРЮЛ мелкой припиской вплотную
+    .pmk-partner-legal-sub {
+      margin: -3px 0 10px 34px;
+      line-height: 1.2;
+
+      .o_field_widget,
+      span {
+        font-size: 11.5px !important;
+        line-height: 1.2 !important;
+        color: #6b7280 !important;
+        display: block;
+      }
+    }
+  }
+
+  // 3 логичные колонки внутри единой карточки
+  .pmk-partner-cols {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 28px;
+    padding-top: 14px;
+    border-top: 1px solid #eef0f3;
+    align-items: start;
+  }
+
+  .pmk-pcol {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .pmk-pcol-head {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #8c959f;
+    margin-bottom: 2px;
+  }
+
+  .pmk-pf {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+
+    > label {
+      margin: 0 !important;
+      font-size: 12px !important;
+      font-weight: 500 !important;
+      color: var(--pmk-label, #57606a) !important;
+      line-height: 1.25;
+    }
+
+    > div[name^="pmk_slot_"] {
+      width: 100% !important;
+      min-width: 0;
+    }
+
+    .o_field_widget,
+    .o_field_widget > input,
+    .o_field_widget > textarea,
+    .o_field_widget > .o_input,
+    .o_field_many2one_selection {
+      width: 100% !important;
+      max-width: none !important;
+      margin: 0 !important;
+    }
+  }
+
+  .pmk-pf-pair {
+    display: grid;
+    grid-template-columns: 1fr 1.35fr;
+    gap: 12px;
+  }
+
+  // Официальные реквизиты (КПП, ОГРН, ОКПО, Юр. адрес) — чистый текст без рамок в покое,
+  // при клике можно поправить, если нужно
+  .pmk-pf--plain {
+    .o_field_widget > input,
+    .o_field_widget > textarea,
+    .o_field_widget > .o_input {
+      border-color: transparent !important;
+      background: transparent !important;
+      padding: 2px 0 !important;
+      box-shadow: none !important;
+      font-size: 13.5px !important;
+      font-weight: 500 !important;
+      color: #1f2328 !important;
+      min-height: 24px !important;
+      resize: none !important;
+
+      &:hover,
+      &:focus {
+        border-color: #d8dde4 !important;
+        background: #ffffff !important;
+        padding: 4px 8px !important;
+      }
+    }
+  }
+
+  // Плашка «Все контакты (Checko.ru)» — без обрезки
+  .pmk-pf--checko {
+    margin-top: 2px;
+    padding: 8px 12px;
+    background: #f6f8fa;
+    border: 1px solid #e2e6ec;
+    border-radius: 8px;
+
+    .o_field_widget,
+    .o_field_widget span,
+    .o_field_widget div {
+      white-space: pre-wrap !important;
+      overflow: visible !important;
+      text-overflow: clip !important;
+      word-break: break-word !important;
+      font-size: 13px !important;
+      line-height: 1.5 !important;
+      color: #1f2328 !important;
+      user-select: text !important;
+    }
+  }
+
+  // Нижние секции на всю ширину той же карточки (Контактные лица, Банковские счета)
+  .pmk-partner-section {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid #eef0f3;
+
+    .pmk-pcol-head {
+      margin-bottom: 8px;
+    }
+
+    // Убираем серую подложку и гигантскую карточку-кнопку в «Контактных лицах»
+    .o_field_x2many_kanban,
+    .o_kanban_view,
+    .o_kanban_renderer {
+      background: transparent !important;
+      background-color: transparent !important;
+      padding: 0 !important;
+      min-height: 0 !important;
+      gap: 10px !important;
+      align-items: center !important;
+    }
+
+    .o_kanban_record.o_kanban_ghost {
+      display: none !important;
+    }
+
+    .o_kanban_renderer .o-kanban-button-new,
+    .o_kanban_renderer .o_kanban_record:has(> button),
+    .o_field_x2many_kanban .o_kanban_record_add {
+      width: auto !important;
+      min-width: 0 !important;
+      max-width: none !important;
+      flex: 0 0 auto !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border: 0 !important;
+      background: transparent !important;
+      box-shadow: none !important;
+    }
+
+    .o_kanban_renderer button.btn,
+    .o_kanban_renderer .o-kanban-button-new {
+      height: 32px !important;
+      padding: 4px 14px !important;
+      font-size: 12.5px !important;
+      font-weight: 500 !important;
+      border-radius: 8px !important;
+      border: 1px solid #d8dde4 !important;
+      background: #ffffff !important;
+      color: #24292f !important;
+      box-shadow: none !important;
+
+      &:hover {
+        background: #f4f5f7 !important;
+        border-color: #c5ccd6 !important;
+      }
+    }
+  }
+}
+
+@media (max-width: 1100px) {
+  .o_form_view.o_pmk_partner_form .pmk-partner-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767.98px) {
+  .o_form_view.o_pmk_partner_form .pmk-partner-cols {
+    grid-template-columns: 1fr;
+  }
+}

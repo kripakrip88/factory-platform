@@ -187,9 +187,10 @@ class SaleOrder(models.Model):
     partner_id = fields.Many2one(string="Контрагент")
 
     # Шапка счёта (14.10.2026): вес продукции — из расчёта Odoo (основание —
-    # ссылкой на расчёт); ИНН контрагента — серым рядом с подписью.
+    # ссылкой на расчёт); ИНН организации и контрагента — серым рядом с подписью.
     pmk_weight_text = fields.Char("Вес продукции", compute="_compute_pmk_weight_text")
     pmk_partner_vat = fields.Char("ИНН контрагента", related="partner_id.vat")
+    pmk_org_inn = fields.Char("ИНН организации", related="pmk_org_id.inn")
 
     @api.depends("pmk_spec_id.total_weight")
     def _compute_pmk_weight_text(self):
@@ -456,6 +457,16 @@ class SaleOrder(models.Model):
             # «Оплата пришла», «Отмена»), мимо «Отправлен».
             closing = self.filtered(lambda o: o.state != vals["state"] and not o.pmk_is_revision)
         res = super().write(vals)
+        if not self.env.context.get(SYNC) and ({"pmk_org_id", "partner_id"} & set(vals)):
+            for order in self:
+                if order.pmk_spec_id and not order.pmk_is_revision and order.state in ("draft", "sent"):
+                    spec_vals = {}
+                    if "pmk_org_id" in vals and order.pmk_spec_id.pmk_org_id != order.pmk_org_id:
+                        spec_vals["pmk_org_id"] = order.pmk_org_id.id or False
+                    if "partner_id" in vals and order.pmk_spec_id.partner_id != order.partner_id:
+                        spec_vals["partner_id"] = order.partner_id.id or False
+                    if spec_vals:
+                        order.pmk_spec_id.sudo().with_context(pmk_orders_spec_writing=True).write(spec_vals)
         if reset:
             reset._pmk_reset_approval(_(
                 "Счёт изменён после согласования — снова «Черновик»: согласуйте заново."))

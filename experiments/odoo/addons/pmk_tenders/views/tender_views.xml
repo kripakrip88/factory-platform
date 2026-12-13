@@ -1,0 +1,296 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Список победителей тендеров ДФО: компактная таблица с итоговой суммой -->
+    <record id="pmk_tender_view_list" model="ir.ui.view">
+        <field name="name">pmk.tender.list</field>
+        <field name="model">pmk.tender</field>
+        <field name="arch" type="xml">
+            <list string="Победители тендеров ДФО" create="false"
+                  js_class="pmk_tender_list"
+                  class="o_pmk_tender_list"
+                  decoration-muted="state == 'irrelevant'"
+                  decoration-success="state == 'lead'"
+                  decoration-info="state == 'review'">
+                <field name="published_at" string="Дата" widget="date" width="95px"/>
+                <field name="law" widget="badge" width="76px"
+                       decoration-info="law == '44'"
+                       decoration-warning="law == '223'"
+                       decoration-success="law == '615'"/>
+                <field name="region_name" string="Регион" width="165px"/>
+                <field name="currency_id" optional="hide"/>
+                <field name="price" sum="Итого" widget="monetary" options="{'currency_field': 'currency_id'}" width="135px"/>
+                <field name="winner_name" column_invisible="1"/>
+                <field name="winner_display" string="Победитель" width="210px"
+                       decoration-muted="not winner_name"/>
+                <field name="winner_inn" string="ИНН" optional="show" width="115px"/>
+                <field name="winner_partner_id" string="Контрагент" optional="hide"/>
+                <field name="subject_short" string="Предмет"/>
+                <field name="matched_keywords" string="Ключевые слова" optional="show" width="145px"/>
+                <field name="matched_in_docs" string="В ТЗ" widget="boolean" optional="show" width="48px"/>
+                <field name="okpd2_codes" string="ОКПД 2" optional="hide"/>
+                <field name="customer_name" string="Заказчик" optional="hide"/>
+                <field name="reg_num" string="№ контракта" optional="hide"/>
+                <field name="state" widget="badge" width="105px"
+                       decoration-primary="state == 'new'"
+                       decoration-info="state == 'review'"
+                       decoration-success="state == 'lead'"
+                       decoration-muted="state == 'irrelevant'"/>
+                <button name="action_open_eis" type="object" string="ЕИС" icon="fa-external-link"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- Карточка победителя тендера -->
+    <record id="pmk_tender_view_form" model="ir.ui.view">
+        <field name="name">pmk.tender.form</field>
+        <field name="model">pmk.tender</field>
+        <field name="arch" type="xml">
+            <form string="Победитель тендера" create="false"
+                  class="o_pmk_header_up o_pmk_head_a pmk-doc-form o_pmk_tender_form">
+                <header>
+                    <button name="action_create_lead" type="object" string="Создать сделку"
+                            class="btn-primary" invisible="lead_id"/>
+                    <button name="action_create_lead" type="object" string="Открыть сделку"
+                            class="btn-secondary" invisible="not lead_id"/>
+                    <button name="action_open_eis" type="object" string="ЕИС"
+                            icon="fa-external-link" class="btn-secondary"/>
+                    <button name="action_open_listorg" type="object" string="List-Org"
+                            icon="fa-building-o" class="btn-secondary" invisible="not winner_inn"/>
+                    <button name="action_mark_review" type="object" string="В прозвон"
+                            invisible="state != 'new'"/>
+                    <button name="action_mark_negotiation" type="object" string="Переговоры"
+                            invisible="state not in ('new', 'review')"/>
+                    <button name="action_mark_irrelevant" type="object" string="Не целевой"
+                            invisible="state == 'irrelevant'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="new,review,negotiation,lead"/>
+                </header>
+                <sheet>
+                    <div class="pmk-doc-top" name="pmk_doc_top">
+                        <div class="oe_title pmk-tnd-title">
+                            <h1>
+                                <span class="pmk-tnd-title__doc">Контракт №</span>
+                                <field name="reg_num" readonly="1"/>
+                                <field name="law" widget="badge" readonly="1"
+                                       decoration-info="law == '44'"
+                                       decoration-warning="law == '223'"
+                                       decoration-success="law == '615'"/>
+                            </h1>
+                        </div>
+
+                        <field name="currency_id" invisible="1"/>
+                        <field name="is_existing_partner" invisible="1"/>
+
+                        <div class="pmk-tnd-grid">
+                            <div class="pmk-tnd-f">
+                                <div class="pmk-tnd-label">
+                                    <label for="winner_name" string="Победитель"/>
+                                    <span class="pmk-tnd-inn" invisible="not winner_inn">ИНН <field name="winner_inn" nolabel="1" readonly="1"/></span>
+                                    <span class="pmk-tnd-inn" invisible="not winner_status">· <field name="winner_status" nolabel="1" readonly="1"/></span>
+                                </div>
+                                <div class="pmk-tnd-readonly-val">
+                                    <field name="winner_name" nolabel="1" readonly="1" placeholder="Скрыт в ЕИС (223-ФЗ)"/>
+                                </div>
+                            </div>
+
+                            <div class="pmk-tnd-f">
+                                <label for="price" string="Сумма контракта"/>
+                                <div class="pmk-tnd-price">
+                                    <field name="price" nolabel="1" widget="monetary" options="{'currency_field': 'currency_id'}" readonly="1"/>
+                                </div>
+                            </div>
+
+                            <div class="pmk-tnd-f">
+                                <label for="winner_director" string="Руководитель (DaData)"/>
+                                <div class="pmk-tnd-readonly-val">
+                                    <field name="winner_director" nolabel="1" readonly="1" placeholder="—"/>
+                                </div>
+                            </div>
+
+                            <div class="pmk-tnd-f">
+                                <label for="contact_phone" string="Телефон для связи"/>
+                                <field name="contact_phone" nolabel="1" widget="phone" placeholder="Телефон (из ЕИС/DaData или вручную)…"/>
+                            </div>
+
+                            <div class="pmk-tnd-f">
+                                <label for="contact_email" string="Email для связи"/>
+                                <field name="contact_email" nolabel="1" widget="email" placeholder="Email (из ЕИС/DaData или вручную)…"/>
+                            </div>
+
+                            <div class="pmk-tnd-f">
+                                <label for="contact_name" string="Контактное лицо"/>
+                                <field name="contact_name" nolabel="1" placeholder="ФИО / должность для прозвона…"/>
+                            </div>
+
+                            <div class="pmk-tnd-f">
+                                <div class="pmk-tnd-label">
+                                    <label for="customer_name" string="Заказчик"/>
+                                    <span class="pmk-tnd-inn" invisible="not customer_inn">ИНН <field name="customer_inn" nolabel="1" readonly="1"/></span>
+                                </div>
+                                <div class="pmk-tnd-readonly-val">
+                                    <field name="customer_name" nolabel="1" readonly="1"/>
+                                </div>
+                            </div>
+
+                            <div class="pmk-tnd-f">
+                                <label for="region_name" string="Регион"/>
+                                <div class="pmk-tnd-readonly-val">
+                                    <field name="region_name" nolabel="1" readonly="1"/>
+                                </div>
+                            </div>
+
+                            <div class="pmk-tnd-f">
+                                <label for="published_at" string="Дата публикации"/>
+                                <div class="pmk-tnd-readonly-val">
+                                    <field name="published_at" nolabel="1" readonly="1"/>
+                                </div>
+                            </div>
+
+                            <div class="pmk-tnd-f pmk-tnd-f--span2" invisible="not winner_address">
+                                <div class="pmk-tnd-label">
+                                    <label for="winner_address" string="Юридический адрес (DaData)"/>
+                                    <span class="pmk-tnd-inn" invisible="not winner_kpp">КПП <field name="winner_kpp" nolabel="1" readonly="1"/></span>
+                                    <span class="pmk-tnd-inn" invisible="not winner_ogrn">· ОГРН <field name="winner_ogrn" nolabel="1" readonly="1"/></span>
+                                </div>
+                                <div class="pmk-tnd-readonly-val">
+                                    <field name="winner_address" nolabel="1" readonly="1"/>
+                                </div>
+                            </div>
+
+                            <div class="pmk-tnd-f" invisible="not winner_partner_id and not lead_id">
+                                <label for="winner_partner_id" string="В базе Odoo"/>
+                                <div class="pmk-tnd-readonly-val">
+                                    <field name="winner_partner_id" nolabel="1" readonly="1"/>
+                                </div>
+                            </div>
+
+                            <div class="pmk-tnd-f">
+                                <label for="purchase_number" string="№ закупки (ЕИС)"/>
+                                <div class="pmk-tnd-readonly-val">
+                                    <field name="purchase_number" nolabel="1" readonly="1"/>
+                                </div>
+                            </div>
+
+                            <div class="pmk-tnd-f">
+                                <label for="okpd2_codes" string="ОКПД 2 / коды работ"/>
+                                <div class="pmk-tnd-readonly-val">
+                                    <field name="okpd2_codes" nolabel="1" readonly="1"/>
+                                </div>
+                            </div>
+
+                            <div class="pmk-tnd-f">
+                                <label for="matched_keywords" string="Найденные ключевые слова"/>
+                                <div class="pmk-tnd-readonly-val">
+                                    <field name="matched_keywords" nolabel="1" readonly="1"/>
+                                </div>
+                            </div>
+
+                            <div class="pmk-tnd-f pmk-tnd-f--span2" invisible="not eis_url">
+                                <label for="eis_url" string="Ссылка на ЕИС"/>
+                                <div class="pmk-tnd-readonly-val">
+                                    <field name="eis_url" nolabel="1" widget="url" readonly="1"/>
+                                </div>
+                            </div>
+
+                            <div class="pmk-tnd-f" invisible="not winner_website">
+                                <label for="winner_website" string="Сайт компании"/>
+                                <div class="pmk-tnd-readonly-val">
+                                    <field name="winner_website" nolabel="1" widget="url" readonly="1"/>
+                                </div>
+                            </div>
+
+                            <div class="pmk-tnd-f" invisible="not lead_id">
+                                <label for="lead_id" string="Сделка в CRM"/>
+                                <field name="lead_id" nolabel="1" readonly="1"/>
+                            </div>
+                        </div>
+                    </div>
+
+                    <notebook>
+                        <page string="Предмет и цитаты из ТЗ" name="subject_snippets">
+                            <div class="pmk-tnd-two-col">
+                                <div class="pmk-tnd-block">
+                                    <label for="subject" string="Предмет контракта / закупки"/>
+                                    <field name="subject" nolabel="1" readonly="1"/>
+                                </div>
+                                <div class="pmk-tnd-block">
+                                    <label for="match_snippets" string="Цитаты из ТЗ и смет"/>
+                                    <field name="match_snippets" nolabel="1" readonly="1"
+                                           placeholder="Совпадения внутри файлов ТЗ/смет не зафиксированы."/>
+                                </div>
+                            </div>
+                        </page>
+                        <page string="Файлы документации" name="docs">
+                            <field name="doc_line_ids" readonly="1">
+                                <list string="Файлы">
+                                    <field name="file_name"/>
+                                    <field name="parsed_ok" widget="boolean" width="90px"/>
+                                    <field name="matched_keywords" width="200px"/>
+                                    <field name="snippet"/>
+                                    <button name="action_preview_file" type="object" string="Просмотр" icon="fa-eye"
+                                            invisible="not file_url"/>
+                                    <button name="action_open_file" type="object" string="Скачать" icon="fa-download"
+                                            invisible="not file_url"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Комментарий" name="note">
+                            <field name="note" placeholder="Заметки менеджера по контакту с победителем…"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <!-- Поиск и быстрые фильтры -->
+    <record id="pmk_tender_view_search" model="ir.ui.view">
+        <field name="name">pmk.tender.search</field>
+        <field name="model">pmk.tender</field>
+        <field name="arch" type="xml">
+            <search string="Поиск тендеров">
+                <field name="winner_name" string="Победитель"/>
+                <field name="winner_inn" string="ИНН победителя"/>
+                <field name="subject" string="Предмет"/>
+                <field name="matched_keywords" string="Ключевые слова"/>
+                <field name="region_name" string="Регион"/>
+                <field name="reg_num" string="№ контракта"/>
+                <field name="customer_name" string="Заказчик"/>
+
+                <filter name="filter_new" string="Новые" domain="[('state', '=', 'new')]"/>
+                <filter name="filter_active_work" string="Актуальные (без нецелевых)" domain="[('state', '!=', 'irrelevant')]"/>
+                <filter name="filter_existing_partner" string="Уже наш контрагент" domain="[('is_existing_partner', '=', True)]"/>
+                <filter name="filter_in_docs" string="Найдено в ТЗ / сметах" domain="[('matched_in_docs', '=', True)]"/>
+                <separator/>
+                <filter name="filter_44" string="44-ФЗ" domain="[('law', '=', '44')]"/>
+                <filter name="filter_223" string="223-ФЗ" domain="[('law', '=', '223')]"/>
+                <filter name="filter_615" string="615-ПП" domain="[('law', '=', '615')]"/>
+                <separator/>
+                <filter name="filter_1m" string="От 1 млн ₽" domain="[('price', '>=', 1000000)]"/>
+                <filter name="filter_3m" string="От 3 млн ₽" domain="[('price', '>=', 3000000)]"/>
+                <filter name="filter_10m" string="От 10 млн ₽" domain="[('price', '>=', 10000000)]"/>
+
+                <group>
+                    <filter name="group_region" string="Регион" context="{'group_by': 'region_name'}"/>
+                    <filter name="group_law" string="Закон" context="{'group_by': 'law'}"/>
+                    <filter name="group_state" string="Статус" context="{'group_by': 'state'}"/>
+                    <filter name="group_winner" string="Победитель" context="{'group_by': 'winner_inn'}"/>
+                    <filter name="group_date" string="Дата публикации" context="{'group_by': 'published_at:day'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_pmk_tenders" model="ir.actions.act_window">
+        <field name="name">Победители тендеров ДФО</field>
+        <field name="res_model">pmk.tender</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_filter_active_work': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Тендеров пока нет</p>
+            <p>Фоновый воркер ежедневно загружает победителей по 44-ФЗ, 223-ФЗ и 615-ПП
+               по регионам ДФО и проверяет ключевые слова в документации. Настроить
+               минимальную сумму, коды ОКПД 2 и слова можно в разделе «Настройки мониторинга».</p>
+        </field>
+    </record>
+</odoo>

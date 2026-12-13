@@ -279,9 +279,17 @@
                 </div>
                 <div class="small text-muted" t-if="state.detail.partner.phone" t-esc="state.detail.partner.phone"/>
               </div>
+              <button class="btn btn-sm btn-link px-0 mt-1 text-muted"
+                      t-on-click="() => this.openLinkModal('res.partner')">
+                <i class="fa fa-exchange me-1"/>Сменить организацию
+              </button>
             </t>
             <t t-else="">
-              <div class="small text-muted">Не привязан (не найден по телефону). При создании сделки создастся новый контакт.</div>
+              <div class="small text-muted mb-2">Не привязан (не найден по телефону).</div>
+              <button class="btn btn-sm btn-outline-secondary w-100"
+                      t-on-click="() => this.openLinkModal('res.partner')">
+                <i class="fa fa-building-o me-1"/>Привязать к организации
+              </button>
             </t>
           </div>
 

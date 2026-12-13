@@ -51,7 +51,7 @@ PAID_STATES = ("Предоплата получена", "Оплачен", "По�
 class CrmLeadMs(models.Model):
     _inherit = "crm.lead"
 
-    pmk_source = fields.Selection(selection_add=[("ms", "Счёт в МоёмСкладе")],
+    pmk_source = fields.Selection(selection_add=[("ms", "МойСклад")],
                                   ondelete={"ms": "set null"})
 
 

@@ -49,6 +49,9 @@
         <span class="pmk-spec-title__new" invisible="type != 'lead'">Лид</span>
         <span class="pmk-spec-title__from" invisible="not pmk_number_date">от</span>
         <field name="pmk_number_date" widget="pmk_long_date" readonly="1" class="pmk-spec-title__date" invisible="not pmk_number_date"/>
+        <span class="badge rounded-pill text-bg-success ms-2 align-middle"
+              style="font-size: 12px; font-weight: 600; vertical-align: middle;"
+              invisible="probability &lt; 100 or not active">Выиграно</span>
       </xpath>
       <!-- Доход, «в», вероятность, переключатель автомата — весь h2. -->
       <xpath expr="//div[hasclass('oe_title')]/h2" position="attributes">
@@ -101,7 +104,7 @@
           </div>
           <!-- У проигранной (архивной) сделки кнопки «Расчёт и КП» нет —
                и подсказки про неё тоже. -->
-          <span class="pmk-deal-money__empty" invisible="pmk_spec_id or not active">Расчёта ещё нет — «Создать → Расчёт» заведёт его со сделкой и клиентом</span>
+          <span class="pmk-deal-money__empty" invisible="pmk_spec_id or not active or probability &gt;= 100">Расчёта ещё нет — «Создать → Расчёт» заведёт его со сделкой и клиентом</span>
         </div>
       </xpath>
 

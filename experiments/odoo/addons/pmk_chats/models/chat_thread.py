@@ -68,7 +68,65 @@ class PmkChatThread(models.Model):
              LIMIT 1
         """, (f"%{tail}",))
         row = self.env.cr.fetchone()
-        return self.env["res.partner"].browse(row[0]) if row else self.env["res.partner"]
+        if not row:
+            return self.env["res.partner"]
+        partner = self.env["res.partner"].browse(row[0])
+        return partner.commercial_partner_id or partner
+
+    def _ensure_contact_in_company(self, company):
+        """Автоматически добавляет собеседника чата в «Контактные лица» организации (без дублей)."""
+        self.ensure_one()
+        company = company.commercial_partner_id
+        if not company or not company.is_company:
+            return False
+        phone = (self.peer_phone or "").strip()
+        name = (self.peer_name or "").strip()
+        tail = _digits_tail(phone)
+        if not tail and not name:
+            return False
+
+        # Не создаём дубль, если номер уже стоит на самой компании или у кого-то из её контактных лиц
+        if tail:
+            if _digits_tail(company.phone) == tail:
+                return False
+            for ch in company.child_ids:
+                if _digits_tail(ch.phone) == tail:
+                    return ch
+        elif name:
+            if name.lower() == (company.name or "").strip().lower():
+                return False
+            for ch in company.child_ids:
+                if (ch.name or "").strip().lower() == name.lower():
+                    return ch
+
+        src_labels = {"whatsapp": "WhatsApp", "telegram": "Telegram", "max": "Max", "matrix": "Чат"}
+        src_label = src_labels.get(self.source_type or self.channel_type, "Мессенджер")
+        return self.env["res.partner"].sudo().create({
+            "parent_id": company.id,
+            "type": "contact",
+            "is_company": False,
+            "name": name or phone,
+            "phone": phone or False,
+            "comment": f"Добавлен автоматически из {src_label}",
+        })
+
+    @api.model
+    def link_thread_to_partner(self, thread_id, partner_id):
+        """Привязать диалог к организации и автоматически добавить собеседника в её контактные лица."""
+        thread = self.browse(int(thread_id)).exists()
+        partner = self.env["res.partner"].browse(int(partner_id)).exists()
+        if not thread or not partner:
+            raise UserError(_("Диалог или контрагент не найдены."))
+        company = partner.commercial_partner_id or partner
+        thread.sudo().write({"partner_id": company.id})
+        contact = thread._ensure_contact_in_company(company)
+        return {
+            "ok": True,
+            "partner_id": company.id,
+            "partner_name": company.name,
+            "contact_created": bool(contact),
+            "contact_name": contact.name if contact else "",
+        }
 
     @api.model
     def _ingest_bridge_event(self, ev):
@@ -459,7 +517,15 @@ class PmkChatThread(models.Model):
         if not thread:
             raise UserError(_("Диалог не найден."))
 
-        title = (lead_name or "").strip() or f"Заявка из {thread.channel_type.upper()}: {thread.partner_id.name or thread.peer_name}"
+        src_type = thread.source_type or thread.channel_type
+        src_labels = {
+            "whatsapp": "WhatsApp",
+            "telegram": "Telegram",
+            "max": "Max",
+            "matrix": "Чат",
+        }
+        src_label = src_labels.get(src_type, (src_type or "Чат").upper())
+        title = (lead_name or "").strip() or f"Заявка из {src_label}: {thread.partner_id.name or thread.peer_name}"
         recent = thread.message_ids.sorted(key=lambda r: (r.sent_at or fields.Datetime.now(), r.id))[-15:]
         desc_lines = [
             f"<p><strong>Источник:</strong> {escape(thread.channel_id.name)} ({escape(thread.peer_name)}"
@@ -471,7 +537,7 @@ class PmkChatThread(models.Model):
             if m.body:
                 desc_lines.append(f"<p><b>{escape(who)}:</b> {escape(m.body)}</p>")
 
-        lead = self.env["crm.lead"].create({
+        lead_vals = {
             "name": title,
             "type": "opportunity",
             "partner_id": thread.partner_id.id if thread.partner_id else False,
@@ -479,7 +545,13 @@ class PmkChatThread(models.Model):
             "phone": thread.peer_phone or False,
             "user_id": thread.user_id.id or self.env.user.id,
             "description": Markup("".join(desc_lines)),
-        })
+        }
+        Lead = self.env["crm.lead"]
+        if "pmk_source" in Lead._fields and src_type in ("whatsapp", "telegram", "max"):
+            allowed_keys = {k for k, _lbl in Lead._fields["pmk_source"].selection}
+            if src_type in allowed_keys:
+                lead_vals["pmk_source"] = src_type
+        lead = Lead.create(lead_vals)
         thread.write({"lead_ids": [(4, lead.id)]})
 
         # Копируем все чертежи / фото / PDF из чата в сделку
@@ -566,12 +638,26 @@ class PmkChatThread(models.Model):
 
     @api.model
     def search_link_targets(self, target_model, query="", thread_id=False):
-        """Быстрый поиск сделок или счетов для привязки файла/сообщения."""
-        if target_model not in ("crm.lead", "sale.order"):
+        """Быстрый поиск сделок, счетов или организаций для привязки."""
+        if target_model not in ("crm.lead", "sale.order", "res.partner"):
             raise UserError(_("Неподдерживаемый тип документа."))
         q = (query or "").strip()
         thread = self.browse(int(thread_id)).exists() if thread_id else self.browse()
         partner_id = thread.partner_id.commercial_partner_id.id if thread and thread.partner_id else False
+
+        if target_model == "res.partner":
+            dom = [("active", "=", True), ("is_company", "=", True)]
+            if q:
+                dom += ["|", ("name", "ilike", q), ("vat", "ilike", q)]
+            recs = self.env["res.partner"].search(dom, order="name asc", limit=25)
+            return [
+                {
+                    "id": r.id,
+                    "name": r.name,
+                    "sub": " · ".join(x for x in [f"ИНН {r.vat}" if r.vat else "", r.phone or ""] if x),
+                }
+                for r in recs[:20]
+            ]
 
         if target_model == "crm.lead":
             dom = [("active", "=", True)]

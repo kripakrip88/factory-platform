@@ -25,7 +25,7 @@
             </div>
             <div class="o_pmk_home__k" t-att-class="{ 'o_pmk_home__k--warn': d.metal and d.metal.late }" t-on-click="() => this.open('stage', 'metal')">
               <div class="l">Ждём металл</div><div class="v" t-esc="d.orders.metal"/>
-              <div class="s"><t t-if="d.metal and d.metal.late">опаздывает: <t t-esc="d.metal.late"/> из <t t-esc="d.metal.count"/></t><t t-elif="d.metal"><t t-esc="d.metal.count"/> <t t-esc="d.metal.count_word"/> в пути</t></div>
+              <div class="s"><t t-if="d.metal and d.metal.late">заявки: опаздывает <t t-esc="d.metal.late"/> из <t t-esc="d.metal.count"/></t><t t-elif="d.metal"><t t-esc="d.metal.count"/> <t t-esc="d.metal.count_word"/> в пути</t></div>
             </div>
             <div class="o_pmk_home__k" t-on-click="() => this.open('stage', 'work')">
               <div class="l">В цеху</div><div class="v" t-esc="d.orders.work"/>

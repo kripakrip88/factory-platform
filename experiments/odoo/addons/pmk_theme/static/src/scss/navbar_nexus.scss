@@ -1329,7 +1329,7 @@ $pmk-nav-tones: (
     gap: 0;
     height: var(--o-navbar-height, 46px);
     margin-left: 0;
-    padding: 0 12px 0 calc(var(--pmk-edge, 16px) + 12px);
+    padding: 0 12px 0 calc(var(--pmk-edge, 16px) + 21px);
   }
 
   header.o_navbar .pmk_apps_bar .pmk_app {

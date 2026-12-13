@@ -51,6 +51,8 @@ _STATE_COLOR = {
 # схеме = строка здесь + ветка в _neighbors.
 _STAGES = {
     'mail.client.message': (0, 'Письмо'),
+    'pmk.chat.thread': (0, 'Чат'),
+    'pmk.tender': (0, 'Тендер ДФО'),
     # Клиент — карточка контакта сделки (разбор схемы 12.10.2026: «лид — это
     # потенциальный клиент»). Лист схемы: дальше от клиента обход не идёт, иначе
     # схема заказа тащила бы все сделки клиента.
@@ -306,6 +308,28 @@ class PmkFlowBuilder(models.AbstractModel):
                 return 'письмо от %s' % local.strftime('%d.%m.%Y'), 'grey'
             return 'письмо', 'grey'
 
+        if model == 'pmk.tender':
+            law_label = dict(record._fields['law'].selection).get(record.law, record.law or '')
+            price_str = ('%s ₽' % _num(record.price)) if record.price else ''
+            parts = [p for p in (law_label, price_str) if p]
+            color = {
+                'lead': 'green',
+                'negotiation': 'blue',
+                'review': 'blue',
+                'irrelevant': 'red',
+            }.get(record.state, 'grey')
+            return (' · '.join(parts) if parts else 'тендер'), color
+
+        if model == 'pmk.chat.thread':
+            src = _field(record, 'source_type') or _field(record, 'channel_type')
+            src_label = {
+                'whatsapp': 'WhatsApp',
+                'telegram': 'Telegram',
+                'max': 'Max',
+                'matrix': 'Чат',
+            }.get(src, 'Чат')
+            return src_label, 'blue'
+
         return None
 
     @api.model
@@ -401,6 +425,10 @@ class PmkFlowBuilder(models.AbstractModel):
                 hint = '%s\nЩелчок — письмо в почте' % hint
             elif target:
                 hint = '%s\nЩелчок откроет сделку: этого письма нет в вашей почте' % hint
+        elif record._name == 'pmk.tender':
+            label = 'Контракт № %s' % (record.reg_num or record.id)
+        elif record._name == 'pmk.chat.thread':
+            label = record.peer_name or record.display_name or 'Диалог'
         else:
             label = record.display_name or '—'
         return {
@@ -630,10 +658,17 @@ class PmkFlowBuilder(models.AbstractModel):
             # Письмо знает свой лид: поле ставит кнопка «Создать лида»
             # (pmk_mail_ui/models/mail_client_message.py).
             linked.append(self._optional_rel(record, 'pmk_lead_id', hidden))
+        elif model == 'pmk.tender':
+            linked.append(self._optional_rel(record, 'lead_id', hidden))
+            if not _field(record, 'lead_id'):
+                linked.append(self._optional_rel(record, 'winner_partner_id', hidden))
+        elif model == 'pmk.chat.thread':
+            linked.append(self._optional_rel(record, 'lead_ids', hidden))
         elif model == 'crm.lead':
-            # Письма, из которых сделан лид. Лиды, пришедшие на алиас zakaz@
-            # без кнопки, этой ссылки не имеют — их письмо лежит в чате лида.
+            # Письма, тендеры и чаты, из которых сделана сделка.
             linked.append(self._referrers('mail.client.message', 'pmk_lead_id', record.id, hidden))
+            linked.append(self._referrers('pmk.tender', 'lead_id', record.id, hidden))
+            linked.append(self._search_linked('pmk.chat.thread', [('lead_ids', 'in', [record.id])], hidden))
             partner = self._optional_rel(record, 'partner_id', hidden)
             linked.append(partner.commercial_partner_id if partner else partner)
             # Расчёты металлопроката висят на сделке (модуль pmk_deal).

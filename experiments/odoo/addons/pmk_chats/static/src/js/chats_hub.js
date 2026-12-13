@@ -297,13 +297,17 @@ export class PmkChatsHub extends Component {
 
     // ─── Привязка сообщения/файла к сделке или счёту ─────────────────────────
 
-    async openLinkModal(model, msg, att = null) {
+    async openLinkModal(model, msg = null, att = null) {
         this.state.ctxMenu = null;
-        const title = model === "crm.lead" ? "Привязать к сделке" : "Привязать к счёту";
+        const titles = {
+            "crm.lead": "Привязать к сделке",
+            "sale.order": "Привязать к счёту",
+            "res.partner": "Привязать к организации",
+        };
         this.state.linkModal = {
             model,
-            title,
-            msgId: msg.id,
+            title: titles[model] || "Привязать",
+            msgId: msg ? msg.id : false,
             attId: att ? att.id : false,
             query: "",
             items: [],
@@ -338,6 +342,24 @@ export class PmkChatsHub extends Component {
         if (!m || m.saving) return;
         m.saving = true;
         try {
+            if (m.model === "res.partner") {
+                const res = await this.orm.call(
+                    "pmk.chat.thread",
+                    "link_thread_to_partner",
+                    [this.state.activeThreadId, item.id]
+                );
+                this.notification.add(
+                    `Диалог привязан к «${res.partner_name}»` +
+                        (res.contact_created ? ` · контакт «${res.contact_name}» добавлен в организацию` : ""),
+                    { type: "success" }
+                );
+                this.state.linkModal = null;
+                await this.loadHub();
+                if (this.state.activeThreadId) {
+                    await this.openThread(this.state.activeThreadId, false);
+                }
+                return;
+            }
             const res = await this.orm.call(
                 "pmk.chat.thread",
                 "attach_message_to_record",

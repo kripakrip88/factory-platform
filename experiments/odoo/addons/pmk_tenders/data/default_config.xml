@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="pmk_tender_config_dfo_default" model="pmk.tender.config">
+            <field name="name">ДФО — Металлоконструкции, кровля, фасады</field>
+            <field name="active">True</field>
+            <field name="provider">gosplan</field>
+            <field name="regions_text">03, 14, 25, 27, 28, 41, 49, 65, 75, 79, 87</field>
+            <field name="law_44">True</field>
+            <field name="law_223">True</field>
+            <field name="law_615">True</field>
+            <field name="min_price">500000</field>
+            <field name="lookback_days">3</field>
+            <field name="scan_attachments">True</field>
+            <field name="max_attachment_mb">25</field>
+        </record>
+    </data>
+</odoo>

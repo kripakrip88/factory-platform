@@ -3162,11 +3162,17 @@ $pmk-card-line: unquote("var(--pmk-border, #cfd3dc)") !default;
   // рамка с !important (0,2,1). Ядро: первой таблице вкладки — margin-top
   // -16 px и крайние ячейки от --Notebook-padding-x (0,9,0) — после 52.1 это
   // 0, текст лёг бы на рамку. Поэтому !important.
+  .o_action_manager .o_form_view .o_form_sheet:has(> .pmk-doc-top) .o_field_x2many_list {
+    background: transparent !important;
+  }
+
   .o_action_manager .o_form_view .o_form_sheet:has(> .pmk-doc-top) .o_field_x2many_list > .o_list_renderer {
     --ListRenderer-table-padding-x: #{$pmk-table-pad-x} !important;
     margin: 0 !important;
     border: 1px solid $pmk-card-line !important;
-    border-radius: $pmk-card-r;
+    border-radius: $pmk-card-r !important;
+    overflow-x: auto !important;
+    overflow-y: clip !important;
   }
 
   // ─── 52.6 Карточки итогов — скругление 10 ──────────────────────────────
@@ -4250,26 +4256,94 @@ body:not(.o_nexus_dark) {
       flex-shrink: 0;
     }
 
-    // Все кнопки справа — компактные 26 px вровень с визуальной высотой заголовка h1.
+    // Единая цельная полоса действий справа (как сводка KPI на главных, Антон 12.12.2026):
+    // одна рамка, тонкие вертикальные разделители, переключение между документами (< >) скрыто.
     .o_pmk_inline_actions {
-      gap: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 0 !important;
       flex-wrap: nowrap;
+      background: var(--pmk-surface, #ffffff);
+      border: 1px solid var(--pmk-border, #dedede);
+      border-radius: 9px;
+      padding: 0;
 
-      .btn {
-        height: 26px !important;
-        min-height: 26px !important;
+      .btn,
+      .o_pmk_sb_compact,
+      .o_statusbar_status .dropdown-toggle {
+        position: relative;
+        height: 28px !important;
+        min-height: 28px !important;
         padding-top: 0 !important;
         padding-bottom: 0 !important;
+        margin: 0 !important;
         font-size: 12.5px !important;
         line-height: 1 !important;
-        border-radius: 7px !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        transition: background-color 0.14s ease-out;
+
+        &:hover {
+          background: rgba(15, 23, 42, 0.045) !important;
+        }
+
+        &:active {
+          background: rgba(15, 23, 42, 0.075) !important;
+        }
+      }
+
+      // Главная акцентная кнопка внутри полосы («Создать сделку», «Запустить синхронизацию» и т. д.)
+      // не должна становиться белым текстом на белом фоне.
+      .btn.btn-primary {
+        background: #1f2328 !important;
+        background-image: none !important;
+        color: #ffffff !important;
+        font-weight: 600;
+        padding-left: 12px !important;
+        padding-right: 12px !important;
+
+        &:hover {
+          background: #32383f !important;
+        }
+
+        &:active {
+          background: #111418 !important;
+        }
+      }
+
+      // Скругления крайних кнопок по форме общей капсулы (в т. ч. когда левый слот пуст,
+      // как в карточке тендера и настроек — тогда первой идёт .o_pmk_cp_header_buttons).
+      > :first-child .btn:first-child,
+      > .o_form_status_indicator:has(.d-none) + .o_pmk_head_a_left .btn:first-child,
+      > .o_pmk_head_a_left:not(:has(.btn, button)) + .o_pmk_cp_header_buttons .btn:first-child,
+      .o_pmk_cp_header_buttons .btn.btn-primary:first-child {
+        border-top-left-radius: 8px !important;
+        border-bottom-left-radius: 8px !important;
+      }
+
+      // Не рисуем левый вертикальный разделитель на первой видимой кнопке капсулы.
+      > .o_pmk_head_a_left:not(:has(.btn, button)) + .o_pmk_cp_header_buttons .btn:first-child::before,
+      .o_pmk_cp_header_buttons .btn.btn-primary:first-child::before {
+        display: none !important;
+      }
+
+      .o_pmk_doc_tools .btn.o_pmk_doc_tools__btn {
+        border-top-right-radius: 8px !important;
+        border-bottom-right-radius: 8px !important;
       }
 
       .o_pmk_head_a_left {
         margin-left: 0 !important;
+      }
+
+      // Прячем пустые слоты, чтобы они не давали лишних разделителей.
+      .o_pmk_cp_header:not(:has(.btn, .dropdown-toggle, button)) {
+        display: none !important;
       }
 
       .o_pmk_cp_header > .o_form_statusbar {
@@ -4283,38 +4357,76 @@ body:not(.o_nexus_dark) {
         .o_statusbar_buttons {
           padding: 0 !important;
           margin: 0 !important;
-          gap: 6px !important;
+          gap: 0 !important;
         }
       }
 
-      // Компактный статусбар (этап сделки/заказа/счёта) в ту же высоту 26 px.
+      // Компактный статусбар (этап сделки/заказа/счёта) в ту же единую полосу.
       .o_pmk_cp_header_status {
-        .o_statusbar_status,
+        position: relative;
+
+        .o_statusbar_status {
+          padding: 0 !important;
+          margin: 0 !important;
+          height: 28px !important;
+          min-height: 28px !important;
+          border: 0 !important;
+          border-radius: 0 !important;
+          box-shadow: none !important;
+        }
+
         .o_pmk_sb_compact,
         .o_arrow_button,
         .dropdown-toggle {
-          height: 26px !important;
-          min-height: 26px !important;
+          height: 28px !important;
+          min-height: 28px !important;
           font-size: 12.5px !important;
+          border: 0 !important;
+          border-radius: 0 !important;
+          box-shadow: none !important;
+          padding-left: 11px !important;
+          padding-right: 11px !important;
         }
       }
 
       .o_pmk_doc_menu,
       .o_cp_action_menus,
       .o_pmk_doc_tools {
-        gap: 6px !important;
+        position: relative;
+        gap: 0 !important;
         padding: 0 !important;
         margin: 0 !important;
       }
 
+      // Тонкие вертикальные разделители между кнопками (как в .o_pmk_home__kpi).
+      .o_pmk_doc_menu > .btn + .btn::before,
+      .o_pmk_cp_header_buttons .btn::before,
+      .o_pmk_cp_header_status::before,
+      .o_cp_action_menus::before,
+      .o_pmk_doc_tools::before,
+      .o_form_status_indicator:not(:has(.o_form_status_indicator_buttons.d-none)) + .o_pmk_head_a_left::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 6px;
+        bottom: 6px;
+        width: 1px;
+        background: var(--pmk-border, #e2e4e9);
+        pointer-events: none;
+      }
+
+      .o_pmk_head_a_left {
+        position: relative;
+      }
+
       .o_pmk_doc_menu .btn {
-        padding-left: 9px !important;
-        padding-right: 9px !important;
+        padding-left: 10px !important;
+        padding-right: 10px !important;
       }
 
       .o_pmk_doc_menu__print {
-        padding-left: 7px !important;
-        padding-right: 7px !important;
+        padding-left: 9px !important;
+        padding-right: 9px !important;
 
         > span {
           display: none !important;
@@ -4327,9 +4439,9 @@ body:not(.o_nexus_dark) {
       }
 
       .o_pmk_actions_btn {
-        min-width: 32px;
-        padding-left: 7px !important;
-        padding-right: 7px !important;
+        min-width: 34px;
+        padding-left: 8px !important;
+        padding-right: 8px !important;
 
         .o_pmk_btn_label {
           display: none !important;
@@ -4337,7 +4449,7 @@ body:not(.o_nexus_dark) {
       }
 
       .o_pmk_doc_tools .btn.o_pmk_doc_tools__btn {
-        min-width: 26px !important;
+        min-width: 30px !important;
         padding: 0 !important;
       }
 
@@ -4351,35 +4463,203 @@ body:not(.o_nexus_dark) {
 
         .o_form_status_indicator_buttons {
           margin-inline-start: 0 !important;
-          gap: 6px !important;
+          gap: 0 !important;
         }
 
         .o_form_button_save,
         .o_form_button_cancel {
-          width: 26px !important;
-          min-width: 26px !important;
+          width: 28px !important;
+          min-width: 28px !important;
           padding: 0 !important;
         }
       }
 
+      // Переключение между документами (< >) убрано (Антон 12.12.2026).
       .o_cp_pager {
-        margin: 0 !important;
+        display: none !important;
+      }
+    }
+  }
+}
 
-        .o_pager_counter {
-          display: none !important;
-        }
+// Спокойное выделение текста вместо яркой лаймовой заливки theme_nexus (Антон 12.12.2026).
+::selection,
+body.o_web_client ::selection,
+body.o_web_client input::selection,
+body.o_web_client textarea::selection {
+  background: rgba(59, 130, 246, 0.18) !important;
+  color: inherit !important;
+}
 
-        .btn-group {
-          gap: 6px;
-        }
+body.o_nexus_dark ::selection,
+body.o_nexus_dark.o_web_client ::selection,
+body.o_nexus_dark.o_web_client input::selection,
+body.o_nexus_dark.o_web_client textarea::selection {
+  background: rgba(96, 165, 250, 0.28) !important;
+  color: inherit !important;
+}
 
-        .o_pager_previous,
-        .o_pager_next {
-          width: 26px !important;
-          min-width: 26px !important;
-          margin: 0 !important;
-          padding: 0 !important;
-        }
+// ── Спокойные серые чипы фильтров в строке поиска (вместо лаймовой заливки, Антон 13.12.2026) ──
+.o_searchview .o_searchview_facet,
+.o_control_panel .o_searchview .o_searchview_facet {
+  background: #eef0f3 !important;
+  border: 1px solid #d8dde4 !important;
+  border-radius: 7px !important;
+  color: #1f2328 !important;
+  padding: 0 !important;
+  overflow: hidden;
+  align-items: center;
+
+  .o_searchview_facet_label {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    color: #64748b !important;
+    border-radius: 0 !important;
+    padding: 0 4px 0 7px !important;
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+  }
+
+  .o_facet_values {
+    background: transparent !important;
+    border: 0 !important;
+    color: #1f2328 !important;
+    font-weight: 500;
+    padding: 2px 4px 2px 2px !important;
+  }
+
+  .o_facet_remove {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    color: #64748b !important;
+    padding: 0 7px 0 4px !important;
+    opacity: 0.8;
+
+    &:hover {
+      color: #1f2328 !important;
+      opacity: 1;
+    }
+  }
+}
+
+body.o_nexus_dark .o_searchview .o_searchview_facet,
+body.o_nexus_dark .o_control_panel .o_searchview .o_searchview_facet {
+  background: rgba(255, 255, 255, 0.10) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  color: #e6e8ec !important;
+
+  .o_searchview_facet_label {
+    color: #9ca3af !important;
+  }
+
+  .o_facet_values {
+    color: #e6e8ec !important;
+  }
+
+  .o_facet_remove {
+    color: #9ca3af !important;
+
+    &:hover {
+      color: #ffffff !important;
+    }
+  }
+}
+
+// ── Современное выпадающее меню фильтров (.o_search_bar_menu, Антон 13.12.2026) ──
+.o-dropdown--menu.o_search_bar_menu,
+.o_search_bar_menu {
+  border-radius: 12px !important;
+  border: 1px solid var(--pmk-border, #dce0e6) !important;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.05) !important;
+  padding: 12px 10px !important;
+  gap: 8px;
+
+  .o_menu_group,
+  .o_filter_menu,
+  .o_group_by_menu,
+  .o_favorite_menu {
+    min-width: 225px !important;
+    padding: 0 8px !important;
+    border-color: var(--pmk-border, #ebedf0) !important;
+  }
+
+  .o_menu_header,
+  .dropdown-header {
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--pmk-ink-3, #6b7280) !important;
+    padding: 2px 10px 8px !important;
+    margin-bottom: 2px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    .fa,
+    .oi {
+      font-size: 11px !important;
+      opacity: 0.7;
+      color: var(--pmk-ink-3, #6b7280) !important;
+    }
+  }
+
+  .dropdown-item,
+  .o_menu_item {
+    border-radius: 7px !important;
+    padding: 5px 10px 5px 26px !important;
+    margin: 1px 0 !important;
+    font-size: 13px !important;
+    line-height: 1.35 !important;
+    white-space: nowrap !important;
+    max-width: none !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    color: var(--pmk-text-strong, #1f2328) !important;
+    transition: background-color 0.12s ease;
+
+    &:hover,
+    &:focus {
+      background: rgba(15, 23, 42, 0.05) !important;
+    }
+
+    &.selected {
+      background: #eef0f3 !important;
+      font-weight: 600 !important;
+      color: #1f2328 !important;
+
+      &::before {
+        color: #1f2328 !important;
+      }
+    }
+  }
+
+  .dropdown-divider {
+    margin: 6px 8px !important;
+    border-color: var(--pmk-border, #ebedf0) !important;
+  }
+}
+
+body.o_nexus_dark .o-dropdown--menu.o_search_bar_menu,
+body.o_nexus_dark .o_search_bar_menu {
+  .dropdown-item,
+  .o_menu_item {
+    color: #e6e8ec !important;
+
+    &:hover,
+    &:focus {
+      background: rgba(255, 255, 255, 0.07) !important;
+    }
+
+    &.selected {
+      background: rgba(255, 255, 255, 0.12) !important;
+      color: #ffffff !important;
+
+      &::before {
+        color: #ffffff !important;
       }
     }
   }

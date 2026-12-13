@@ -32,7 +32,7 @@ _LANES = (
     ('shops', 'Участки', 'позже: распределение по участкам'),
     ('ship', 'Отгрузка', 'паспорта на изделия — позже'),
 )
-_ORDER_COLS = ('Клиент', 'Письмо', 'Лид', 'Сделка', 'Расчёт КП', 'Счёт')
+_ORDER_COLS = ('Клиент', 'Письмо', 'Чат', 'Тендер ДФО', 'Лид', 'Сделка', 'Расчёт КП', 'Счёт')
 _LANE_OF = {
     'purchase.order': 'buy',
     'project.task': 'make',
@@ -103,20 +103,32 @@ class PmkFlowLanes(models.AbstractModel):
                 order_cols['Клиент'].append(nid)
             elif model == 'mail.client.message':
                 order_cols['Письмо'].append(nid)
+            elif model == 'pmk.chat.thread':
+                order_cols['Чат'].append(nid)
+            elif model == 'pmk.tender':
+                order_cols['Тендер ДФО'].append(nid)
             elif model == 'crm.lead':
                 if record.type == 'opportunity':
-                    lead = dict(node, id=nid + ':lead', label='Лид от %s' % _date(record.create_date),
-                                state=record.contact_name or record.email_from or record.partner_name or '',
-                                color='grey', kind='Лид')
-                    nodes[lead['id']] = lead
-                    edges.append({'from': lead['id'], 'to': nid})
-                    # Письмо пришло лидом: ребро письма — к лиду.
-                    edges[:] = [{'from': lead['id'], 'to': e['to']} if e['from'] == nid
-                                and e['to'].startswith('mail.client.message,') else e for e in edges]
-                    edges[:] = [{'from': e['from'], 'to': lead['id']} if e['to'] == nid
-                                and e['from'].startswith('mail.client.message,') else e for e in edges]
-                    order_cols['Лид'].append(lead['id'])
-                    order_cols['Сделка'].append(nid)
+                    has_direct_source = any(
+                        (e['from'] == nid and e['to'].startswith(('pmk.tender,', 'pmk.chat.thread,')))
+                        or (e['to'] == nid and e['from'].startswith(('pmk.tender,', 'pmk.chat.thread,')))
+                        for e in edges
+                    )
+                    if has_direct_source:
+                        order_cols['Сделка'].append(nid)
+                    else:
+                        lead = dict(node, id=nid + ':lead', label='Лид от %s' % _date(record.create_date),
+                                    state=record.contact_name or record.email_from or record.partner_name or '',
+                                    color='grey', kind='Лид')
+                        nodes[lead['id']] = lead
+                        edges.append({'from': lead['id'], 'to': nid})
+                        # Письмо пришло лидом: ребро письма — к лиду.
+                        edges[:] = [{'from': lead['id'], 'to': e['to']} if e['from'] == nid
+                                    and e['to'].startswith('mail.client.message,') else e for e in edges]
+                        edges[:] = [{'from': e['from'], 'to': lead['id']} if e['to'] == nid
+                                    and e['from'].startswith('mail.client.message,') else e for e in edges]
+                        order_cols['Лид'].append(lead['id'])
+                        order_cols['Сделка'].append(nid)
                 else:
                     order_cols['Лид'].append(nid)
             elif model == 'pmk.metal.spec':

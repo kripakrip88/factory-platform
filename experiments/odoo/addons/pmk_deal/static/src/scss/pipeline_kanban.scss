@@ -386,6 +386,35 @@ $pmk-pipe-radius: 10px;
   .pmk-kc-rot { font-size: 10.5px; font-weight: 500; }
 }
 
+// Зависшие карточки: убираем тяжёлый розовый фон всей карточки, оставляем тонкую акцентную полосу слева
+.o_kanban_view.o_opportunity_kanban .o_kanban_record:has(.pmk-kc-rot:not(.o_invisible_modifier)),
+.o_kanban_view.o_opportunity_kanban .o_kanban_record.oe_kanban_rotting,
+.o_kanban_view.o_opportunity_kanban .o_kanban_record.o_mail_resource_rotting_bg {
+  background-color: var(--pmk-surface, #ffffff) !important;
+  border-left: 3px solid #dc2626 !important;
+}
+
+// Скрываем диагональную ленту ВЫИГРАНО на форме сделки (перекрывала кнопки «История» и пейджер):
+// вместо неё в заголовке h1 показывается компактный бейдж «Выиграно».
+.o_form_view:has(.pmk-deal-subject) .ribbon.ribbon-top-right {
+  display: none !important;
+}
+
+// Поле «Предмет / тема» (textarea): на всю ширину карточки, компактная высота с авторостом
+.o_form_view .pmk-deal-subject {
+  width: 100% !important;
+  max-width: 100% !important;
+
+  .o_field_text,
+  textarea.o_input {
+    width: 100% !important;
+    min-height: 32px !important;
+    padding-top: 5px !important;
+    padding-bottom: 5px !important;
+    resize: vertical;
+  }
+}
+
 @media screen {
   body.o_nexus_dark .o_kanban_view.o_opportunity_kanban {
     .o_kanban_header { background: #1f2227 !important; }

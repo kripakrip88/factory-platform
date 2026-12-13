@@ -83,7 +83,10 @@
       <xpath expr="//div[@name='pmk_doc_top']/group[@name='sale_header']" position="before">
         <div class="pmk-inv-head" name="pmk_inv_head">
           <div class="pmk-inv-f pmk-inv-half" name="pmk_f_org">
-            <label for="pmk_org_id" string="Организация"/>
+            <div class="pmk-inv-label">
+              <label for="pmk_org_id" string="Организация"/>
+              <span class="pmk-inv-vat" invisible="not pmk_org_inn">ИНН <field name="pmk_org_inn" nolabel="1"/></span>
+            </div>
           </div>
           <div class="pmk-inv-f pmk-inv-half" name="pmk_f_bank">
             <label for="pmk_bank_id"/>
@@ -117,10 +120,10 @@
           <!-- Последняя строка сетки (19.11.2026): слева вес по расчёту, справа сделка —
                обычные поля с подписью сверху, по колонкам соседей. Сделка правится:
                только сделки этого клиента, новую из счёта не заводим. -->
-          <div class="pmk-inv-f pmk-inv-half" name="pmk_f_weight" invisible="not pmk_weight_text">
-            <label for="pmk_weight_text" string="Вес продукции"/>
+          <div class="pmk-inv-f pmk-inv-weight-bar" name="pmk_f_weight" invisible="not pmk_weight_text">
             <div class="pmk-inv-weight">
-              <field name="pmk_weight_text" nolabel="1"/>
+              <span class="pmk-inv-weight__label">Вес продукции:</span>
+              <field name="pmk_weight_text" nolabel="1" class="pmk-inv-weight__val"/>
               <span class="pmk-inv-foot__muted">· по расчёту</span>
               <field name="pmk_spec_id" nolabel="1" readonly="1" class="pmk-inv-foot__link"/>
             </div>
