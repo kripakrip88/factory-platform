@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <!--
+    В раскрываемом блоке «☰» строки счёта (рядом с печатным описанием)
+    добавляем компактный выбор «Категории изделия» и ввод «№ РД / чертежа»
+    — сохраняются прямо в карточке номенклатуры без ухода со счёта.
+  -->
+  <t t-name="pmk_orders.ProductLabelSectionAndNoteField"
+     t-inherit="account.ProductLabelSectionAndNoteField"
+     t-inherit-mode="extension">
+    <xpath expr="//button[@id='labelVisibilityButtonId']" position="attributes">
+      <attribute name="data-tooltip">Описание, № РД и категория изделия</attribute>
+    </xpath>
+    <xpath expr="//textarea[@t-ref='labelNodeRef']" position="after">
+      <div t-if="isPmkInvoiceMetaVisible"
+           class="pmk-line-meta-bar d-print-none"
+           t-on-mousedown.stop=""
+           t-on-click.stop="">
+        <select class="pmk-line-meta-select"
+                t-att-value="pmkProdType"
+                t-on-change="onPmkProdTypeChange"
+                title="Категория изделия (для производства)">
+          <option value="">Категория изделия…</option>
+          <option t-foreach="pmkProdTypeOptions" t-as="opt" t-key="opt.key"
+                  t-att-value="opt.key"
+                  t-att-selected="opt.key === pmkProdType"
+                  t-esc="opt.label"/>
+        </select>
+        <input type="text"
+               class="pmk-line-meta-rd"
+               placeholder="№ РД / чертежа…"
+               t-att-value="pmkDocRef"
+               t-on-change="onPmkDocRefChange"
+               t-on-keydown.enter.prevent="onPmkDocRefChange"
+               title="Номер рабочей документации / чертежа"/>
+      </div>
+    </xpath>
+  </t>
+</templates>

@@ -727,7 +727,11 @@ class SaleOrderLineZkPicker(models.Model):
             self.product_uom_qty = info["qty"]
         if drop_temp_tmpl and drop_temp_tmpl.id and (not zk_tmpl or drop_temp_tmpl.id != zk_tmpl.id):
             custom_cat = self.env.ref("pmk_orders.product_categ_custom", raise_if_not_found=False)
-            if custom_cat and drop_temp_tmpl.categ_id == custom_cat and not drop_temp_tmpl.list_price:
+            is_temp_custom = (
+                (custom_cat and drop_temp_tmpl.categ_id == custom_cat)
+                or (drop_temp_tmpl.categ_id and (drop_temp_tmpl.categ_id.name or "").strip().lower() == "индивидуальные")
+            )
+            if is_temp_custom and not drop_temp_tmpl.list_price:
                 used = self.env["sale.order.line"].sudo().search_count([
                     ("product_template_id", "=", drop_temp_tmpl.id),
                 ])
@@ -764,21 +768,39 @@ class SaleOrderLineZkPicker(models.Model):
         )
         super(SaleOrderLineZkPicker, self - keep)._compute_name()
 
+    def _pmk_is_zk_1400_line(self):
+        """Строка относится к типовым закладным серии 1.400, если товар —
+        «Закладное изделие (серия 1.400)» и в тексте распознана типовая марка
+        (либо это свежая ручная строка с базовым именем шаблона без расчёта)."""
+        self.ensure_one()
+        zk_tmpl = self.env.ref("pmk_zakladnye.product_zk_typical", raise_if_not_found=False)
+        if not zk_tmpl or (
+            self.product_template_id != zk_tmpl
+            and self.product_id.product_tmpl_id != zk_tmpl
+        ):
+            return False, {}
+        parsed = _parse_invoice_line_name(self.name)
+        if parsed.get("mark"):
+            return True, parsed
+        raw = (self.name or "").strip()
+        if not self.pmk_from_spec and (not raw or raw == (zk_tmpl.name or "").strip()):
+            return True, {}
+        return False, {}
+
     def _compute_pmk_has_picker(self):
         super()._compute_pmk_has_picker()
         zk_tmpl = self.env.ref("pmk_zakladnye.product_zk_typical", raise_if_not_found=False)
         if not zk_tmpl:
             return
         for line in self:
-            if (line.product_template_id == zk_tmpl
-                    or line.product_id.product_tmpl_id == zk_tmpl):
+            is_zk, _ = line._pmk_is_zk_1400_line()
+            if is_zk:
                 line.pmk_has_picker = True
 
     def action_pmk_open_line_picker(self):
         self.ensure_one()
-        zk_tmpl = self.env.ref("pmk_zakladnye.product_zk_typical", raise_if_not_found=False)
-        if zk_tmpl and (self.product_template_id == zk_tmpl
-                        or self.product_id.product_tmpl_id == zk_tmpl):
+        is_zk, parsed = self._pmk_is_zk_1400_line()
+        if is_zk:
             uom_m = self.env.ref("uom.product_uom_meter", raise_if_not_found=False)
             ctx = {
                 "default_order_id": self.order_id.id,
@@ -788,7 +810,6 @@ class SaleOrderLineZkPicker(models.Model):
                 "default_price_unit": self.price_unit or 0.0,
                 "default_uom_mode": "m" if (uom_m and self.product_uom_id == uom_m) else "pcs",
             }
-            parsed = _parse_invoice_line_name(self.name)
             if parsed.get("mark"):
                 ctx["default_mark"] = parsed["mark"]
             if parsed.get("length"):

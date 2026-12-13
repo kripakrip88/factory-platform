@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <!--
+    Иерархия каталога продаж (2026-12-13):
+    Изделия и услуги / <Тип изделия> / (Типовые | Индивидуальные).
+    Позволяет хранить типовые серии (1.400-15, ГОСТ 24379.1 и т. д.) и
+    индивидуальные изделия под конкретных заказчиков раздельно, но внутри
+    единого производственного типа изделия.
+  -->
+  <data noupdate="1">
+    <!-- 1. Закладные изделия -->
+    <record id="product_categ_type_zk" model="product.category">
+      <field name="name">Закладные изделия</field>
+      <field name="parent_id" ref="pmk_orders.product_categ_sales_root"/>
+    </record>
+    <record id="product_categ_type_zk_typical" model="product.category">
+      <field name="name">Типовые</field>
+      <field name="parent_id" ref="product_categ_type_zk"/>
+    </record>
+    <record id="product_categ_type_zk_custom" model="product.category">
+      <field name="name">Индивидуальные</field>
+      <field name="parent_id" ref="product_categ_type_zk"/>
+    </record>
+
+    <!-- 2. Фундаментные болты -->
+    <record id="product_categ_type_bolt" model="product.category">
+      <field name="name">Фундаментные болты</field>
+      <field name="parent_id" ref="pmk_orders.product_categ_sales_root"/>
+    </record>
+    <record id="product_categ_type_bolt_typical" model="product.category">
+      <field name="name">Типовые</field>
+      <field name="parent_id" ref="product_categ_type_bolt"/>
+    </record>
+    <record id="product_categ_type_bolt_custom" model="product.category">
+      <field name="name">Индивидуальные</field>
+      <field name="parent_id" ref="product_categ_type_bolt"/>
+    </record>
+
+    <!-- 3. Элементы безопасности кровли (ЭБК) -->
+    <record id="product_categ_type_ebk" model="product.category">
+      <field name="name">Элементы безопасности кровли (ЭБК)</field>
+      <field name="parent_id" ref="pmk_orders.product_categ_sales_root"/>
+    </record>
+    <record id="product_categ_type_ebk_typical" model="product.category">
+      <field name="name">Типовые</field>
+      <field name="parent_id" ref="product_categ_type_ebk"/>
+    </record>
+    <record id="product_categ_type_ebk_custom" model="product.category">
+      <field name="name">Индивидуальные</field>
+      <field name="parent_id" ref="product_categ_type_ebk"/>
+    </record>
+
+    <!-- 4. Доборные элементы -->
+    <record id="product_categ_type_dobor" model="product.category">
+      <field name="name">Доборные элементы</field>
+      <field name="parent_id" ref="pmk_orders.product_categ_sales_root"/>
+    </record>
+    <record id="product_categ_type_dobor_typical" model="product.category">
+      <field name="name">Типовые</field>
+      <field name="parent_id" ref="product_categ_type_dobor"/>
+    </record>
+    <record id="product_categ_type_dobor_custom" model="product.category">
+      <field name="name">Индивидуальные</field>
+      <field name="parent_id" ref="product_categ_type_dobor"/>
+    </record>
+
+    <!-- 5. Вентиляционные зонты -->
+    <record id="product_categ_type_vent" model="product.category">
+      <field name="name">Вентиляционные зонты</field>
+      <field name="parent_id" ref="pmk_orders.product_categ_sales_root"/>
+    </record>
+    <record id="product_categ_type_vent_typical" model="product.category">
+      <field name="name">Типовые</field>
+      <field name="parent_id" ref="product_categ_type_vent"/>
+    </record>
+    <record id="product_categ_type_vent_custom" model="product.category">
+      <field name="name">Индивидуальные</field>
+      <field name="parent_id" ref="product_categ_type_vent"/>
+    </record>
+
+    <!-- 6. Водосточные системы -->
+    <record id="product_categ_type_gutter" model="product.category">
+      <field name="name">Водосточные системы</field>
+      <field name="parent_id" ref="pmk_orders.product_categ_sales_root"/>
+    </record>
+    <record id="product_categ_type_gutter_typical" model="product.category">
+      <field name="name">Типовые</field>
+      <field name="parent_id" ref="product_categ_type_gutter"/>
+    </record>
+    <record id="product_categ_type_gutter_custom" model="product.category">
+      <field name="name">Индивидуальные</field>
+      <field name="parent_id" ref="product_categ_type_gutter"/>
+    </record>
+
+    <!-- 7. Заборы 3D и ограждения -->
+    <record id="product_categ_type_fence3d" model="product.category">
+      <field name="name">Заборы 3D и ограждения</field>
+      <field name="parent_id" ref="pmk_orders.product_categ_sales_root"/>
+    </record>
+    <record id="product_categ_type_fence3d_typical" model="product.category">
+      <field name="name">Типовые</field>
+      <field name="parent_id" ref="product_categ_type_fence3d"/>
+    </record>
+    <record id="product_categ_type_fence3d_custom" model="product.category">
+      <field name="name">Индивидуальные</field>
+      <field name="parent_id" ref="product_categ_type_fence3d"/>
+    </record>
+
+    <!-- 8. Винтовые сваи -->
+    <record id="product_categ_type_pile" model="product.category">
+      <field name="name">Винтовые сваи</field>
+      <field name="parent_id" ref="pmk_orders.product_categ_sales_root"/>
+    </record>
+    <record id="product_categ_type_pile_typical" model="product.category">
+      <field name="name">Типовые</field>
+      <field name="parent_id" ref="product_categ_type_pile"/>
+    </record>
+    <record id="product_categ_type_pile_custom" model="product.category">
+      <field name="name">Индивидуальные</field>
+      <field name="parent_id" ref="product_categ_type_pile"/>
+    </record>
+
+    <!-- 9. Пластины и лазерная резка -->
+    <record id="product_categ_type_plate" model="product.category">
+      <field name="name">Пластины и лазерная резка</field>
+      <field name="parent_id" ref="pmk_orders.product_categ_sales_root"/>
+    </record>
+    <record id="product_categ_type_plate_typical" model="product.category">
+      <field name="name">Типовые</field>
+      <field name="parent_id" ref="product_categ_type_plate"/>
+    </record>
+    <record id="product_categ_type_plate_custom" model="product.category">
+      <field name="name">Индивидуальные</field>
+      <field name="parent_id" ref="product_categ_type_plate"/>
+    </record>
+
+    <!-- 10. Металлоизделия для колодцев -->
+    <record id="product_categ_type_kolodec" model="product.category">
+      <field name="name">Металлоизделия для колодцев</field>
+      <field name="parent_id" ref="pmk_orders.product_categ_sales_root"/>
+    </record>
+    <record id="product_categ_type_kolodec_typical" model="product.category">
+      <field name="name">Типовые</field>
+      <field name="parent_id" ref="product_categ_type_kolodec"/>
+    </record>
+    <record id="product_categ_type_kolodec_custom" model="product.category">
+      <field name="name">Индивидуальные</field>
+      <field name="parent_id" ref="product_categ_type_kolodec"/>
+    </record>
+
+    <!-- 11. Металлоконструкции (общее) -->
+    <record id="product_categ_type_metal" model="product.category">
+      <field name="name">Металлоконструкции</field>
+      <field name="parent_id" ref="pmk_orders.product_categ_sales_root"/>
+    </record>
+    <record id="product_categ_type_metal_typical" model="product.category">
+      <field name="name">Типовые</field>
+      <field name="parent_id" ref="product_categ_type_metal"/>
+    </record>
+    <record id="product_categ_type_metal_custom" model="product.category">
+      <field name="name">Индивидуальные</field>
+      <field name="parent_id" ref="product_categ_type_metal"/>
+    </record>
+  </data>
+</odoo>

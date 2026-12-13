@@ -378,6 +378,8 @@
       <xpath expr="//field[@name='order_line']/list/field[@name='display_type']" position="after">
         <field name="pmk_from_spec" column_invisible="1"/>
         <field name="pmk_has_picker" column_invisible="1"/>
+        <field name="pmk_prod_type" column_invisible="1"/>
+        <field name="pmk_doc_ref" column_invisible="1"/>
       </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='product_id']" position="attributes">
         <attribute name="readonly">not product_updatable or pmk_from_spec</attribute>
@@ -425,6 +427,9 @@
         <attribute name="readonly">pmk_from_spec</attribute>
       </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='tax_ids']" position="attributes">
+        <attribute name="groups">pmk_theme.group_pmk_removed</attribute>
+      </xpath>
+      <xpath expr="//field[@name='order_line']/list/field[@name='customer_lead']" position="attributes">
         <attribute name="groups">pmk_theme.group_pmk_removed</attribute>
       </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='qty_delivered']" position="attributes">

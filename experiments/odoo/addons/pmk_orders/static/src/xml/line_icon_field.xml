@@ -2,11 +2,30 @@
 <templates xml:space="preserve">
   <t t-name="pmk_orders.LineIconField">
     <span t-if="key"
-          t-attf-class="pmk-pi-badge pmk-pi-badge--sm pmk-pi-badge--{{key}}"
-          t-att-title="title">
+          t-attf-class="pmk-pi-badge pmk-pi-badge--sm pmk-pi-badge--{{key}} {{canEdit ? 'pmk-pi-badge--clickable' : ''}}"
+          t-att-title="title"
+          t-on-mousedown.stop=""
+          t-on-click="onToggle">
       <t t-call="pmk_orders.PickerIconSvg">
         <t t-set="icon_key" t-value="key"/>
       </t>
     </span>
+    <div t-if="state.open"
+         class="pmk-icon-picker-menu"
+         t-attf-style="top: {{state.top}}px; left: {{state.left}}px;"
+         t-on-mousedown.stop="">
+      <div class="pmk-icon-picker-title">Категория изделия</div>
+      <button t-foreach="options" t-as="opt" t-key="opt.key"
+              type="button"
+              t-attf-class="pmk-icon-picker-item {{opt.key === key ? 'is-active' : ''}}"
+              t-on-click="(ev) => this.onSelect(opt, ev)">
+        <span t-attf-class="pmk-pi-badge pmk-pi-badge--sm pmk-pi-badge--{{opt.key}}">
+          <t t-call="pmk_orders.PickerIconSvg">
+            <t t-set="icon_key" t-value="opt.key"/>
+          </t>
+        </span>
+        <span class="pmk-icon-picker-label" t-esc="opt.label"/>
+      </button>
+    </div>
   </t>
 </templates>

@@ -27,6 +27,7 @@ from markupsafe import Markup, escape
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
+from .product_template import PMK_PROD_TYPES
 from .sale_order import ADD_SERVICE, freeze_allowed, snapshot_error, spec_lines_allowed
 
 # Поля строки-изделия, которые меняют в расчёте, а не в счёте.
@@ -69,8 +70,72 @@ class SaleOrderLine(models.Model):
     pmk_line_icon_key = fields.Char(
         "Тип изделия", compute="_compute_pmk_line_icon_key",
     )
+    pmk_prod_type = fields.Selection(
+        PMK_PROD_TYPES,
+        "Тип изделия (производство)",
+        compute="_compute_pmk_tmpl_meta",
+        inverse="_inverse_pmk_prod_type",
+    )
+    pmk_doc_ref = fields.Char(
+        "№ РД / чертежа",
+        compute="_compute_pmk_tmpl_meta",
+        inverse="_inverse_pmk_doc_ref",
+    )
 
-    @api.depends("display_type", "product_id", "product_template_id", "name")
+    @api.depends(
+        "product_template_id", "product_template_id.pmk_prod_type", "product_template_id.pmk_doc_ref",
+        "product_id", "product_id.product_tmpl_id.pmk_prod_type", "product_id.product_tmpl_id.pmk_doc_ref",
+    )
+    def _compute_pmk_tmpl_meta(self):
+        for line in self:
+            tmpl = line.product_template_id or line.product_id.product_tmpl_id
+            line.pmk_prod_type = tmpl.pmk_prod_type if tmpl else False
+            line.pmk_doc_ref = tmpl.pmk_doc_ref if tmpl else False
+
+    def _inverse_pmk_prod_type(self):
+        for line in self:
+            tmpl = line.product_template_id or line.product_id.product_tmpl_id
+            if tmpl and tmpl.id and tmpl.pmk_prod_type != line.pmk_prod_type:
+                tmpl.sudo().write({"pmk_prod_type": line.pmk_prod_type or False})
+
+    def _inverse_pmk_doc_ref(self):
+        for line in self:
+            tmpl = line.product_template_id or line.product_id.product_tmpl_id
+            if tmpl and tmpl.id and (tmpl.pmk_doc_ref or "") != (line.pmk_doc_ref or ""):
+                tmpl.sudo().write({"pmk_doc_ref": (line.pmk_doc_ref or "").strip() or False})
+
+    @api.model
+    def pmk_set_product_meta(self, line_id=False, tmpl_id=False, prod_id=False, prod_type=None, doc_ref=None):
+        """Безопасно обновить категорию изделия (pmk_prod_type) и № РД (pmk_doc_ref)
+        в карточке номенклатуры прямо из строки счёта без запуска onchange/валидации счёта."""
+        tmpl = self.env["product.template"].browse(int(tmpl_id)).exists() if tmpl_id else self.env["product.template"]
+        if not tmpl and prod_id:
+            prod = self.env["product.product"].browse(int(prod_id)).exists()
+            tmpl = prod.product_tmpl_id if prod else tmpl
+        if not tmpl and line_id:
+            line = self.browse(int(line_id)).exists()
+            if line:
+                tmpl = line.product_template_id or line.product_id.product_tmpl_id
+        if not tmpl:
+            return {"ok": False}
+        vals = {}
+        if prod_type is not None:
+            vals["pmk_prod_type"] = prod_type or False
+        if doc_ref is not None:
+            vals["pmk_doc_ref"] = (doc_ref or "").strip() or False
+        if vals:
+            tmpl.sudo().write(vals)
+        return {
+            "ok": True,
+            "tmpl_id": tmpl.id,
+            "prod_type": tmpl.pmk_prod_type or "",
+            "doc_ref": tmpl.pmk_doc_ref or "",
+        }
+
+    @api.depends(
+        "display_type", "product_id", "product_template_id",
+        "product_template_id.pmk_prod_type", "pmk_prod_type", "name",
+    )
     def _compute_pmk_line_icon_key(self):
         ref = lambda xid: self.env.ref(xid, raise_if_not_found=False)
         by_tmpl = {}
@@ -90,12 +155,17 @@ class SaleOrderLine(models.Model):
             if rec:
                 by_tmpl[rec.id] = key
         service_cat = ref("pmk_orders.product_categ_services")
+        valid_icons = {"vent", "dobor", "plate", "fence3d", "ebk", "gutter", "bolt", "zk", "kolodec", "pile", "service", "metal"}
 
         for line in self:
             if line.display_type or line.is_downpayment:
                 line.pmk_line_icon_key = False
                 continue
             tmpl = line.product_template_id or line.product_id.product_tmpl_id
+            ptype = line.pmk_prod_type or (tmpl.pmk_prod_type if tmpl else False)
+            if ptype and ptype in valid_icons:
+                line.pmk_line_icon_key = ptype
+                continue
             key = by_tmpl.get(tmpl.id) if tmpl else None
             if not key and tmpl and service_cat and tmpl.categ_id == service_cat:
                 key = "service"
@@ -166,6 +236,22 @@ class SaleOrderLine(models.Model):
             line.pmk_price_dot = Markup(
                 '<span class="pmk-pdot pmk-pdot--%s" title="%s"></span>'
             ) % (status, escape(tip))
+
+    @api.onchange("product_template_id")
+    def _onchange_pmk_product_template_id(self):
+        """Резолвим product_id на сервере за один onchange-запрос без лишнего
+        сетевого круга get_single_product_variant (в ПМК нет вариаций-атрибутов)."""
+        for line in self:
+            tmpl = line.product_template_id
+            if (
+                tmpl
+                and not tmpl.has_configurable_attributes
+                and tmpl.type != "combo"
+                and tmpl.product_variant_count == 1
+            ):
+                variant = tmpl.product_variant_id
+                if variant and line.product_id != variant:
+                    line.product_id = variant
 
     def _compute_pmk_has_picker(self):
         for line in self:

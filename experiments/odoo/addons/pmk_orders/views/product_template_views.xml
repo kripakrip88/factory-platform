@@ -18,11 +18,22 @@
     <field name="active" eval="True"/>
     <field name="arch" type="xml">
       <xpath expr="//filter[@name='filter_to_sell']" position="before">
+        <field name="pmk_customer_id"/>
+        <field name="pmk_doc_ref"/>
+        <field name="pmk_prod_type"/>
         <filter name="pmk_sales_catalog" string="Изделия и услуги"
                 domain="[('pmk_in_sales_catalog', '=', True)]"/>
+        <filter name="pmk_custom_by_customer" string="Индивидуальные (под заказчика)"
+                domain="[('pmk_customer_id', '!=', False)]"/>
         <filter name="pmk_raw_materials" string="Материалы и сырьё"
                 domain="[('pmk_in_sales_catalog', '=', False)]"/>
         <separator/>
+      </xpath>
+      <xpath expr="//filter[@name='group_by_categ_id']" position="after">
+        <filter name="pmk_group_customer" string="Заказчик"
+                context="{'group_by': 'pmk_customer_id'}"/>
+        <filter name="pmk_group_prod_type" string="Тип изделия (производство)"
+                context="{'group_by': 'pmk_prod_type'}"/>
       </xpath>
     </field>
   </record>
@@ -37,6 +48,9 @@
     <field name="arch" type="xml">
       <xpath expr="//field[@name='uom_id']" position="after">
         <field name="pmk_in_sales_catalog" column_invisible="1"/>
+        <field name="pmk_prod_type" string="Тип изделия" optional="show"/>
+        <field name="pmk_customer_id" string="Заказчик" optional="show"/>
+        <field name="pmk_doc_ref" string="№ РД / чертежа" optional="hide"/>
         <field name="list_price" string="Продажа, ₽" optional="show"
                invisible="not pmk_in_sales_catalog"/>
       </xpath>
@@ -68,12 +82,43 @@
                invisible="type == 'combo' or not pmk_in_sales_catalog"/>
         <field name="uom_ids" string="Упаковки / ед." widget="many2many_tags"
                invisible="type == 'combo'"/>
+        <field name="pmk_prod_type" invisible="not pmk_in_sales_catalog"/>
+        <field name="pmk_customer_id" invisible="not pmk_in_sales_catalog"
+               options="{'no_create': True}"
+               placeholder="Общий каталог (или выберите заказчика для индивидуального изделия)"/>
+        <field name="pmk_doc_ref" invisible="not pmk_in_sales_catalog"
+               placeholder="Например: КМ-01-2026 / РД-45"/>
         <field name="description_sale" string="Описание для счёта"
                invisible="not pmk_in_sales_catalog"
                placeholder="Уточнение, которое автоматически подставится в строку счёта…"/>
       </xpath>
       <xpath expr="//page[@name='purchase']" position="attributes">
         <attribute name="invisible">not purchase_ok</attribute>
+      </xpath>
+    </field>
+  </record>
+
+  <!-- Современный единый UI/UX карточки номенклатуры (2026-12-13):
+       выравниваем по ширине 2-го меню, убираем пустую камеру, структурируем поля
+       в аккуратную 2-колоночную карточку без поломки сырьевых позиций и вкладок. -->
+  <record id="view_product_template_form_pmk_redesign" model="ir.ui.view">
+    <field name="name">product.template.form.pmk.redesign</field>
+    <field name="model">product.template</field>
+    <field name="inherit_id" ref="product.product_template_only_form_view"/>
+    <field name="priority">995</field>
+    <field name="active" eval="True"/>
+    <field name="arch" type="xml">
+      <xpath expr="/form" position="attributes">
+        <attribute name="class" add="o_pmk_product_form" separator=" "/>
+      </xpath>
+      <xpath expr="//group[@name='group_standard_price']" position="attributes">
+        <attribute name="class" add="pmk-prod-grid" separator=" "/>
+      </xpath>
+      <xpath expr="//div[hasclass('oe_title')]" position="after">
+        <div class="pmk-prod-badges" invisible="not pmk_in_sales_catalog">
+          <span class="pmk-prod-pill pmk-prod-pill--custom" invisible="not pmk_customer_id">Индивидуальное</span>
+          <span class="pmk-prod-pill pmk-prod-pill--typical" invisible="pmk_customer_id">Каталог продаж</span>
+        </div>
       </xpath>
     </field>
   </record>

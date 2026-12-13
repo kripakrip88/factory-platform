@@ -702,13 +702,12 @@ body:has(.o_mail_client.pmk-next) {
 
         .pmk-next-av-dot {
             position: absolute;
-            top: 50%;
-            left: -9px;
-            transform: translateY(-50%);
-            width: 7px;
-            height: 7px;
+            top: 0;
+            left: -2px;
+            width: 8px;
+            height: 8px;
             border-radius: 50%;
-            border: 0;
+            border: 1.5px solid var(--mc-panel-bg);
             z-index: 2;
         }
 

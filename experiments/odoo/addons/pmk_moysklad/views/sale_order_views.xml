@@ -103,7 +103,7 @@
         </page>
       </xpath>
       <xpath expr="//field[@name='order_line']/list//field[@name='name']" position="after">
-        <field name="pmk_ms_group" optional="hide"/>
+        <field name="pmk_ms_group" optional="hide" groups="pmk_theme.group_pmk_removed"/>
       </xpath>
     </field>
   </record>

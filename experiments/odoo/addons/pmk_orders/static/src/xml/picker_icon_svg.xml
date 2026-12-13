@@ -74,6 +74,13 @@
       <path d="M7.5 7.5h9M7.5 12h9M7.5 16.5h9" stroke="var(--pi-acc)"/>
       <path d="M4.5 7.5h3M16.5 7.5h3"/>
     </svg>
+    <!-- 8b. Винтовая свая (СВС) -->
+    <svg t-elif="icon_key == 'pile'" viewBox="0 0 24 24" fill="none" stroke="var(--pi-stroke)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="7" y="3.5" width="10" height="2.4" rx="0.6" fill="var(--pi-fill)" fill-opacity="var(--pi-fill-op)"/>
+      <path d="M12 6v14.5" stroke-width="2"/>
+      <path d="M8 14.5c2.2 1.1 5.8 1.1 8 0M9 17.5c1.8.9 4.2.9 6 0" stroke="var(--pi-acc)" stroke-width="1.75"/>
+      <path d="M10.5 19.5L12 21.5l1.5-2" stroke="var(--pi-acc)"/>
+    </svg>
     <!-- 9. Услуга (доставка / монтаж) -->
     <svg t-elif="icon_key == 'service'" viewBox="0 0 24 24" fill="none" stroke="var(--pi-stroke)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
       <path d="M3 7h11v8H3z" fill="var(--pi-fill)" fill-opacity="var(--pi-fill-op)" stroke="none"/>
