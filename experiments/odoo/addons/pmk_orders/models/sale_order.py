@@ -632,10 +632,312 @@ class SaleOrder(models.Model):
         return menu
 
     def pmk_picker_menu(self):
-        """Пункты выпадающего меню «Подобрать ▾» под строками счёта (2026-12-11).
-        Каждый модуль калькулятора (pmk_bolt, pmk_zakladnye, pmk_opora, доборка…)
+        """Пункты меню «+» / «Справочник» под строками счёта (2026-12-13).
+        Каждый модуль калькулятора (pmk_bolt, pmk_zakladnye, pmk_kolodec, доборка…)
         дописывает свой пункт сюда через super()."""
-        return []
+        return [
+            {
+                "key": "service",
+                "label": _("Услуга (доставка, монтаж)"),
+                "icon": "fa-truck",
+                "method": "action_pmk_add_service_line",
+                "seq": 990,
+            }
+        ]
+
+    def action_pmk_add_service_line(self):
+        """Добавить строку услуги (доставка, монтаж…) прямо в счёт."""
+        self.ensure_one()
+        if self.pmk_is_revision or self.locked or self.state in ("cancel", "sent"):
+            return False
+        product = self._pmk_extra_service_product()
+        if not product:
+            return False
+        self.env["sale.order.line"].create({
+            "order_id": self.id,
+            "product_id": product.id,
+            "name": product.name,
+            "product_uom_qty": 1.0,
+            "price_unit": product.list_price or 0.0,
+        })
+        return False
+
+    @api.model
+    def pmk_quick_search_products(self, query="", partner_id=False, limit=8):
+        """Быстрый поиск по каталогу продаж для нижней строки ввода в счёте."""
+        q = (query or "").strip()
+        domain = [("pmk_in_sales_catalog", "=", True)]
+        if q:
+            domain.append("|")
+            domain.append(("name", "ilike", q))
+            domain.append(("pmk_doc_ref", "ilike", q))
+        tmpls = self.env["product.template"].search(domain, limit=limit * 2, order="name asc")
+        if partner_id:
+            partner = self.env["res.partner"].browse(int(partner_id)).exists()
+            comm_id = (partner.commercial_partner_id or partner).id if partner else False
+            if comm_id:
+                tmpls = tmpls.sorted(key=lambda t: (0 if t.pmk_customer_id.id == comm_id else 1, t.name or ""))
+        tmpls = tmpls[:limit]
+        return [
+            {
+                "id": t.id,
+                "name": t.name or "",
+                "list_price": t.list_price or 0.0,
+                "uom_name": t.uom_id.name if t.uom_id else "шт",
+                "icon_key": t.pmk_prod_type or "metal",
+                "categ_name": t.categ_id.name if t.categ_id else "",
+                "customer_name": t.pmk_customer_id.name if t.pmk_customer_id else "",
+                "doc_ref": t.pmk_doc_ref or "",
+            }
+            for t in tmpls
+        ]
+
+    def pmk_quick_add_lines(self, items):
+        """Добавить одну или пачку строк из всегда открытой быстрой строки счёта.
+        Поддерживает:
+          • выбор готовой номенклатуры (product_tmpl_id);
+          • ввод шифрами (мн 101-1 10шт, бф 1.1 м20 600 8шт, дэ 2500 0,45 8017 10шт,
+            зонт 500х1000 0,65 8017 2шт, пластины, колодцы);
+          • ввод новой индивидуальной позиции или услуги (автоопределение категории и заказчика).
+        """
+        import re as _re
+
+        self.ensure_one()
+        self.check_access("write")
+        if self.pmk_is_revision or self.locked or self.state in ("cancel", "sent"):
+            raise UserError(_("Счёт закрыт для правки."))
+
+        Line = self.env["sale.order.line"]
+        Tmpl = self.env["product.template"]
+        expanders = (
+            ("zk", "_pmk_try_expand_zk_text", "_pmk_apply_zk_expansion"),
+            ("bolt", "_pmk_try_expand_bolt_text", "_pmk_apply_bolt_expansion"),
+            ("kolodec", "_pmk_try_expand_kolodec_text", "_pmk_apply_kolodec_expansion"),
+            ("vent", "_pmk_try_expand_vent_text", "_pmk_apply_vent_expansion"),
+            ("dobor", "_pmk_try_expand_dobor_text", "_pmk_apply_dobor_expansion"),
+            ("plate", "_pmk_try_expand_plate_text", "_pmk_apply_plate_expansion"),
+        )
+        qty_tail_re = _re.compile(r"(?:^|\s)(\d+(?:[.,]\d+)?)\s*шт\.?(?=\s|$)", _re.I)
+
+        created_ids = []
+        cipher_hits = 0
+        next_seq = max(self.order_line.mapped("sequence") or [0]) + 10
+        for raw in items or []:
+            text = _re.sub(r"\s+", " ", str(raw.get("text") or "")).strip()
+            tmpl_id = raw.get("product_tmpl_id") or False
+            qty_explicit = raw.get("qty_explicit", False)
+            qty = raw.get("qty")
+            price = raw.get("price")
+            try:
+                qty_val = float(str(qty).replace(",", ".")) if qty not in (None, "", False) else None
+            except (TypeError, ValueError):
+                qty_val = None
+            try:
+                price_val = float(str(price).replace(",", ".")) if price not in (None, "", False) else None
+            except (TypeError, ValueError):
+                price_val = None
+
+            if not text and not tmpl_id:
+                continue
+
+            # 1. Выбран готовый товар из выпадашки каталога
+            if tmpl_id:
+                tmpl = Tmpl.browse(int(tmpl_id)).exists()
+                if not tmpl or not tmpl.product_variant_id:
+                    continue
+                vals = {
+                    "order_id": self.id,
+                    "sequence": next_seq,
+                    "product_id": tmpl.product_variant_id.id,
+                    "product_uom_qty": qty_val if (qty_val is not None and qty_val > 0) else 1.0,
+                }
+                if price_val is not None and price_val >= 0:
+                    vals["price_unit"] = price_val
+                elif tmpl.list_price:
+                    vals["price_unit"] = tmpl.list_price
+                line = Line.create(vals)
+                next_seq += 10
+                created_ids.append(line.id)
+                continue
+
+            # 2. Пробуем распознать как шифр (МН, БФ, ДЭ, Зонт, Пластина, Колодец)
+            expanded_vals = None
+            dummy = Line.new({"order_id": self.id})
+            for _key, try_fn, apply_fn in expanders:
+                if hasattr(dummy, try_fn) and hasattr(dummy, apply_fn):
+                    info = getattr(dummy, try_fn)(text)
+                    if info:
+                        getattr(dummy, apply_fn)(info)
+                        if dummy.product_id:
+                            expanded_vals = {
+                                "order_id": self.id,
+                                "sequence": next_seq,
+                                "product_id": dummy.product_id.id,
+                                "name": dummy.name or info.get("name") or text,
+                                "product_uom_qty": (
+                                    qty_val
+                                    if (qty_explicit and qty_val is not None and qty_val > 0)
+                                    else (dummy.product_uom_qty or info.get("qty") or 1.0)
+                                ),
+                                "price_unit": (
+                                    price_val
+                                    if (price_val is not None and price_val > 0)
+                                    else (dummy.price_unit or info.get("price_unit") or 0.0)
+                                ),
+                            }
+                            if dummy.product_uom_id:
+                                expanded_vals["product_uom_id"] = dummy.product_uom_id.id
+                            cipher_hits += 1
+                            break
+
+            if expanded_vals:
+                line = Line.create(expanded_vals)
+                next_seq += 10
+                created_ids.append(line.id)
+                continue
+
+            # 3. Обычная индивидуальная позиция / услуга
+            clean_name = text
+            parsed_qty = None
+            if not qty_explicit:
+                mq = qty_tail_re.search(clean_name)
+                if mq:
+                    try:
+                        parsed_qty = float(mq.group(1).replace(",", "."))
+                        clean_name = _re.sub(
+                            r"\s+", " ", (clean_name[:mq.start()] + " " + clean_name[mq.end():])
+                        ).strip(" ,;-") or text
+                    except (TypeError, ValueError):
+                        parsed_qty = None
+
+            final_qty = (
+                qty_val if (qty_explicit and qty_val is not None and qty_val > 0)
+                else (parsed_qty if (parsed_qty and parsed_qty > 0) else (qty_val if (qty_val and qty_val > 0) else 1.0))
+            )
+            final_price = price_val if (price_val is not None and price_val >= 0) else 0.0
+
+            tmpl_ctx = {
+                "pmk_sales_quick_create": True,
+                "partner_id": self.partner_id.id if self.partner_id else False,
+            }
+            if raw.get("prod_type"):
+                tmpl_ctx["default_pmk_prod_type"] = raw["prod_type"]
+            tmpl = Tmpl.with_context(**tmpl_ctx).create({
+                "name": clean_name,
+                "list_price": final_price,
+                **({"pmk_prod_type": raw["prod_type"]} if raw.get("prod_type") else {}),
+            })
+            line = Line.create({
+                "order_id": self.id,
+                "sequence": next_seq,
+                "product_id": tmpl.product_variant_id.id,
+                "name": clean_name,
+                "product_uom_qty": final_qty,
+                "price_unit": final_price,
+            })
+            next_seq += 10
+            created_ids.append(line.id)
+
+        return {"count": len(created_ids), "cipher_hits": cipher_hits, "line_ids": created_ids}
+
+    def pmk_dialog_session_lines(self, exclude_ids=None):
+        """Вернуть строки счёта, добавленные за текущий сеанс справочника «+»."""
+        self.ensure_one()
+        excl = set(int(x) for x in (exclude_ids or []))
+        lines = self.order_line.filtered(lambda l: not l.display_type and l.id not in excl)
+        return [
+            {
+                "id": l.id,
+                "name": l.name or (l.product_id.name if l.product_id else ""),
+                "qty": l.product_uom_qty or 0.0,
+                "uom_name": l.product_uom_id.name if l.product_uom_id else "шт",
+                "price_unit": l.price_unit or 0.0,
+                "price_total": l.price_total or 0.0,
+                "icon_key": l.pmk_line_icon_key or "metal",
+            }
+            for l in lines
+        ]
+
+    def pmk_dialog_update_line(self, line_id, qty=None, price_unit=None):
+        """Обновить количество или цену строки прямо из нижнего списка справочника «+»."""
+        self.ensure_one()
+        self.check_access("write")
+        line = self.order_line.filtered(lambda l: l.id == int(line_id))
+        if not line or line.pmk_from_spec:
+            return False
+        vals = {}
+        if qty is not None:
+            try:
+                vals["product_uom_qty"] = max(0.0, float(str(qty).replace(",", ".")))
+            except (TypeError, ValueError):
+                pass
+        if price_unit is not None:
+            try:
+                vals["price_unit"] = max(0.0, float(str(price_unit).replace(",", ".")))
+            except (TypeError, ValueError):
+                pass
+        if vals:
+            line.write(vals)
+        return {
+            "id": line.id,
+            "qty": line.product_uom_qty,
+            "price_unit": line.price_unit,
+            "price_total": line.price_total,
+        }
+
+    def pmk_dialog_delete_lines(self, line_ids):
+        """Удалить выбранные строки (кнопка × или «Отменить добавленное»)."""
+        self.ensure_one()
+        self.check_access("write")
+        ids = {int(x) for x in (line_ids or [])}
+        lines = self.order_line.filtered(lambda l: l.id in ids and not l.pmk_from_spec)
+        if lines:
+            lines.unlink()
+        return True
+
+    def pmk_sort_lines(self, mode="added"):
+        """Отсортировать строки счёта:
+          • 'category' — по производственным категориям (услуги в самом конце);
+          • 'added' — по порядку добавления в счёт (id asc).
+        """
+        self.ensure_one()
+        self.check_access("write")
+        if self.pmk_is_revision or self.locked or self.state in ("cancel", "sent"):
+            return False
+        lines = self.order_line.filtered(lambda l: not l.display_type)
+        if len(lines) < 2:
+            return True
+        cat_order = {
+            "zk": 10,
+            "bolt": 20,
+            "vent": 30,
+            "dobor": 40,
+            "gutter": 50,
+            "ebk": 60,
+            "fence3d": 70,
+            "plate": 80,
+            "pile": 85,
+            "kolodec": 90,
+            "metal": 100,
+            "other": 110,
+            "service": 900,
+        }
+        if mode == "category":
+            ordered = lines.sorted(
+                key=lambda l: (
+                    cat_order.get(l.pmk_line_icon_key or "metal", 100),
+                    (l.name or "").lower(),
+                    l.id,
+                )
+            )
+        else:
+            ordered = lines.sorted(key=lambda l: l.id)
+        seq = 10
+        for line in ordered:
+            if line.sequence != seq:
+                line.write({"sequence": seq})
+            seq += 10
+        return True
 
     def _pmk_fill_spec_product_details(self, spec, line, product):
         """Точка расширения для модулей типовых изделий (ТПР, болты, МН, опоры…):

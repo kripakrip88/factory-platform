@@ -60,6 +60,10 @@ class SaleOrderLine(models.Model):
         "Есть калькулятор подбора", compute="_compute_pmk_has_picker",
         help="Точка расширения: для типовых параметрических изделий (болты, закладные, "
              "опоры…) показывает иконку калькулятора прямо в строке счёта.")
+    pmk_picker_ready = fields.Boolean(
+        "Спецификация или калькулятор заполнены", compute="_compute_pmk_picker_ready",
+        help="Жёлтая подсветка калькулятора — позиция из калькулятора или заполнена спецификация; "
+             "красная — спецификация ещё не заполнена.")
     pmk_price_status = fields.Selection(
         [("green", "Полный расчёт"), ("yellow", "Не хватает цен"), ("red", "Без расчёта")],
         "Статус цены", compute="_compute_pmk_price_status",
@@ -105,9 +109,32 @@ class SaleOrderLine(models.Model):
                 tmpl.sudo().write({"pmk_doc_ref": (line.pmk_doc_ref or "").strip() or False})
 
     @api.model
+    def _pmk_system_typical_tmpl_ids(self):
+        xids = (
+            "pmk_orders.product_vent_typical",
+            "pmk_orders.product_dobor_typical",
+            "pmk_orders.product_plate_typical",
+            "pmk_orders.product_fence_typical",
+            "pmk_orders.product_ebk_typical",
+            "pmk_orders.product_gutter_typical",
+            "pmk_orders.product_extra_service",
+            "pmk_orders.product_mk_service",
+            "pmk_bolt.product_bolt_typical",
+            "pmk_zakladnye.product_zk_typical",
+            "pmk_kolodec.product_kolodec_typical",
+        )
+        ids = set()
+        for xid in xids:
+            rec = self.env.ref(xid, raise_if_not_found=False)
+            if rec:
+                ids.add(rec.id)
+        return ids
+
+    @api.model
     def pmk_set_product_meta(self, line_id=False, tmpl_id=False, prod_id=False, prod_type=None, doc_ref=None):
         """Безопасно обновить категорию изделия (pmk_prod_type) и № РД (pmk_doc_ref)
-        в карточке номенклатуры прямо из строки счёта без запуска onchange/валидации счёта."""
+        в карточке номенклатуры прямо из строки счёта без запуска onchange/валидации счёта.
+        Системные типовые шаблоны калькуляторов менять нельзя."""
         tmpl = self.env["product.template"].browse(int(tmpl_id)).exists() if tmpl_id else self.env["product.template"]
         if not tmpl and prod_id:
             prod = self.env["product.product"].browse(int(prod_id)).exists()
@@ -118,6 +145,8 @@ class SaleOrderLine(models.Model):
                 tmpl = line.product_template_id or line.product_id.product_tmpl_id
         if not tmpl:
             return {"ok": False}
+        if tmpl.id in self._pmk_system_typical_tmpl_ids():
+            return {"ok": False, "locked": True}
         vals = {}
         if prod_type is not None:
             vals["pmk_prod_type"] = prod_type or False
@@ -257,6 +286,40 @@ class SaleOrderLine(models.Model):
         for line in self:
             line.pmk_has_picker = bool(line.pmk_from_spec and line.order_id.pmk_spec_id)
 
+    @api.depends(
+        "product_id", "product_template_id", "pmk_from_spec",
+        "pmk_spec_product_id", "pmk_spec_product_id.line_ids",
+        "pmk_dobor_line_id", "pmk_dobor_line_id.developed_width",
+        "pmk_vent_line_id", "pmk_vent_line_id.spec_json",
+    )
+    def _compute_pmk_picker_ready(self):
+        calc_xids = (
+            "pmk_orders.product_vent_typical",
+            "pmk_orders.product_dobor_typical",
+            "pmk_orders.product_plate_typical",
+            "pmk_orders.product_fence_typical",
+            "pmk_orders.product_ebk_typical",
+            "pmk_orders.product_gutter_typical",
+            "pmk_bolt.product_bolt_typical",
+            "pmk_zakladnye.product_zk_typical",
+            "pmk_kolodec.product_kolodec_typical",
+        )
+        calc_ids = {
+            rec.id
+            for xid in calc_xids
+            if (rec := self.env.ref(xid, raise_if_not_found=False))
+        }
+        for line in self:
+            if line.pmk_spec_product_id:
+                line.pmk_picker_ready = bool(line.pmk_spec_product_id.line_ids)
+            elif line.pmk_dobor_line_id:
+                line.pmk_picker_ready = bool((line.pmk_dobor_line_id.developed_width or 0.0) > 0)
+            elif line.pmk_vent_line_id:
+                line.pmk_picker_ready = bool(line.pmk_vent_line_id.spec_json)
+            else:
+                tmpl = line.product_template_id or line.product_id.product_tmpl_id
+                line.pmk_picker_ready = bool(tmpl and tmpl.id in calc_ids)
+
     def action_pmk_open_line_picker(self):
         """Открыть калькулятор подбора/пересчёта для текущей строки счёта
         (или сам расчёт СМ-…, если это обычная металлоконструкция из расчёта)."""
@@ -342,6 +405,21 @@ class SaleOrderLine(models.Model):
         if not freeze_allowed(self.env):
             ids = {vals["order_id"] for vals in vals_list if vals.get("order_id")}
             self._pmk_check_not_snapshot(self.env["sale.order"].browse(ids))
+        # Свежие позиции (без явного sequence от калькуляторов/быстрого ввода)
+        # всегда ставим в самый конец счёта, а не в середину на дефолтный sequence=10.
+        if not spec_lines_allowed(self.env):
+            next_seq_by_order = {}
+            for vals in vals_list:
+                oid = vals.get("order_id")
+                if not oid or vals.get("sequence") not in (None, False):
+                    continue
+                if oid not in next_seq_by_order:
+                    existing = self.sudo().search(
+                        [("order_id", "=", oid)], order="sequence desc", limit=1
+                    )
+                    next_seq_by_order[oid] = (existing.sequence if existing else 0) + 10
+                vals["sequence"] = next_seq_by_order[oid]
+                next_seq_by_order[oid] += 10
         # Строка без товара и без типа у счёта из расчёта — «Услуга».
         service = None
         for vals in vals_list:

@@ -1,29 +1,65 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
   <t t-name="pmk_orders.InvoicePickerMenu">
-    <div class="pmk-inv-picker-wrap">
-      <Dropdown beforeOpen="load" menuClass="'pmk-inv-picker-menu'">
-        <button type="button" class="pmk-inv-picker-btn">
-          <span>Подобрать</span>
-          <i class="fa fa-caret-down ms-1"/>
+    <div class="pmk-inv-entry" t-att-class="{ 'is-busy': state.busy }">
+      <div class="pmk-inv-entry__row">
+        <button type="button"
+                class="pmk-inv-entry__plus"
+                t-att-disabled="state.busy"
+                t-on-click="openCatalogDialog"
+                title="Справочник изделий, калькуляторов и услуг">
+          <i class="fa fa-plus"/>
         </button>
-        <t t-set-slot="content">
-          <t t-foreach="state.items" t-as="item" t-key="item.key">
-            <DropdownItem onSelected="() => this.run(item)" class="'pmk-inv-picker-item'">
-              <span t-attf-class="pmk-pi-badge pmk-pi-badge--{{item.key}}">
-                <t t-call="pmk_orders.PickerIconSvg">
-                  <t t-set="icon_key" t-value="item.key"/>
-                  <t t-set="fallback_fa" t-value="item.icon"/>
-                </t>
-              </span>
-              <span class="pmk-pi-label" t-esc="item.label"/>
-            </DropdownItem>
-          </t>
-          <div t-if="state.loaded and !state.items.length" class="dropdown-item text-muted disabled">
-            Нет доступных калькуляторов
+
+        <div class="pmk-inv-entry__wrap">
+          <input type="text"
+                 t-ref="nameInput"
+                 class="pmk-inv-entry__input"
+                 t-att-value="state.text"
+                 t-att-disabled="state.busy"
+                 placeholder="Новая строка: мн 101-1 10шт · бф 2.1 м30 600 09г2с 16шт · дэ 2500мм 0,45мм рал8017 10шт · зонт 500х1000 0,65 8017 2шт · Ферма Ф-2 3шт"
+                 autocomplete="off"
+                 t-on-input="onNameInput"
+                 t-on-keydown="onNameKeydown"
+                 t-on-paste="onNamePaste"
+                 t-on-blur="onNameBlur"/>
+
+          <span t-if="state.cipherHint" class="pmk-inv-entry__cipher"
+                t-esc="state.cipherHint.label"/>
+
+          <div t-if="state.showSuggestions and state.suggestions.length"
+               class="pmk-inv-suggest-menu">
+            <t t-foreach="state.suggestions" t-as="s" t-key="s.id">
+              <button type="button"
+                      class="pmk-inv-suggest-item"
+                      t-att-class="{ 'is-active': s_index === state.activeIdx }"
+                      t-on-mousedown.prevent="() => this.selectSuggestion(s)">
+                <span t-attf-class="pmk-pi-badge pmk-pi-badge--{{s.icon_key}}">
+                  <t t-call="pmk_orders.PickerIconSvg">
+                    <t t-set="icon_key" t-value="s.icon_key"/>
+                    <t t-set="fallback_fa" t-value="'fa-cube'"/>
+                  </t>
+                </span>
+                <span class="pmk-inv-suggest-main">
+                  <span class="pmk-inv-suggest-name" t-esc="s.name"/>
+                  <span t-if="s.customer_name or s.doc_ref" class="pmk-inv-suggest-meta">
+                    <t t-if="s.customer_name" t-esc="s.customer_name"/>
+                    <t t-if="s.customer_name and s.doc_ref"> · </t>
+                    <t t-if="s.doc_ref" t-esc="s.doc_ref"/>
+                  </span>
+                </span>
+                <span t-if="s.list_price" class="pmk-inv-suggest-price">
+                  <t t-esc="Math.round(s.list_price).toLocaleString('ru-RU')"/> ₽
+                </span>
+              </button>
+            </t>
           </div>
-        </t>
-      </Dropdown>
+        </div>
+      </div>
+
+      <div class="pmk-inv-entry__hint">
+        Enter — добавить · Ctrl+V — столбик строк из Excel или письма · «мн», «бф», «дэ», «зонт» — автоподбор по шифру · «+» — справочник калькуляторов и услуг
+      </div>
     </div>
   </t>
 </templates>

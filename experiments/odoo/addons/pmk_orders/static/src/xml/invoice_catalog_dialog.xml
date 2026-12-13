@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <t t-name="pmk_orders.EmbeddedWizardPane">
+    <div class="pmk-cat-embed" t-att-id="portalId">
+      <div class="pmk-cat-embed-body">
+        <View t-props="viewProps"/>
+      </div>
+      <div class="modal-footer pmk-cat-embed-footer"/>
+    </div>
+  </t>
+
+  <t t-name="pmk_orders.InvoiceCatalogDialog">
+    <Dialog title="'Справочник изделий и калькуляторов'" size="'xl'" bodyClass="'p-0'">
+      <div class="pmk-cat-dlg pmk-cat-dlg--full">
+        <div class="pmk-cat-body">
+          <!-- Левое меню категорий -->
+          <aside class="pmk-cat-nav">
+            <t t-foreach="categories" t-as="cat" t-key="cat.key">
+              <button type="button"
+                      class="pmk-cat-nav-item"
+                      t-att-class="{ 'is-active': state.activeCat === cat.key }"
+                      t-on-click="() => this.selectCategory(cat.key)">
+                <span t-attf-class="pmk-pi-badge pmk-pi-badge--{{cat.key}}">
+                  <t t-call="pmk_orders.PickerIconSvg">
+                    <t t-set="icon_key" t-value="cat.key === 'catalog' ? 'metal' : cat.key"/>
+                    <t t-set="fallback_fa" t-value="'fa-cube'"/>
+                  </t>
+                </span>
+                <span class="pmk-cat-nav-label" t-esc="cat.label"/>
+                <span t-if="categoryCount(cat.key)" class="pmk-cat-nav-count"
+                      t-esc="categoryCount(cat.key)"/>
+              </button>
+            </t>
+          </aside>
+
+          <!-- Правая область: сразу полный калькулятор выбранной категории -->
+          <section class="pmk-cat-main" t-att-class="{ 'pmk-cat-main--embed': currentCategory.resModel }">
+            <t t-if="currentCategory.resModel">
+              <EmbeddedWizardPane
+                  t-key="currentCategory.key + '-' + state.wizardNonce"
+                  resModel="currentCategory.resModel"
+                  orderId="props.orderId"
+                  onAdded="() => this.onWizardAdded()"/>
+            </t>
+
+            <!-- Услуги -->
+            <div t-elif="state.activeCat === 'service'" class="pmk-cat-pane">
+              <div class="pmk-cat-head">
+                <div>
+                  <h5 class="pmk-cat-title">Услуги</h5>
+                  <div class="pmk-cat-hint">Клик по услуге сразу добавляет её в список ниже</div>
+                </div>
+              </div>
+              <div class="pmk-cat-preset-list">
+                <t t-foreach="servicePresets" t-as="p" t-key="p">
+                  <button type="button" class="pmk-cat-preset-btn"
+                          t-att-disabled="state.busy"
+                          t-on-click="() => this.addServicePreset(p)">
+                    <span t-esc="p"/>
+                    <i class="fa fa-plus"/>
+                  </button>
+                </t>
+              </div>
+              <div class="pmk-cat-form-row mt-3">
+                <div class="pmk-cat-field pmk-cat-field--grow">
+                  <label>Произвольная услуга</label>
+                  <input type="text" class="pmk-cat-input"
+                         placeholder="Например: Доставка манипулятором на объект"
+                         t-model="state.customServiceName"/>
+                </div>
+                <div class="pmk-cat-field pmk-cat-field--sm">
+                  <label>Кол-во</label>
+                  <input type="text" class="pmk-cat-input" t-model="state.customServiceQty"/>
+                </div>
+                <div class="pmk-cat-field pmk-cat-field--sm">
+                  <label>Цена, ₽</label>
+                  <input type="text" class="pmk-cat-input" placeholder="0" t-model="state.customServicePrice"/>
+                </div>
+              </div>
+              <div class="pmk-cat-actions">
+                <button type="button" class="pmk-cat-add-btn"
+                        t-att-disabled="state.busy or !state.customServiceName.trim()"
+                        t-on-click="addCustomService">
+                  <i class="fa fa-plus me-1"/>Добавить в список
+                </button>
+              </div>
+            </div>
+
+            <!-- Каталог и номенклатура -->
+            <div t-elif="state.activeCat === 'catalog'" class="pmk-cat-pane">
+              <div class="pmk-cat-head">
+                <div>
+                  <h5 class="pmk-cat-title">Каталог и номенклатура</h5>
+                  <div class="pmk-cat-hint">Ранее созданные индивидуальные и типовые позиции</div>
+                </div>
+              </div>
+              <div class="pmk-cat-search-row">
+                <input type="text" class="pmk-cat-input"
+                       placeholder="Поиск по названию или № РД / чертежа…"
+                       t-att-value="state.catQuery"
+                       t-on-input="onCatalogInput"/>
+                <label class="pmk-cat-check">
+                  <input type="checkbox" t-model="state.catOnlyCustomer"/>
+                  <span>Только индивидуальные</span>
+                </label>
+              </div>
+              <div class="pmk-cat-prod-list">
+                <div t-if="state.catLoading" class="text-muted small py-3 text-center">Загрузка…</div>
+                <div t-elif="!filteredCatalogItems.length" class="text-muted small py-3 text-center">
+                  Ничего не найдено
+                </div>
+                <t t-foreach="filteredCatalogItems" t-as="item" t-key="item.id">
+                  <div class="pmk-cat-prod-row">
+                    <span t-attf-class="pmk-pi-badge pmk-pi-badge--{{item.icon_key}}">
+                      <t t-call="pmk_orders.PickerIconSvg">
+                        <t t-set="icon_key" t-value="item.icon_key"/>
+                        <t t-set="fallback_fa" t-value="'fa-cube'"/>
+                      </t>
+                    </span>
+                    <div class="pmk-cat-prod-info">
+                      <div class="pmk-cat-prod-name" t-esc="item.name"/>
+                      <div class="pmk-cat-prod-meta">
+                        <span t-esc="item.categ_name"/>
+                        <t t-if="item.customer_name"> · <span t-esc="item.customer_name"/></t>
+                        <t t-if="item.doc_ref"> · РД <span t-esc="item.doc_ref"/></t>
+                      </div>
+                    </div>
+                    <span t-if="item.list_price" class="pmk-cat-prod-price">
+                      <t t-esc="Math.round(item.list_price).toLocaleString('ru-RU')"/> ₽
+                    </span>
+                    <button type="button" class="pmk-cat-prod-add"
+                            t-att-disabled="state.busy"
+                            t-on-click="() => this.addCatalogProduct(item)"
+                            title="Добавить в список">
+                      <i class="fa fa-plus"/>
+                    </button>
+                  </div>
+                </t>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Живой список добавленных за сеанс позиций снизу (можно править кол-во/цену или удалить) -->
+        <div t-if="state.sessionLines.length" class="pmk-cat-cart">
+          <div class="pmk-cat-cart-head">
+            <span>
+              Добавлено в счёт · <strong t-esc="state.sessionLines.length"/> поз.
+              <t t-if="sessionTotal"> · <strong t-esc="Math.round(sessionTotal).toLocaleString('ru-RU')"/> ₽</t>
+            </span>
+          </div>
+          <div class="pmk-cat-cart-list">
+            <t t-foreach="state.sessionLines" t-as="l" t-key="l.id">
+              <div class="pmk-cat-cart-item">
+                <span t-attf-class="pmk-pi-badge pmk-pi-badge--{{l.icon_key}}">
+                  <t t-call="pmk_orders.PickerIconSvg">
+                    <t t-set="icon_key" t-value="l.icon_key"/>
+                    <t t-set="fallback_fa" t-value="'fa-cube'"/>
+                  </t>
+                </span>
+                <span class="pmk-cat-cart-name" t-esc="l.name" t-att-title="l.name"/>
+                <input type="text" class="pmk-cat-cart-qty"
+                       t-att-value="l.qty"
+                       title="Количество"
+                       t-on-change="(ev) => this.onSessionQtyChange(l, ev)"/>
+                <span class="pmk-cat-cart-u" t-esc="l.uom_name"/>
+                <input type="text" class="pmk-cat-cart-price"
+                       t-att-value="l.price_unit"
+                       placeholder="Цена"
+                       title="Цена, ₽"
+                       t-on-change="(ev) => this.onSessionPriceChange(l, ev)"/>
+                <span class="pmk-cat-cart-u">₽</span>
+                <button type="button" class="pmk-cat-cart-rm"
+                        t-on-click="() => this.removeSessionLine(l)" title="Удалить строку">
+                  <i class="fa fa-times"/>
+                </button>
+              </div>
+            </t>
+          </div>
+        </div>
+      </div>
+
+      <t t-set-slot="footer">
+        <button t-if="state.sessionLines.length"
+                type="button"
+                class="btn btn-link text-danger me-auto px-0"
+                t-on-click="discardSessionLines">
+          Отменить добавленное
+        </button>
+        <button type="button" class="btn btn-primary pmk-cat-commit-btn" t-on-click="props.close">
+          <t t-if="state.sessionLines.length">
+            Готово (<t t-esc="state.sessionLines.length"/> поз. в счёте)
+          </t>
+          <t t-else="">
+            Готово
+          </t>
+        </button>
+      </t>
+    </Dialog>
+  </t>
+</templates>

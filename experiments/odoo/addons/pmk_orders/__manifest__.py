@@ -114,6 +114,8 @@
             "pmk_orders/static/src/js/modal_mode_switch.js",
             "pmk_orders/static/src/xml/modal_mode_switch.xml",
             "pmk_orders/static/src/xml/picker_icon_svg.xml",
+            "pmk_orders/static/src/js/invoice_catalog_dialog.js",
+            "pmk_orders/static/src/xml/invoice_catalog_dialog.xml",
             "pmk_orders/static/src/js/invoice_picker_menu.js",
             "pmk_orders/static/src/xml/invoice_picker_menu.xml",
             "pmk_orders/static/src/js/line_icon_field.js",

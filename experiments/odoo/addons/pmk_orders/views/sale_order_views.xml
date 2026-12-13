@@ -338,9 +338,11 @@
            целиком падало). Кнопки: «Добавить позицию» (изделие из чистого
            каталога продаж или быстрое создание) и «Добавить услугу» (1 клик). -->
       <xpath expr="//field[@name='order_line']/list/control" position="inside">
-        <create name="pmk_add_position" string="Добавить позицию"/>
+        <create name="pmk_add_position" string="Добавить позицию"
+                groups="pmk_theme.group_pmk_removed"/>
         <create name="pmk_add_service" string="Добавить услугу"
-                context="{'pmk_add_service': True}"/>
+                context="{'pmk_add_service': True}"
+                groups="pmk_theme.group_pmk_removed"/>
         <delete invisible="pmk_from_spec"/>
       </xpath>
       <xpath expr="//field[@name='order_line']/kanban/control/create[@name='add_product_control']" position="attributes">
@@ -378,6 +380,7 @@
       <xpath expr="//field[@name='order_line']/list/field[@name='display_type']" position="after">
         <field name="pmk_from_spec" column_invisible="1"/>
         <field name="pmk_has_picker" column_invisible="1"/>
+        <field name="pmk_picker_ready" column_invisible="1"/>
         <field name="pmk_prod_type" column_invisible="1"/>
         <field name="pmk_doc_ref" column_invisible="1"/>
       </xpath>
@@ -387,6 +390,14 @@
         <attribute name="context">{'default_lst_price': price_unit, 'default_uom_id': product_uom_id, 'partner_id': parent.partner_id, 'pmk_sales_quick_create': True}</attribute>
       </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='product_template_id']" position="before">
+        <button name="action_pmk_open_line_picker" type="object"
+                icon="fa-calculator" title="Позиция из калькулятора / спецификация заполнена"
+                class="btn btn-link p-0 px-1 pmk-line-picker-btn pmk-line-picker-btn--ready"
+                invisible="not pmk_has_picker or not pmk_picker_ready or parent.state in ('cancel', 'sent') or parent.locked"/>
+        <button name="action_pmk_open_line_picker" type="object"
+                icon="fa-calculator" title="Спецификация не заполнена — открыть расчёт"
+                class="btn btn-link p-0 px-1 pmk-line-picker-btn pmk-line-picker-btn--empty"
+                invisible="not pmk_has_picker or pmk_picker_ready or parent.state in ('cancel', 'sent') or parent.locked"/>
         <field name="pmk_line_icon_key" string="" widget="pmk_line_icon" class="pmk-line-icon-col" readonly="1"/>
       </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='product_template_id']" position="attributes">
@@ -395,12 +406,6 @@
         <attribute name="readonly">(id and not product_updatable) or pmk_from_spec</attribute>
         <attribute name="domain">[('pmk_in_sales_catalog', '=', True)]</attribute>
         <attribute name="context">{'default_list_price': price_unit, 'default_uom_id': product_uom_id, 'partner_id': parent.partner_id, 'pmk_sales_quick_create': True}</attribute>
-      </xpath>
-      <xpath expr="//field[@name='order_line']/list/field[@name='product_template_id']" position="after">
-        <button name="action_pmk_open_line_picker" type="object"
-                icon="fa-calculator" title="Подобрать / пересчитать параметры"
-                class="btn btn-link p-0 px-1 text-muted pmk-line-picker-btn"
-                invisible="not pmk_has_picker or parent.state in ('cancel', 'sent') or parent.locked"/>
       </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='name']" position="attributes">
         <attribute name="string">Наименование в счёте</attribute>

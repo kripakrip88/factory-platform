@@ -81,6 +81,10 @@ export class LineIconField extends Component {
         if (!d.product_template_id && !d.product_id) {
             return false;
         }
+        // У типовых позиций калькуляторов и строк из расчёта категория жёстко привязана к шаблону
+        if (d.pmk_has_picker || d.pmk_from_spec) {
+            return false;
+        }
         const parent = this.props.record.evalContext?.parent;
         if (parent && (["cancel", "sent"].includes(parent.state) || parent.locked)) {
             return false;
