@@ -1,12 +1,21 @@
 #!/bin/sh
 # Деплой стенда Odoo (:8084) из репозитория.
 #
-# Запускать на сервере:  sh /opt/factory-platform/experiments/odoo/deploy.sh
-# Поставить новый модуль: INSTALL="pmk_mail_ui" sh .../deploy.sh
+# Релизы выполняются через release.sh с Мака; этот файл запускает серверные проверки.
+# Только восстановление на остановленном Odoo: LAYOUT_ONLY=1 sh .../deploy.sh
 #
 # Раньше этот скрипт лежал в /tmp на сервере и не был нигде записан: любая
 # чистка /tmp — и деплой восстанавливай по памяти. Теперь он в репозитории.
 set -e
+
+# The older layout routine is only used during recovery of a stopped Odoo.
+if [ "${LAYOUT_ONLY:-}" != 1 ]; then
+  exec bash "$(dirname "$0")/release-server.sh" "$@"
+fi
+if docker inspect -f '{{.State.Running}}' odoo-app 2>/dev/null | grep -qx true; then
+  echo 'Stop Odoo before LAYOUT_ONLY=1. Use release.sh for a live release.' >&2
+  exit 1
+fi
 
 REPO="${REPO:-/opt/factory-platform}"
 STAND="${STAND:-/opt/experiments/odoo}"
