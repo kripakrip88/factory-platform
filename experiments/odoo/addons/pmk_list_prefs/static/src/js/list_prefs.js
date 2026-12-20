@@ -665,8 +665,10 @@ patch(ListRenderer.prototype, {
             return false;
         }
         // Однократное чтение геометрии ДО начала движения (0 reflow во время drag!)
+        const am = table.closest(".o_action_manager");
+        const z = am ? parseFloat(getComputedStyle(am).zoom || "1") || 1 : 1;
         const allRects = allThs.map((th) => th.getBoundingClientRect());
-        const initWidths = allRects.map((r) => r.width);
+        const initWidths = allRects.map((r) => r.width / z);
         const tblRect = table.getBoundingClientRect();
         const offset = this.hasSelectors ? 1 : 0;
 
@@ -791,7 +793,7 @@ patch(ListRenderer.prototype, {
         };
 
         const onMove = (moveEv) => {
-            pendingDx = moveEv.clientX - startX;
+            pendingDx = (moveEv.clientX - startX) / z;
             if (!rafId) {
                 rafId = window.requestAnimationFrame(applyFrame);
             }

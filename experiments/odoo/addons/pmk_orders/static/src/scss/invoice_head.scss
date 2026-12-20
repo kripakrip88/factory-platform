@@ -4903,28 +4903,6 @@ body.o_nexus_dark {
   table-layout: fixed !important;
   width: 100% !important;
 
-  thead th[data-name="product_template_id"],
-  tbody td[name="product_template_id"] {
-    width: auto !important;
-    min-width: 240px !important;
-  }
-
-  thead th[data-name="pmk_dobor_group_id"],
-  tbody td[name="pmk_dobor_group_id"] {
-    width: 86px !important;
-    max-width: 86px !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-  }
-
-  thead th[data-name="pmk_adj_pct"],
-  tbody td[name="pmk_adj_pct"] {
-    width: 58px !important;
-    max-width: 58px !important;
-    white-space: nowrap !important;
-  }
-
   thead th[data-name="product_uom_qty"],
   tbody td[name="product_uom_qty"] {
     width: 96px !important;
@@ -5635,6 +5613,35 @@ body.o_nexus_dark {
       background: #2e3342 !important;
       color: #ffffff !important;
       border-color: #525a6e !important;
+    }
+  }
+}
+
+// Компактная выпадашка ₽/т | ₽/кг прямо в заголовке столбца веса
+.o_form_view .o_field_widget[name="order_line"] .o_list_table thead th .pmk-hdr-weight-sel {
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #344054;
+  font-size: 11.5px;
+  font-weight: 600;
+  height: 22px;
+  padding: 0 4px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+// На узких экранах (ноутбуки <= 1520px) сокращаем «Количество» до «Кол-во»
+@media (max-width: 1520px) {
+  .o_form_view .o_field_widget[name="order_line"] .o_list_table thead th[data-name="product_uom_qty"] {
+    width: 74px !important;
+    > div > span.text-truncate,
+    > div > span.d-block {
+      font-size: 0 !important;
+      &::before {
+        content: "Кол-во";
+        font-size: 12px;
+      }
     }
   }
 }

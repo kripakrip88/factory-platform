@@ -241,6 +241,32 @@ patch(ListRenderer.prototype, {
             }
         }
 
+        // 3.8. Выпадашка ₽/т | ₽/кг прямо в заголовке столбца веса
+        const wTh = table.querySelector('thead th[data-name="pmk_price_per_ton"], thead th[data-name="pmk_price_per_kg"]');
+        if (wTh && !wTh.querySelector("select.pmk-hdr-weight-sel")) {
+            const labelSpan = wTh.querySelector("span.text-truncate, span.d-block");
+            if (labelSpan) {
+                const curMode = ctx.parent.data?.pmk_weight_price_unit || "ton";
+                const sel = document.createElement("select");
+                sel.className = "pmk-hdr-weight-sel";
+                sel.title = "Единица расчёта по весу";
+                sel.innerHTML = '<option value="ton">₽/т</option><option value="kg">₽/кг</option>';
+                sel.value = curMode;
+                sel.addEventListener("click", (ev) => ev.stopPropagation());
+                sel.addEventListener("pointerdown", (ev) => ev.stopPropagation());
+                sel.addEventListener("change", async (ev) => {
+                    ev.stopPropagation();
+                    await ctx.parent.update({ pmk_weight_price_unit: sel.value });
+                });
+                labelSpan.textContent = "";
+                labelSpan.appendChild(sel);
+            }
+        } else if (wTh) {
+            const sel = wTh.querySelector("select.pmk-hdr-weight-sel");
+            const curMode = ctx.parent.data?.pmk_weight_price_unit || "ton";
+            if (sel && sel.value !== curMode) sel.value = curMode;
+        }
+
         // 4. Клик по заголовку столбца «±%» → мини-поповер массовой скидки / наценки
         const pctTh = theadRow.querySelector('th[data-name="pmk_adj_pct"]');
         if (pctTh && !pctTh.dataset.pmkPctBound) {
@@ -421,19 +447,3 @@ patch(ListRenderer.prototype, {
         setTimeout(() => document.addEventListener("mousedown", onOutside), 0);
     },
 });
-
-// Компенсируем CSS zoom на .o_action_manager при старте ресайза колонок (.o_resize),
-// чтобы getBoundingClientRect() не умножал ширину столбцов на zoom при каждом клике.
-if (!window._pmkResizeZoomInstalled) {
-    window._pmkResizeZoomInstalled = true;
-    document.addEventListener("pointerdown", (ev) => {
-        if (!ev.target?.closest?.(".o_list_table thead th .o_resize")) return;
-        const am = ev.target.closest(".o_action_manager");
-        if (!am) return;
-        const z = parseFloat(getComputedStyle(am).zoom || "1") || 1;
-        if (Math.abs(z - 1) > 0.005) {
-            am.style.zoom = "1";
-            queueMicrotask(() => { am.style.zoom = ""; });
-        }
-    }, { capture: true });
-}

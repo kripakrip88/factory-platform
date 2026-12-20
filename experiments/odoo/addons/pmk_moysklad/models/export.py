@@ -103,14 +103,15 @@ class SaleOrderMsExport(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         orders = super().create(vals_list)
-        orders.filtered(lambda o: not o.pmk_ms_id)._pmk_ms_queue()
+        # Перенос в МойСклад только вручную по кнопке «В МойСклад»;
+        # оставляем лишь отметку pmk_ms_from_odoo для бейджа «Из Odoo».
+        created_in_odoo = orders.filtered(lambda o: not o.pmk_ms_id and not o.pmk_ms_from_odoo)
+        if created_in_odoo:
+            super(SaleOrderMsExport, created_in_odoo.sudo()).write({"pmk_ms_from_odoo": True})
         return orders
 
     def write(self, vals):
-        res = super().write(vals)
-        if EXPORT_FIELDS & set(vals) and not self.env.context.get("pmk_ms_sync"):
-            self.filtered("pmk_ms_from_odoo")._pmk_ms_queue()
-        return res
+        return super().write(vals)
 
     # ─── Ручная отправка по кнопке «Отправить в МойСклад» (2026-12-12) ──
     def action_pmk_send_to_moysklad(self):
@@ -206,6 +207,8 @@ class SaleOrderMsExport(models.Model):
     # ─── Крон ───────────────────────────────────────────────────────────
     @api.model
     def _cron_ms_export(self):
+        # Автовыгрузка отключена: перенос в МойСклад только вручную по кнопке «В МойСклад».
+        return
         mode = self.env["ir.config_parameter"].sudo().get_param(MODE_PARAM) or "off"
         if mode not in ("dry", "live"):
             return
@@ -526,21 +529,3 @@ class PmkMoyskladWrite(models.AbstractModel):
 
 class SaleOrderLineMsExport(models.Model):
     _inherit = "sale.order.line"
-
-    @api.model_create_multi
-    def create(self, vals_list):
-        lines = super().create(vals_list)
-        lines.order_id.filtered("pmk_ms_from_odoo")._pmk_ms_queue()
-        return lines
-
-    def write(self, vals):
-        res = super().write(vals)
-        if {"name", "product_uom_qty", "price_unit", "discount", "product_uom_id", "sequence"} & set(vals):
-            self.order_id.filtered("pmk_ms_from_odoo")._pmk_ms_queue()
-        return res
-
-    def unlink(self):
-        orders = self.order_id.filtered("pmk_ms_from_odoo")
-        res = super().unlink()
-        orders.exists()._pmk_ms_queue()
-        return res

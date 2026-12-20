@@ -302,10 +302,7 @@
 
       <!-- ═══ Изделия ═══ -->
       <xpath expr="//field[@name='order_line']" position="before">
-        <div class="d-flex justify-content-end align-items-center gap-2 mb-1" style="font-size: 12px; color: #667085;">
-          <span>Столбец веса:</span>
-          <field name="pmk_weight_price_unit" nolabel="1" class="oe_inline" style="width: 72px; height: 24px; padding: 0 6px; font-size: 12px;"/>
-        </div>
+        <field name="pmk_weight_price_unit" invisible="1"/>
         <div class="text-muted small mb-2 pmk-lines-hint" invisible="not pmk_lines_hint">
           <field name="pmk_lines_hint" nolabel="1"/>
           <button name="action_pmk_new_revision" type="object" string="Новая редакция"
@@ -423,7 +420,7 @@
         <attribute name="readonly">pmk_from_spec</attribute>
       </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='name']" position="after">
-        <field name="pmk_dobor_group_id" string="Партия" optional="show" readonly="1"/>
+        <field name="pmk_dobor_group_id" string="Партия" optional="show" readonly="1" width="56px"/>
       </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='product_uom_qty']" position="attributes">
         <attribute name="readonly">is_downpayment</attribute>

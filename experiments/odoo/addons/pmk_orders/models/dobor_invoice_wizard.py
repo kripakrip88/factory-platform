@@ -244,7 +244,7 @@ class PmkDoborBatch(models.Model):
     _description = "Партия раскроя доборных элементов в счёте"
     _order = "id asc"
 
-    name = fields.Char("Партия", required=True, default="Партия #1")
+    name = fields.Char("Партия", required=True, default="#1")
     order_id = fields.Many2one("sale.order", "Счёт", required=True, ondelete="cascade", index=True)
     calc_method = fields.Selection(
         [
@@ -852,7 +852,7 @@ class DoborInvoiceWizard(models.TransientModel):
         else:
             existing_cnt = self.env["pmk.dobor.batch"].search_count([("order_id", "=", self.order_id.id)])
             group = self.env["pmk.dobor.batch"].create({
-                "name": _("Партия #%d") % (existing_cnt + 1),
+                "name": "#%d" % (existing_cnt + 1),
                 "order_id": self.order_id.id,
                 "calc_method": method,
                 "markup_coef": coef,
@@ -1242,7 +1242,7 @@ class SaleOrderDoborBatch(models.Model):
             raise UserError(_("Выберите минимум 2 позиции доборных элементов для объединения в партию."))
         existing_cnt = self.env["pmk.dobor.batch"].search_count([("order_id", "=", order.id)])
         group = self.env["pmk.dobor.batch"].create({
-            "name": _("Партия #%d") % (existing_cnt + 1),
+            "name": "#%d" % (existing_cnt + 1),
             "order_id": order.id,
             "calc_method": "stock_fact",
             "markup_coef": 1.3,
