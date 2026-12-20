@@ -840,6 +840,9 @@ body.pmk-nav-side .pmk-st-subhead > span {
       display: none !important;
     }
     > nav.o_main_navbar {
+      // Боковые поля входят в ширину панели, без минимума верхней навигации Odoo.
+      box-sizing: border-box !important;
+      min-width: 0 !important;
       padding: 8px 6px !important;
       align-items: center !important;
     }
@@ -855,10 +858,17 @@ body.pmk-nav-side .pmk-st-subhead > span {
     > nav.o_main_navbar .pmk_theme_switch {
       display: none !important;
     }
-    .o_menu_systray {
+    > nav.o_main_navbar .o_menu_systray {
+      align-self: stretch !important;
+      width: auto !important;
       flex-direction: column !important;
+      justify-content: center !important;
       gap: 6px !important;
       padding: 8px 0 2px !important;
+    }
+    .o_menu_systray .pmk-chats-systray,
+    .o_menu_systray .o_user_menu > button {
+      padding-inline: 0 !important;
     }
   }
 }
