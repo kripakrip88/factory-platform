@@ -31,8 +31,11 @@ _name, доводка шага З-4). Снабженец поправил чер
 «Заявка», «Заявка отправлена», «Заказ поставщику», «Отменён»), иначе у одной
 стадии одного документа два названия — в списке одно, в форме другое.
 """
+import html as _html
+
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
+from odoo.tools import html2plaintext
 
 NO_SUPPLIER = "pmk_tech.partner_no_supplier"
 
@@ -97,6 +100,11 @@ SKIP_REFRESH = "pmk_skip_metal_refresh"
 class PurchaseOrderTech(models.Model):
     _inherit = "purchase.order"
 
+    pmk_org_id = fields.Many2one(
+        "pmk.org", "Наша организация",
+        default=lambda self: self._default_pmk_org_id(),
+        ondelete="restrict", index=True,
+        help="Организация, на которую поставщик выставляет счёт (её реквизиты прикрепляются к письму).")
     pmk_tech_spec_id = fields.Many2one(
         "pmk.metal.spec", "Технический расчёт", index=True, ondelete="set null",
         copy=False, readonly=True,
@@ -121,12 +129,252 @@ class PurchaseOrderTech(models.Model):
         "Поставщик не выбран", compute="_compute_pmk_no_supplier", store=True,
         help="Позиции без цены в прайсах (в городе нет): выберите поставщика "
              "в черновике — цены строк перечитаются по его прайсу.")
+    pmk_is_supply = fields.Boolean(
+        "Снабжение (расходники)", index=True, copy=False,
+        help="Заявка на снабжение / расходники из Telegram-бота.")
+    pmk_supply_author = fields.Char("Заявитель (цех)", copy=False)
+    pmk_supply_urgency = fields.Selection(
+        [("normal", "Обычно"), ("urgent", "Срочно")],
+        string="Срочность", default="normal", copy=False)
     pmk_request_state_label = fields.Char(
         "Состояние заявки", compute="_compute_pmk_request_state_label")
     # Шаг З-10: строки позиций «на разнос» — плашка над заголовком и колонка
     # «Разнос» в строках (только когда такие строки есть).
     pmk_pending_line_count = fields.Integer(
         "Позиций на разнос", compute="_compute_pmk_pending_line_count")
+
+    @api.model
+    def _default_pmk_org_id(self):
+        Org = self.env["pmk.org"].sudo()
+        return Org.search([("is_default", "=", True)], limit=1) or Org.search([], limit=1)
+
+    def _pmk_effective_org(self):
+        self.ensure_one()
+        return (
+            self.pmk_org_id
+            or self.pmk_sale_order_id.pmk_org_id
+            or self.pmk_tech_spec_id.pmk_org_id
+            or self._default_pmk_org_id()
+        )
+
+    def _pmk_rfq_email_body(self, org):
+        """Сформировать тело письма поставщику со списком позиций и подписью текущего пользователя."""
+        self.ensure_one()
+        org_part = ""
+        if org:
+            org_name = _html.escape(org.name or "")
+            inn_part = f" (ИНН {_html.escape(org.inn)})" if org.inn else ""
+            org_part = f" на организацию <b>{org_name}</b>{inn_part}"
+
+        rows_html = []
+        idx = 0
+        for line in self.order_line:
+            if line.display_type:
+                continue
+            idx += 1
+            raw_name = (line.name or line.product_id.display_name or "").strip()
+            # Убираем дублирование артикула в квадратных скобках, если есть
+            name_esc = _html.escape(raw_name).replace("\n", "<br/>")
+            extras = []
+            if line.pmk_gost and line.pmk_gost not in raw_name:
+                extras.append(_html.escape(line.pmk_gost))
+            if line.pmk_format and line.pmk_format not in raw_name:
+                extras.append(_html.escape(line.pmk_format))
+            if extras:
+                name_esc += f" <span style='color:#6b7280;'>({', '.join(extras)})</span>"
+
+            qty = line.product_qty
+            qty_str = f"{qty:g}" if qty == int(qty) else f"{qty:.3f}".rstrip("0").rstrip(".")
+            uom = _html.escape(line.product_uom_id.name or "шт")
+            weight_str = ""
+            if getattr(line, "pmk_weight_kg", 0):
+                w = line.pmk_weight_kg
+                weight_str = f" ({w:g} кг)" if w == int(w) else f" ({w:.1f} кг)"
+
+            rows_html.append(
+                f"<tr>"
+                f"<td style='padding:6px 10px;border:1px solid #d1d5db;text-align:center;'>{idx}</td>"
+                f"<td style='padding:6px 10px;border:1px solid #d1d5db;'>{name_esc}</td>"
+                f"<td style='padding:6px 10px;border:1px solid #d1d5db;white-space:nowrap;text-align:right;'>"
+                f"<b>{qty_str} {uom}</b>{weight_str}</td>"
+                f"</tr>"
+            )
+
+        table_html = (
+            "<table style='border-collapse:collapse;width:100%;max-width:760px;margin:12px 0;font-size:14px;'>"
+            "<thead><tr style='background:#f3f4f6;'>"
+            "<th style='padding:6px 10px;border:1px solid #d1d5db;width:36px;text-align:center;'>№</th>"
+            "<th style='padding:6px 10px;border:1px solid #d1d5db;text-align:left;'>Наименование</th>"
+            "<th style='padding:6px 10px;border:1px solid #d1d5db;text-align:right;white-space:nowrap;'>Количество</th>"
+            "</tr></thead>"
+            f"<tbody>{''.join(rows_html)}</tbody>"
+            "</table>"
+        ) if rows_html else ""
+
+        note_text = html2plaintext(getattr(self, "note", False) or "").strip()
+        note_html = (
+            f"<p><b>Комментарий:</b> {_html.escape(note_text).replace(chr(10), '<br/>')}</p>"
+            if note_text else ""
+        )
+
+        req_line = (
+            f"<p>Карточка реквизитов <b>{_html.escape(org.name)}</b> во вложении.</p>"
+            if org else ""
+        )
+
+        # Подпись текущего пользователя (никогда не OdooBot/system)
+        user = self.env.user
+        sig_html = ""
+        if user and not user._is_superuser() and user.signature and html2plaintext(user.signature).strip():
+            sig_html = f"<br/>{user.signature}"
+        elif user and user.signature and html2plaintext(user.signature).strip():
+            sig_html = f"<br/>{user.signature}"
+        elif user and user.name:
+            sig_html = f"<p>С уважением,<br/>{_html.escape(user.name)}</p>"
+
+        return (
+            f"<p>Добрый день!</p>"
+            f"<p>Просим выставить счёт{org_part} по следующим позициям:</p>"
+            f"{table_html}"
+            f"{note_html}"
+            f"{req_line}"
+            f"{sig_html}"
+        )
+
+    def action_rfq_send(self):
+        """Открыть окно письма поставщику: позиции текстом в теле, без PDF заявки,
+        подпись текущего пользователя и вложение с реквизитами выбранной организации."""
+        self.ensure_one()
+        org = self._pmk_effective_org()
+        if org and not self.pmk_org_id:
+            self.pmk_org_id = org.id
+
+        attachment_ids = []
+        if org:
+            req_att = org.pmk_requisites_attachment()
+            if req_att:
+                attachment_ids.append(req_att.id)
+
+        subject = f"Заявка на поставку {self.name}" + (f" — {org.name}" if org else "")
+        body = self._pmk_rfq_email_body(org)
+
+        # Отправляем заявки поставщикам строго с zakaz@pmkpark.ru (Beget SMTP)
+        zakaz_srv = self.env["ir.mail_server"].sudo().search(
+            [("active", "=", True), ("smtp_user", "=", "zakaz@pmkpark.ru")], limit=1
+        )
+        sender_email = (zakaz_srv.smtp_user if zakaz_srv else "zakaz@pmkpark.ru")
+        email_from = f"ПМК ПАРК <{sender_email}>"
+
+        compose_form = self.env.ref("mail.email_compose_message_wizard_form", raise_if_not_found=False)
+        ctx = dict(self.env.context or {})
+        ctx.update({
+            "default_model": "purchase.order",
+            "default_res_ids": self.ids,
+            "default_composition_mode": "comment",
+            "default_partner_ids": self.partner_id.ids if self.partner_id else [],
+            "default_email_from": email_from,
+            "default_subject": subject,
+            "default_body": body,
+            "default_attachment_ids": [(6, 0, attachment_ids)],
+            "default_email_layout_xmlid": False,
+            "email_notification_allow_footer": False,
+            "force_email": True,
+            "hide_mail_template_management_options": True,
+            "mark_rfq_as_sent": True,
+        })
+        if zakaz_srv:
+            ctx["default_mail_server_id"] = zakaz_srv.id
+        return {
+            "name": _("Отправить заявку поставщику"),
+            "type": "ir.actions.act_window",
+            "view_mode": "form",
+            "res_model": "mail.compose.message",
+            "views": [(compose_form.id if compose_form else False, "form")],
+            "view_id": compose_form.id if compose_form else False,
+            "target": "new",
+            "context": ctx,
+        }
+
+    def action_pmk_split_supply_by_supplier(self):
+        """Разбить сводную заявку на снабжение с разделами-поставщиками на отдельные заявки поставщикам."""
+        self.ensure_one()
+        PO = self.env["purchase.order"].sudo()
+        Partner = self.env["res.partner"].sudo()
+        no_supplier = self._pmk_no_supplier_partner(create=True)
+
+        groups = []
+        cur_partner = None
+        cur_lines = []
+
+        for line in self.order_line.sorted("sequence"):
+            if line.display_type == "line_section":
+                if cur_lines:
+                    groups.append((cur_partner or no_supplier, cur_lines))
+                    cur_lines = []
+                sec_name = (line.name or "").strip()
+                p = Partner.search([("name", "=", sec_name)], limit=1) if sec_name else Partner
+                if not p and sec_name:
+                    p = Partner.search([("name", "ilike", sec_name)], limit=1)
+                cur_partner = p or no_supplier
+                continue
+            if line.display_type:
+                continue
+            if not cur_partner:
+                seller = line.product_id.seller_ids[:1]
+                cur_partner = seller.partner_id if seller and seller.partner_id else (self.partner_id or no_supplier)
+            cur_lines.append(line)
+
+        if cur_lines:
+            groups.append((cur_partner or no_supplier, cur_lines))
+
+        if len(groups) <= 1:
+            if groups and groups[0][0] and self.partner_id != groups[0][0]:
+                self.partner_id = groups[0][0].id
+            return {
+                "type": "ir.actions.client",
+                "tag": "display_notification",
+                "params": {
+                    "title": _("Один поставщик"),
+                    "message": _("В заявке позиции одного поставщика — можно сразу нажать «Отправить заявку поставщику»."),
+                    "type": "info",
+                    "sticky": False,
+                },
+            }
+
+        created = PO.browse()
+        for partner, lines in groups:
+            line_cmds = [
+                (0, 0, {
+                    "product_id": l.product_id.id,
+                    "name": l.name,
+                    "product_qty": l.product_qty,
+                    "product_uom_id": l.product_uom_id.id,
+                    "price_unit": l.price_unit,
+                    "date_planned": l.date_planned or fields.Datetime.now(),
+                })
+                for l in lines
+            ]
+            vals = {
+                "partner_id": partner.id,
+                "pmk_org_id": self.pmk_org_id.id if self.pmk_org_id else False,
+                "origin": f"{self.origin or self.name} ({partner.name})",
+                "pmk_is_supply": True,
+                "pmk_supply_author": self.pmk_supply_author,
+                "pmk_supply_urgency": self.pmk_supply_urgency,
+                "order_line": line_cmds,
+            }
+            if getattr(self, "note", False):
+                vals["note"] = self.note
+            created |= PO.create(vals)
+
+        return {
+            "name": _("Заявки поставщикам из %s", self.name),
+            "type": "ir.actions.act_window",
+            "res_model": "purchase.order",
+            "view_mode": "list,form",
+            "domain": [("id", "in", created.ids)],
+            "target": "current",
+        }
 
     @api.depends("order_line.pmk_pending")
     def _compute_pmk_pending_line_count(self):
@@ -145,13 +393,16 @@ class PurchaseOrderTech(models.Model):
         for order in self:
             order.pmk_no_supplier = bool(placeholder) and order.partner_id == placeholder
 
-    @api.depends("state", "pmk_metal_date")
+    @api.depends("state", "pmk_metal_date", "pmk_is_supply")
     def _compute_pmk_request_state_label(self):
         # «Материал пришёл» — отметка снабженца (шаг З-5, metal_arrival.py);
         # только у заказанного (черновик, отменённый — их слово).
         for order in self:
             if order.pmk_metal_date and order.state in ARRIVAL_STATES:
                 order.pmk_request_state_label = METAL_ARRIVED_LABEL
+                continue
+            if order.pmk_is_supply and order.state == "draft":
+                order.pmk_request_state_label = "Снабжение"
                 continue
             order.pmk_request_state_label = REQUEST_STATE_LABELS.get(order.state, order.state or "")
 
@@ -170,10 +421,10 @@ class PurchaseOrderTech(models.Model):
             "res_id": partner.id, "noupdate": True})
         return partner.with_env(self.env)
 
-    def pmk_catalog_add(self, key):
-        """Каталог материалов (26.10.2026): позиция справочника — новой строкой заявки (1 ед.,
-        цена — штатная, из прайса поставщика заявки). Позиция «на разнос» без карточки — строкой
-        своего названия на служебный товар, как у «Заявки на металл» (шаг З-10)."""
+    def pmk_catalog_add(self, key, opts=None):
+        """Каталог материалов: добавляет позицию справочника строкой заявки с учётом
+        выбранного количества / хлыстов / формата листа. Если заявка уже разбита по разделам —
+        сразу пересортировывает, чтобы позиция попала в свой раздел (а не в первый попавшийся)."""
         self.ensure_one()
         self.check_access("write")
         if self.state not in ("draft", "sent"):
@@ -183,14 +434,48 @@ class PurchaseOrderTech(models.Model):
         rec = self.env[name].browse(int(ident)).exists() if name and ident.isdigit() else None
         if not rec:
             raise UserError(_("Позиция не найдена — обновите каталог."))
+
+        opts = opts if isinstance(opts, dict) else {}
+        qty = float(opts.get("qty") or 0)
+        fmt_suffix = ""
+        if model == "profile":
+            whips = int(opts.get("whips") or 0)
+            whip_len = float(opts.get("whip_len") or 0)
+            if whips > 0 and whip_len > 0:
+                qty = round(whips * whip_len, 3)
+                wl_str = str(int(whip_len)) if whip_len.is_integer() else str(whip_len).replace(".", ",")
+                fmt_suffix = f"{whips} хл. × {wl_str} м"
+        elif model == "sheet":
+            sheets = int(opts.get("sheets") or 0)
+            sheet_fmt = (opts.get("sheet_fmt") or "").strip()
+            if sheets > 0:
+                qty = float(sheets)
+                if sheet_fmt:
+                    fmt_suffix = f"{sheets} л. {sheet_fmt}"
+        if qty <= 0:
+            qty = 1.0
+
         Line = self.env["purchase.order.line"]
         tmpl = rec.product_tmpl_id
         if tmpl:
-            Line.create({"order_id": self.id, "product_id": tmpl.product_variant_id.id, "product_qty": 1.0})
+            vals = {"order_id": self.id, "product_id": tmpl.product_variant_id.id, "product_qty": qty}
+            if fmt_suffix:
+                vals["name"] = f"{tmpl.name} — {fmt_suffix}"
+            Line.create(vals)
         else:
             mode = {"profile": "linear", "sheet": "sheet", "fastener": "fastener"}[model]
-            Line.create({"order_id": self.id, "product_id": self._pmk_pending_product(mode).id,
-                         "name": rec.display_name, "product_qty": 1.0, "pmk_pending": True})
+            desc = f"{rec.display_name} — {fmt_suffix}" if fmt_suffix else rec.display_name
+            Line.create({
+                "order_id": self.id,
+                "product_id": self._pmk_pending_product(mode).id,
+                "name": desc,
+                "product_qty": qty,
+                "pmk_pending": True,
+            })
+
+        # Если заявка уже разбита на разделы — сразу ставим новую строку в её категорию!
+        if any(l.display_type == "line_section" for l in self.order_line):
+            self.action_pmk_group_by_category()
         return True
 
     @api.model
@@ -258,6 +543,30 @@ class PurchaseOrderLineTech(models.Model):
              "в описании строки; после разноса справочника повторная «Заявка на "
              "металл» поставит настоящий товар.")
     pmk_pending_label = fields.Char("Разнос", compute="_compute_pmk_pending_label")
+    pmk_gost = fields.Char(
+        "ГОСТ", compute="_compute_pmk_gost",
+        help="Стандарт (ГОСТ / ТУ), вынесенный из названия позиции в отдельную колонку.")
+
+    @api.depends("product_id", "name", "display_type")
+    def _compute_pmk_gost(self):
+        import re
+        pat = re.compile(r"\b((?:ГОСТ(?:\s+Р)?|ТУ)\s*[\d.\-]+)", re.IGNORECASE)
+        for line in self:
+            if line.display_type:
+                line.pmk_gost = ""
+                continue
+            src = (line.product_id.name or "") + " " + (line.name or "")
+            m = pat.search(src)
+            line.pmk_gost = m.group(1).strip() if m else ""
+    pmk_format = fields.Char(
+        "Формат / раскрой",
+        help="Выбранный формат закупки со вкладки «Металл» (размер листа, длина хлыста, бухта, цвет).",
+    )
+    pmk_weight_kg = fields.Float(
+        "Вес, кг",
+        digits=(12, 1),
+        help="Вес позиции к закупке в килограммах.",
+    )
 
     @api.depends("pmk_pending")
     def _compute_pmk_pending_label(self):

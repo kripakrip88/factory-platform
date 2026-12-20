@@ -1421,3 +1421,7 @@ body:has(.o_mail_client.pmk-next) {
 .o_mail_client_list.o_compact .pmk-next-person {
     display: none;
 }
+
+body.pmk-nav-side .o_mail_client.pmk-next > .o_mail_client_topbar {
+  margin: 10px var(--pmk-edge, 16px) 8px !important;
+}

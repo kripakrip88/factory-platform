@@ -1,0 +1,282 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <!-- ═══ Справочник «Роли доступа» ═══ -->
+  <record id="view_pmk_access_role_list" model="ir.ui.view">
+    <field name="name">pmk.access.role.list</field>
+    <field name="model">pmk.access.role</field>
+    <field name="arch" type="xml">
+      <list string="Роли доступа">
+        <field name="sequence" widget="handle"/>
+        <field name="name"/>
+        <field name="perm_sales"/>
+        <field name="perm_purchase"/>
+        <field name="perm_projects"/>
+        <field name="perm_money" string="Деньги"/>
+        <field name="perm_production" string="Производство"/>
+        <field name="perm_approve_invoices" string="Согласует счета"/>
+        <field name="employee_count"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="view_pmk_access_role_form" model="ir.ui.view">
+    <field name="name">pmk.access.role.form</field>
+    <field name="model">pmk.access.role</field>
+    <field name="arch" type="xml">
+      <form string="Роль доступа">
+        <header>
+          <button name="action_apply_to_employees" type="object"
+                  string="Применить ко всем сотрудникам с этой ролью"
+                  class="btn-primary"/>
+          <button name="action_sync_matrix_rooms" type="object"
+                  string="Загрузить комнаты с Element X"
+                  class="btn-secondary"/>
+        </header>
+        <sheet>
+          <div class="oe_title">
+            <h1><field name="name" placeholder="Например: Менеджер продаж"/></h1>
+          </div>
+          <group>
+            <field name="description" placeholder="Кратко: для кого эта роль и за что отвечает"/>
+          </group>
+          <group>
+            <group string="Доступ к разделам Odoo">
+              <field name="perm_sales"/>
+              <field name="perm_purchase"/>
+              <field name="perm_projects"/>
+              <field name="perm_stock"/>
+            </group>
+            <group string="Специальные права">
+              <field name="perm_money"/>
+              <field name="perm_production"/>
+              <field name="perm_stock_menu"/>
+              <field name="perm_approve_invoices"/>
+              <field name="perm_chats_manager"/>
+              <field name="perm_admin"/>
+            </group>
+          </group>
+          <notebook>
+            <page string="Комнаты Element X" name="matrix_rooms">
+              <field name="matrix_room_ids" nolabel="1">
+                <list>
+                  <field name="name"/>
+                  <field name="canonical_alias"/>
+                  <field name="member_count"/>
+                  <field name="is_space"/>
+                </list>
+              </field>
+            </page>
+            <page string="Дополнительные группы Odoo" name="extra_groups">
+              <field name="extra_group_ids" nolabel="1"/>
+            </page>
+          </notebook>
+        </sheet>
+      </form>
+    </field>
+  </record>
+
+  <record id="action_pmk_access_role" model="ir.actions.act_window">
+    <field name="name">Роли доступа</field>
+    <field name="res_model">pmk.access.role</field>
+    <field name="view_mode">list,form</field>
+  </record>
+
+  <menuitem id="menu_pmk_access_role" name="Роли доступа"
+            parent="pmk_theme.menu_pmk_people"
+            action="action_pmk_access_role" sequence="85" active="False"/>
+
+  <!-- ═══ Карточка сотрудника в точном стиле ПМК «Счёт покупателю» ═══ -->
+  <record id="view_hr_employee_form_pmk_access" model="ir.ui.view">
+    <field name="name">hr.employee.form.pmk.access</field>
+    <field name="model">hr.employee</field>
+    <field name="inherit_id" ref="hr.view_employee_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//form" position="attributes">
+        <attribute name="class" add="o_pmk_employee_form" separator=" "/>
+      </xpath>
+
+      <!-- Скрываем старую штатную шапку Odoo (аватар/огромное ФИО/разрозненные поля) и вкладку Работа -->
+      <xpath expr="//sheet/div[hasclass('d-flex') or hasclass('oe_title') or field[@name='image_1920']][1]" position="attributes">
+        <attribute name="invisible">1</attribute>
+      </xpath>
+      <xpath expr="//sheet//page[@name='work_information']" position="attributes">
+        <attribute name="invisible">1</attribute>
+      </xpath>
+
+      <!-- Вставляем фирменную карточку-шапку ПМК (как в Счёте покупателю) -->
+      <xpath expr="//sheet" position="inside">
+        <field name="pmk_access_state" invisible="1"/>
+      </xpath>
+      <xpath expr="//sheet/notebook" position="before">
+        <div class="pmk-emp-card">
+          <!-- Строка 1: Аватар + Заголовок слева, кнопки-пилюли и статус справа -->
+          <div class="pmk-emp-head">
+            <div class="pmk-emp-head__left">
+              <div class="pmk-emp-avatar">
+                <field name="image_1920" widget="image" options="{'size': [44, 44]}" nolabel="1"/>
+              </div>
+              <div class="pmk-emp-title-wrap">
+                <span class="pmk-emp-kicker">Сотрудник</span>
+                <field name="name" placeholder="ФИО сотрудника" class="pmk-emp-name"/>
+              </div>
+            </div>
+            <div class="pmk-emp-head__right">
+              <button name="action_open_access_wizard" type="object"
+                      string="Выдать доступ"
+                      class="pmk-pill-btn pmk-pill-btn--primary"
+                      invisible="pmk_access_state == 'active'"/>
+              <button name="action_open_access_wizard" type="object"
+                      string="Роли и комнаты"
+                      class="pmk-pill-btn"
+                      invisible="pmk_access_state != 'active'"/>
+              <button name="action_reset_password_wizard" type="object"
+                      string="Перевыпустить пароль"
+                      class="pmk-pill-btn"
+                      invisible="pmk_access_state != 'active'"/>
+              <button name="action_block_access" type="object"
+                      string="Заблокировать"
+                      class="pmk-pill-btn pmk-pill-btn--danger"
+                      invisible="pmk_access_state != 'active'"
+                      confirm="Заблокировать вход этого сотрудника в Odoo и деактивировать его аккаунт в Element X?"/>
+              <span class="pmk-status-pill pmk-status-pill--ok" invisible="pmk_access_state != 'active'">
+                <span class="pmk-status-dot"/>Доступ активен
+              </span>
+              <span class="pmk-status-pill pmk-status-pill--none" invisible="pmk_access_state != 'none'">
+                <span class="pmk-status-dot"/>Нет доступа
+              </span>
+              <span class="pmk-status-pill pmk-status-pill--blocked" invisible="pmk_access_state != 'blocked'">
+                <span class="pmk-status-dot"/>Заблокирован
+              </span>
+            </div>
+          </div>
+
+          <!-- Строка 2: Поля в 4 колонки «подпись сверху — поле снизу» (как в счёте) -->
+          <div class="pmk-emp-grid">
+            <div class="pmk-emp-field">
+              <label for="department_id" string="Отдел"/>
+              <field name="department_id" placeholder="Выберите отдел…"/>
+            </div>
+            <div class="pmk-emp-field">
+              <label for="job_title" string="Должность"/>
+              <field name="job_title" placeholder="Например: Менеджер продаж"/>
+            </div>
+            <div class="pmk-emp-field">
+              <label for="parent_id" string="Руководитель"/>
+              <field name="parent_id" placeholder="Выберите руководителя…"/>
+            </div>
+            <div class="pmk-emp-field">
+              <label for="work_email" string="Рабочая почта"/>
+              <field name="work_email" placeholder="name@pmkpark.ru"/>
+            </div>
+            <div class="pmk-emp-field">
+              <label for="work_phone" string="Рабочий телефон"/>
+              <field name="work_phone" placeholder="+7 (___) ___-__-__"/>
+            </div>
+            <div class="pmk-emp-field">
+              <label for="mobile_phone" string="Мобильный"/>
+              <field name="mobile_phone" placeholder="+7 (___) ___-__-__"/>
+            </div>
+            <div class="pmk-emp-field">
+              <label for="user_id" string="Пользователь Odoo"/>
+              <field name="user_id" readonly="1" placeholder="Ещё не создан"/>
+            </div>
+            <div class="pmk-emp-field">
+              <label for="pmk_matrix_user_id" string="Element X (chat.erppark.ru)"/>
+              <field name="pmk_matrix_user_id" readonly="1" placeholder="Ещё не подключён"/>
+            </div>
+          </div>
+
+          <!-- Строка 3: Нижняя полоска ролей (как «Доставка: Самовывоз» в счёте) -->
+          <div class="pmk-emp-footer-bar">
+            <span class="pmk-emp-footer-bar__lbl">Роли доступа:</span>
+            <field name="pmk_role_ids" widget="many2many_tags" nolabel="1"
+                   options="{'no_create': True}"
+                   placeholder="Не назначены — нажмите «Выдать доступ» или «Роли и комнаты»"
+                   class="pmk-emp-footer-bar__tags"/>
+          </div>
+        </div>
+      </xpath>
+
+      <!-- Вкладка Доступ — первая активная в нижней карточке -->
+      <xpath expr="//sheet/notebook" position="inside">
+        <page string="Доступ и роли" name="pmk_access">
+          <div class="pmk-emp-access-grid">
+            <div class="pmk-emp-field">
+              <label for="user_id" string="Учётная запись Odoo"/>
+              <field name="user_id" readonly="1"/>
+            </div>
+            <div class="pmk-emp-field">
+              <label for="pmk_matrix_user_id" string="Аккаунт Element X"/>
+              <field name="pmk_matrix_user_id" readonly="1"/>
+            </div>
+            <div class="pmk-emp-field pmk-emp-field--wide">
+              <label for="pmk_role_ids" string="Совмещённые роли доступа"/>
+              <field name="pmk_role_ids" widget="many2many_tags" options="{'no_create': True}"/>
+            </div>
+          </div>
+        </page>
+      </xpath>
+    </field>
+  </record>
+
+  <!-- ═══ Мастер выдачи доступа (Odoo + Element X) ═══ -->
+  <record id="view_pmk_employee_access_wizard_form" model="ir.ui.view">
+    <field name="name">pmk.employee.access.wizard.form</field>
+    <field name="model">pmk.employee.access.wizard</field>
+    <field name="arch" type="xml">
+      <form string="Доступ сотрудника (Odoo + Element X)">
+        <field name="step" invisible="1"/>
+        <field name="has_existing_user" invisible="1"/>
+
+        <div invisible="step != 'setup'">
+          <group>
+            <group string="Логин и общий пароль">
+              <field name="employee_id"/>
+              <field name="login" placeholder="ivanov"/>
+              <div class="o_row" colspan="2">
+                <label for="password" string="Общий пароль"/>
+                <field name="password" placeholder="Оставьте пустым, чтобы не менять"/>
+                <button name="action_regen_password" type="object"
+                        string="Сгенерировать" class="btn-secondary btn-sm"/>
+              </div>
+            </group>
+            <group string="Роли (можно выбрать несколько)">
+              <field name="role_ids" widget="many2many_tags" nolabel="1"
+                     options="{'no_create': True}"
+                     placeholder="Выберите одну или несколько ролей…"/>
+            </group>
+          </group>
+
+          <group string="Element X (chat.erppark.ru)">
+            <field name="sync_matrix"/>
+            <div colspan="2" invisible="not sync_matrix">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="text-muted small">Комнаты, в которые сразу добавить сотрудника:</span>
+                <button name="action_sync_rooms" type="object"
+                        string="Обновить список комнат" class="btn-link btn-sm p-0"/>
+              </div>
+              <field name="matrix_room_ids" widget="many2many_tags" nolabel="1"
+                     options="{'no_create': True}"
+                     placeholder="Выберите комнаты Element X…"/>
+            </div>
+          </group>
+        </div>
+
+        <div invisible="step != 'done'">
+          <div class="alert alert-success mb-3" role="alert">
+            <field name="result_summary" nolabel="1" readonly="1"/>
+          </div>
+          <div class="mb-2 fw-semibold">Памятка для сотрудника (скопируйте и отправьте):</div>
+          <field name="memo_text" widget="CopyClipboardText" nolabel="1" readonly="1"/>
+        </div>
+
+        <footer>
+          <button name="action_apply" type="object" string="Выдать доступ"
+                  class="btn-primary" invisible="step != 'setup'"/>
+          <button string="Отмена" class="btn-secondary" special="cancel" invisible="step != 'setup'"/>
+          <button string="Готово" class="btn-primary" special="cancel" invisible="step != 'done'"/>
+        </footer>
+      </form>
+    </field>
+  </record>
+</odoo>

@@ -1,0 +1,283 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <!-- Нумератор паспортов качества -->
+  <record id="seq_pmk_quality_passport" model="ir.sequence">
+    <field name="name">Паспорт качества ПМК</field>
+    <field name="code">pmk.quality.passport</field>
+    <field name="prefix">ПС-</field>
+    <field name="padding">4</field>
+    <field name="number_next">1</field>
+  </record>
+
+  <!-- Список: Реестр паспортов качества -->
+  <record id="view_pmk_quality_passport_list" model="ir.ui.view">
+    <field name="name">pmk.quality.passport.list</field>
+    <field name="model">pmk.quality.passport</field>
+    <field name="arch" type="xml">
+      <list string="Паспорта качества" default_order="issue_date desc, id desc">
+        <field name="name"/>
+        <field name="revision_label" string="Ред."/>
+        <field name="issue_date" options="{'numeric': True}"/>
+        <field name="doc_form"/>
+        <field name="partner_id"/>
+        <field name="object_name"/>
+        <field name="product_title"/>
+        <field name="sale_order_id"/>
+        <field name="weight_total_kg" string="Масса, кг"/>
+        <field name="cert_count" string="Сертиф."/>
+        <field name="state" widget="badge"
+               decoration-success="state == 'issued'"
+               decoration-muted="state == 'draft'"/>
+      </list>
+    </field>
+  </record>
+
+  <!-- Карточка паспорта — строго по стандарту pmk-doc-top + o_pmk_inline_head -->
+  <record id="view_pmk_quality_passport_form" model="ir.ui.view">
+    <field name="name">pmk.quality.passport.form</field>
+    <field name="model">pmk.quality.passport</field>
+    <field name="arch" type="xml">
+      <form string="Паспорт качества"
+            class="o_pmk_header_up o_pmk_head_a o_pmk_inline_head o_pmk_cert_form">
+        <header>
+          <widget name="pmk_passport_print_menu"/>
+          <button name="action_fill_from_order" type="object" string="Заполнить из счёта"
+                  class="o_pmk_keep" invisible="not sale_order_id"/>
+          <field name="state" widget="statusbar" statusbar_visible="draft,issued"/>
+        </header>
+        <sheet>
+          <div class="pmk-doc-top">
+            <div class="oe_title pmk-inv-title">
+              <h1>
+                <span class="pmk-inv-title__doc">Паспорт качества №</span>
+                <field name="name" class="pmk-inv-title__num" placeholder="ПС-0001"/>
+                <span class="pmk-inv-title__from" invisible="revision &lt;= 1">(<field name="revision_label" readonly="1" class="d-inline"/>)</span>
+                <span class="pmk-inv-title__from" invisible="not issue_date_display">от</span>
+                <field name="issue_date_display" readonly="1" invisible="not issue_date_display"/>
+              </h1>
+              <field name="revision" invisible="1"/>
+              <field name="doc_form" invisible="1"/>
+            </div>
+
+            <div class="pmk-ps-head mt-2">
+              <!-- Ряд 1: Стороны и основание -->
+              <div class="pmk-ps-row pmk-ps-row--parties">
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Организация-изготовитель</span>
+                  <field name="org_id" placeholder="ИП Чулков В.В."/>
+                </div>
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Заказчик</span>
+                  <field name="partner_id" placeholder="Выберите контрагента..."/>
+                </div>
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Счёт покупателю</span>
+                  <field name="sale_order_id" placeholder="Выберите счёт..."/>
+                </div>
+              </div>
+
+              <!-- Ряд 2: Объект, продукция и масса -->
+              <div class="pmk-ps-row pmk-ps-row--goods">
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Наименование объекта</span>
+                  <field name="object_name" placeholder="Объект строительства / адрес..."/>
+                </div>
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Наименование изделий / конструкций</span>
+                  <field name="product_title" placeholder="Свая винтовая / Пространственный каркас..."/>
+                </div>
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Масса 1 шт / Общая, кг</span>
+                  <div class="d-flex gap-2">
+                    <field name="weight_one_kg" placeholder="1 шт, кг"/>
+                    <field name="weight_total_kg" placeholder="Всего, кг"/>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Ряд 3: Партия и сроки изготовления / отгрузки -->
+              <div class="pmk-ps-row pmk-ps-row--dates">
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Партия №</span>
+                  <field name="batch_number" placeholder="1"/>
+                </div>
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Начало изготовления</span>
+                  <field name="date_start" options="{'numeric': True}"/>
+                </div>
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Окончание изготовления</span>
+                  <field name="date_end" options="{'numeric': True}"/>
+                </div>
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Дата выдачи / отгрузки</span>
+                  <field name="issue_date" options="{'numeric': True}"/>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <notebook>
+            <page string="Позиции и состав" name="lines">
+              <field name="line_ids" nolabel="1">
+                <list editable="bottom"
+                      decoration-bf="line_kind == 'product'"
+                      decoration-muted="line_kind == 'material'">
+                  <field name="sequence" widget="handle"/>
+                  <field name="line_kind" column_invisible="1"/>
+                  <field name="name"/>
+                  <field name="qty"/>
+                  <field name="uom_name"/>
+                  <field name="weight_one_kg"/>
+                  <field name="weight_total_kg"/>
+                  <field name="steel_grade" optional="show"/>
+                  <field name="gost" optional="show"/>
+                  <field name="cert_status" widget="badge" string="Сертификат"
+                         decoration-success="cert_status == 'ok'"
+                         decoration-danger="cert_status == 'missing'"
+                         decoration-muted="cert_status == 'none'"/>
+                  <field name="cert_info" string="№ сертификата" optional="show"/>
+                </list>
+              </field>
+            </page>
+
+            <page string="Сертификаты качества" name="certificates">
+              <field name="certificate_ids" nolabel="1">
+                <list string="Сертификаты на металл">
+                  <field name="cert_number"/>
+                  <field name="cert_date"/>
+                  <field name="steel_grade"/>
+                  <field name="manufacturer"/>
+                  <field name="gost"/>
+                  <field name="sizes"/>
+                  <field name="heat_numbers"/>
+                </list>
+              </field>
+            </page>
+
+            <page string="Технические данные и ГОСТ" name="tech">
+              <div class="pmk-cert-grid pmk-cert-tab-pad">
+                <div class="pmk-cert-field pmk-cert-field--full">
+                  <span class="pmk-cert-label">Марки стали и ГОСТы проката</span>
+                  <field name="steel_grades_text" placeholder="Ст3сп5 (ГОСТ 380-2005); 09Г2С (ГОСТ 19281-2014)..."/>
+                </div>
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Нормативные документы</span>
+                  <field name="normative_docs"/>
+                </div>
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Шифр чертежей КМ / КМД</span>
+                  <field name="km_kmd_cipher" placeholder="например, 1234-КМ / КМД-01"/>
+                </div>
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Организация КМД</span>
+                  <field name="kmd_info"/>
+                </div>
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Группа конструкций (ГОСТ 23118)</span>
+                  <field name="construction_group" placeholder="1 / 2 / 3 / 4 или —"/>
+                </div>
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Марка качества</span>
+                  <field name="quality_grade"/>
+                </div>
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Толщина ЛКП, мкм</span>
+                  <field name="coating_thickness_um" placeholder="например, 60–80 мкм"/>
+                </div>
+                <div class="pmk-cert-field pmk-cert-field--span2">
+                  <span class="pmk-cert-label">Сварочные материалы</span>
+                  <field name="welding_info"/>
+                </div>
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Антикоррозийная защита / ЛКП</span>
+                  <field name="coating_info"/>
+                </div>
+                <div class="pmk-cert-field pmk-cert-field--full">
+                  <span class="pmk-cert-label">Вид и объём контроля сварных швов</span>
+                  <field name="weld_control_info"/>
+                </div>
+                <div class="pmk-cert-field pmk-cert-field--full">
+                  <span class="pmk-cert-label">Болты, шайбы, гайки (метизы)</span>
+                  <field name="fasteners_text" placeholder="—"/>
+                </div>
+                <div class="pmk-cert-field pmk-cert-field--full">
+                  <span class="pmk-cert-label">Адрес завода-изготовителя</span>
+                  <field name="factory_address"/>
+                </div>
+                <div class="pmk-cert-field pmk-cert-field--full">
+                  <span class="pmk-cert-label">Заключение ОТК</span>
+                  <field name="otk_conclusion"/>
+                </div>
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Должность подписанта</span>
+                  <field name="signer_position"/>
+                </div>
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">ФИО подписанта</span>
+                  <field name="signer_name"/>
+                </div>
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Печать</span>
+                  <field name="include_stamp"/>
+                </div>
+              </div>
+            </page>
+
+            <page string="Чертежи и приложения" name="attachments">
+              <div class="pmk-cert-tab-pad">
+                <field name="attachment_ids" widget="many2many_binary" nolabel="1"/>
+              </div>
+            </page>
+
+            <page string="Архив версий" name="versions">
+              <field name="version_ids" nolabel="1" readonly="1">
+                <list string="Архив версий" create="false" delete="false">
+                  <field name="revision" string="Ред."/>
+                  <field name="issued_at"/>
+                  <field name="issued_by_id"/>
+                  <field name="doc_form"/>
+                  <field name="note"/>
+                  <field name="pdf_attachment_id" column_invisible="1"/>
+                  <button name="action_download_version_pdf" type="object" string="Открыть PDF"
+                          icon="fa-file-pdf-o" class="btn-link" invisible="not pdf_attachment_id"/>
+                </list>
+              </field>
+            </page>
+          </notebook>
+        </sheet>
+      </form>
+    </field>
+  </record>
+
+  <!-- Поиск -->
+  <record id="view_pmk_quality_passport_search" model="ir.ui.view">
+    <field name="name">pmk.quality.passport.search</field>
+    <field name="model">pmk.quality.passport</field>
+    <field name="arch" type="xml">
+      <search string="Поиск паспортов качества">
+        <field name="name"/>
+        <field name="partner_id"/>
+        <field name="object_name"/>
+        <field name="product_title"/>
+        <field name="sale_order_id"/>
+        <filter string="Выданы" name="f_issued" domain="[('state', '=', 'issued')]"/>
+        <filter string="Черновики" name="f_draft" domain="[('state', '=', 'draft')]"/>
+        <separator/>
+        <filter string="Документ о качестве (ГОСТ 23118)" name="f_qdoc" domain="[('doc_form', '=', 'quality_doc')]"/>
+        <filter string="Паспорт изделия" name="f_pass" domain="[('doc_form', '=', 'passport')]"/>
+      </search>
+    </field>
+  </record>
+
+  <!-- Действие и пункт меню в Производство (ровно 6-й видимый пункт, не переполняет меню) -->
+  <record id="action_pmk_quality_passport" model="ir.actions.act_window">
+    <field name="name">Паспорта качества</field>
+    <field name="res_model">pmk.quality.passport</field>
+    <field name="view_mode">list,form</field>
+  </record>
+
+  <menuitem id="menu_pmk_quality_passport" name="Паспорта качества"
+            parent="pmk_theme.menu_pmk_production"
+            action="action_pmk_quality_passport" sequence="7"/>
+</odoo>

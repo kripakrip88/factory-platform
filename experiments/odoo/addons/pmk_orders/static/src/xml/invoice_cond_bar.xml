@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <t t-name="pmk_orders.InvoiceCondBar">
+    <div t-ref="root" class="pmk-inv-cond-strip" t-on-click="toggle"
+         t-att-class="{ 'is-open': state.open }"
+         title="Нажмите, чтобы развернуть или свернуть условия счёта">
+      <div class="pmk-inv-cond-strip__items">
+        <t t-foreach="summaryItems" t-as="it" t-key="it.label">
+          <span t-if="it_index > 0" class="pmk-inv-cond-sep">·</span>
+          <span class="pmk-inv-cond-item">
+            <span class="pmk-inv-cond-item__lbl" t-esc="it.label"/>:
+            <strong class="pmk-inv-cond-item__val" t-esc="it.value"/>
+          </span>
+        </t>
+      </div>
+      <button type="button" class="pmk-inv-cond-toggle">
+        <i t-att-class="state.open ? 'fa fa-chevron-up' : 'fa fa-chevron-down'" aria-hidden="true"/>
+        <span t-esc="state.open ? 'Свернуть условия' : 'Изменить условия'"/>
+      </button>
+    </div>
+  </t>
+</templates>

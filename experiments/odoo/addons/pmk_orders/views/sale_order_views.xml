@@ -80,7 +80,7 @@
         <!-- o_pmk_head_a — шапка «вариант А» (Антон 25.10.2026): одна главная
              кнопка, остальные в «Ещё ▾», статус у номера (pmk_theme form_head). -->
         <attribute name="class" add="o_pmk_header_up o_pmk_head_a o_pmk_invoice_form" separator=" "/>
-        <attribute name="create">0</attribute>
+        <attribute name="create">1</attribute>
         <attribute name="duplicate">0</attribute>
       </xpath>
 
@@ -203,7 +203,9 @@
       </xpath>
       <xpath expr="//header/field[@name='state']" position="after">
         <field name="pmk_status" widget="statusbar"
-               statusbar_visible="draft,approval,approved,sent,sale"/>
+               options="{'clickable': '1'}"
+               readonly="pmk_is_revision"
+               statusbar_visible="draft,sent,postpay,sale"/>
         <field name="pmk_approval" invisible="1"/>
         <field name="pmk_is_approver" invisible="1"/>
       </xpath>
@@ -300,7 +302,11 @@
 
       <!-- ═══ Изделия ═══ -->
       <xpath expr="//field[@name='order_line']" position="before">
-        <div class="text-muted small mb-2" invisible="not pmk_lines_hint">
+        <div class="d-flex justify-content-end align-items-center gap-2 mb-1" style="font-size: 12px; color: #667085;">
+          <span>Столбец веса:</span>
+          <field name="pmk_weight_price_unit" nolabel="1" class="oe_inline" style="width: 72px; height: 24px; padding: 0 6px; font-size: 12px;"/>
+        </div>
+        <div class="text-muted small mb-2 pmk-lines-hint" invisible="not pmk_lines_hint">
           <field name="pmk_lines_hint" nolabel="1"/>
           <button name="action_pmk_new_revision" type="object" string="Новая редакция"
                   class="btn btn-link p-0 ms-2 align-baseline"
@@ -343,7 +349,6 @@
         <create name="pmk_add_service" string="Добавить услугу"
                 context="{'pmk_add_service': True}"
                 groups="pmk_theme.group_pmk_removed"/>
-        <delete invisible="pmk_from_spec"/>
       </xpath>
       <xpath expr="//field[@name='order_line']/kanban/control/create[@name='add_product_control']" position="attributes">
         <attribute name="groups">pmk_theme.group_pmk_removed</attribute>
@@ -361,7 +366,6 @@
         <create name="pmk_add_position" string="Добавить позицию"/>
         <create name="pmk_add_service" string="Добавить услугу"
                 context="{'pmk_add_service': True}"/>
-        <delete invisible="pmk_from_spec"/>
       </xpath>
       <!-- Телефон (строки карточками): заголовок карточки — изделие или
            услуга (name), а не служебный товар «Изготовление
@@ -380,24 +384,30 @@
       <xpath expr="//field[@name='order_line']/list/field[@name='display_type']" position="after">
         <field name="pmk_from_spec" column_invisible="1"/>
         <field name="pmk_has_picker" column_invisible="1"/>
-        <field name="pmk_picker_ready" column_invisible="1"/>
+        <field name="pmk_picker_state" column_invisible="1"/>
         <field name="pmk_prod_type" column_invisible="1"/>
+        <field name="pmk_type_locked" column_invisible="1"/>
         <field name="pmk_doc_ref" column_invisible="1"/>
       </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='product_id']" position="attributes">
         <attribute name="readonly">not product_updatable or pmk_from_spec</attribute>
         <attribute name="domain">[('pmk_in_sales_catalog', '=', True)]</attribute>
+        <attribute name="options">{'no_open': True}</attribute>
         <attribute name="context">{'default_lst_price': price_unit, 'default_uom_id': product_uom_id, 'partner_id': parent.partner_id, 'pmk_sales_quick_create': True}</attribute>
       </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='product_template_id']" position="before">
         <button name="action_pmk_open_line_picker" type="object"
-                icon="fa-calculator" title="Позиция из калькулятора / спецификация заполнена"
+                icon="fa-calculator" title="Спецификация и цены на металлопрокат заполнены"
                 class="btn btn-link p-0 px-1 pmk-line-picker-btn pmk-line-picker-btn--ready"
-                invisible="not pmk_has_picker or not pmk_picker_ready or parent.state in ('cancel', 'sent') or parent.locked"/>
+                invisible="not pmk_has_picker or pmk_picker_state != 'ready' or parent.state in ('cancel', 'sent') or parent.locked"/>
+        <button name="action_pmk_open_line_picker" type="object"
+                icon="fa-calculator" title="Спецификация/калькулятор есть, но не хватает цен на металл"
+                class="btn btn-link p-0 px-1 pmk-line-picker-btn pmk-line-picker-btn--partial"
+                invisible="not pmk_has_picker or pmk_picker_state != 'partial' or parent.state in ('cancel', 'sent') or parent.locked"/>
         <button name="action_pmk_open_line_picker" type="object"
                 icon="fa-calculator" title="Спецификация не заполнена — открыть расчёт"
                 class="btn btn-link p-0 px-1 pmk-line-picker-btn pmk-line-picker-btn--empty"
-                invisible="not pmk_has_picker or pmk_picker_ready or parent.state in ('cancel', 'sent') or parent.locked"/>
+                invisible="not pmk_has_picker or pmk_picker_state != 'empty' or parent.state in ('cancel', 'sent') or parent.locked"/>
         <field name="pmk_line_icon_key" string="" widget="pmk_line_icon" class="pmk-line-icon-col" readonly="1"/>
       </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='product_template_id']" position="attributes">
@@ -405,28 +415,52 @@
         <attribute name="placeholder">Найти или создать изделие…</attribute>
         <attribute name="readonly">(id and not product_updatable) or pmk_from_spec</attribute>
         <attribute name="domain">[('pmk_in_sales_catalog', '=', True)]</attribute>
+        <attribute name="options">{'no_open': True}</attribute>
         <attribute name="context">{'default_list_price': price_unit, 'default_uom_id': product_uom_id, 'partner_id': parent.partner_id, 'pmk_sales_quick_create': True}</attribute>
       </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='name']" position="attributes">
         <attribute name="string">Наименование в счёте</attribute>
         <attribute name="readonly">pmk_from_spec</attribute>
       </xpath>
+      <xpath expr="//field[@name='order_line']/list/field[@name='name']" position="after">
+        <field name="pmk_dobor_group_id" string="Партия" optional="show" readonly="1"/>
+      </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='product_uom_qty']" position="attributes">
-        <attribute name="readonly">is_downpayment or pmk_from_spec</attribute>
+        <attribute name="readonly">is_downpayment</attribute>
+        <attribute name="widget">pmk_qty</attribute>
+      </xpath>
+      <xpath expr="//field[@name='order_line']/list/widget[@name='qty_at_date_widget']" position="attributes">
+        <attribute name="groups">pmk_theme.group_pmk_removed</attribute>
       </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='product_uom_id']" position="attributes">
         <attribute name="string">Ед.</attribute>
         <attribute name="groups"/>
+        <attribute name="widget">many2one</attribute>
+        <attribute name="domain">[('active', '=', True), ('name', 'not ilike', 'Лист ')]</attribute>
+        <attribute name="options">{'no_create': True, 'no_open': True}</attribute>
         <attribute name="optional">show</attribute>
         <attribute name="width">62px</attribute>
         <attribute name="readonly">product_uom_readonly or pmk_from_spec</attribute>
       </xpath>
-      <xpath expr="//field[@name='order_line']/list/field[@name='price_unit']" position="before">
-        <field name="pmk_price_dot" string="" readonly="1" width="22px" class="pmk-price-dot-col"/>
+      <xpath expr="//field[@name='order_line']/list/field[@name='price_unit']" position="attributes">
+        <attribute name="digits">[12, 0]</attribute>
+      </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='price_unit']" position="before">
+        <field name="pmk_price_dot" string="" readonly="1" width="22px" class="pmk-price-dot-col"
+               column_invisible="1"/>
+        <field name="pmk_unit_weight_kg" string="Вес 1, кг" readonly="1" optional="show" width="76px"/>
+        <field name="pmk_price_per_ton" string="₽/т" optional="show" width="82px"
+               column_invisible="parent.pmk_weight_price_unit == 'kg'"
+               readonly="qty_invoiced &gt; 0 or pmk_unit_weight_kg &lt;= 0"/>
+        <field name="pmk_price_per_kg" string="₽/кг" optional="show" width="82px"
+               column_invisible="parent.pmk_weight_price_unit != 'kg'"
+               readonly="qty_invoiced &gt; 0 or pmk_unit_weight_kg &lt;= 0"/>
+        <field name="pmk_adj_pct" string="±%" optional="show" width="58px"
+               readonly="qty_invoiced &gt; 0 or display_type or is_downpayment"/>
       </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='price_unit']" position="attributes">
         <attribute name="string">Цена</attribute>
-        <attribute name="readonly">qty_invoiced &gt; 0 or pmk_from_spec</attribute>
+        <attribute name="readonly">qty_invoiced &gt; 0</attribute>
       </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='discount']" position="attributes">
         <attribute name="readonly">pmk_from_spec</attribute>
@@ -448,6 +482,8 @@
       </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='price_total'][not(@optional)]" position="attributes">
         <attribute name="string">Сумма</attribute>
+        <attribute name="widget">float</attribute>
+        <attribute name="digits">[16, 2]</attribute>
       </xpath>
       <!-- Окно строки (телефон: строки — карточками) — то же. -->
       <xpath expr="//field[@name='order_line']/form/field[@name='display_type']" position="after">
@@ -491,8 +527,9 @@
       </xpath>
       <xpath expr="//group[@name='note_group']//field[@name='note']" position="before">
         <xpath expr="//group[@name='order_details']/field[@name='payment_term_id']" position="move"/>
-        <field name="pmk_payment_note" placeholder="100% предоплата / 50% предоплата, 50% перед отгрузкой"
+        <field name="pmk_payment_cond_id" placeholder="Выберите или добавьте условие оплаты..."
                readonly="state in ('cancel', 'sent') or pmk_is_revision"/>
+        <field name="pmk_payment_note" invisible="1"/>
         <label for="pmk_lead_days" string="Срок изготовления"/>
         <div class="o_row" name="pmk_lead">
           <field name="pmk_lead_days" class="oe_inline o_pmk_lead_days"
@@ -501,8 +538,9 @@
           <field name="pmk_lead_from" class="oe_inline"
                  readonly="state in ('cancel', 'sent') or pmk_is_revision"/>
         </div>
-        <field name="pmk_delivery" widget="radio" options="{'horizontal': true}"
+        <field name="pmk_delivery_cond_id" placeholder="Выберите или добавьте условие доставки..."
                readonly="state in ('cancel', 'sent') or pmk_is_revision"/>
+        <field name="pmk_delivery" invisible="1"/>
         <field name="pmk_delivery_address" invisible="pmk_delivery != 'delivery'"
                placeholder="Город, улица, объект"
                readonly="state in ('cancel', 'sent') or pmk_is_revision"/>
@@ -590,6 +628,18 @@
         <attribute name="readonly">state == 'cancel' or pmk_is_revision</attribute>
       </xpath>
 
+      <xpath expr="/form/sheet/notebook/page[@name='order_lines']" position="after">
+        <page string="Расчёт" name="pmk_calc_tab" invisible="pmk_is_revision">
+          <widget name="pmk_invoice_calc_tab"/>
+        </page>
+        <page string="Раскрой" name="pmk_cutting_tab" invisible="pmk_is_revision">
+          <widget name="pmk_invoice_cutting_tab"/>
+        </page>
+        <page string="Материал" name="pmk_metal_tab" invisible="pmk_is_revision">
+          <widget name="pmk_invoice_metal_tab"/>
+        </page>
+      </xpath>
+
       <xpath expr="/form/sheet/notebook" position="inside">
         <page string="Редакции" name="pmk_revisions" invisible="not pmk_revision_ids">
           <field name="pmk_revision_ids" readonly="1">
@@ -624,7 +674,7 @@
     <field name="active" eval="True"/>
     <field name="arch" type="xml">
       <xpath expr="/list" position="attributes">
-        <attribute name="create">0</attribute>
+        <attribute name="create">1</attribute>
       </xpath>
       <xpath expr="/list/header/button" position="attributes">
         <attribute name="groups">pmk_theme.group_pmk_money</attribute>
@@ -637,11 +687,15 @@
         <attribute name="optional">hide</attribute>
       </xpath>
       <xpath expr="//field[@name='state']" position="after">
-        <field name="pmk_status" string="Статус" widget="badge" optional="show"
-               decoration-muted="pmk_status in ('draft', 'cancel')"
-               decoration-warning="pmk_status == 'approval'"
+        <field name="pmk_status" string="Статус" widget="badge" optional="show" width="155px"
+               decoration-muted="pmk_status == 'draft'"
+               decoration-danger="pmk_status == 'cancel'"
+               decoration-warning="pmk_status in ('approval', 'postpay')"
                decoration-info="pmk_status == 'sent'"
                decoration-success="pmk_status in ('approved', 'sale')"/>
+      </xpath>
+      <xpath expr="//field[@name='amount_total']" position="attributes">
+        <attribute name="decoration-info"/>
       </xpath>
       <xpath expr="//field[@name='invoice_status']" position="attributes">
         <attribute name="optional">hide</attribute>
@@ -663,7 +717,7 @@
     <field name="active" eval="True"/>
     <field name="arch" type="xml">
       <xpath expr="/kanban" position="attributes">
-        <attribute name="create">0</attribute>
+        <attribute name="create">1</attribute>
       </xpath>
       <!-- Карточка (телефон): статус словами завода — штатный state у
            «На согласовании» / «Согласован» показывал бы «Черновик». -->
@@ -672,7 +726,7 @@
       </xpath>
       <xpath expr="//field[@name='state'][@widget='label_selection']" position="after">
         <field name="pmk_status" widget="label_selection" class="ms-auto"
-               options="{'classes': {'draft': 'default', 'approval': 'warning', 'approved': 'success', 'sent': 'info', 'sale': 'success', 'cancel': 'default'}}"/>
+               options="{'classes': {'draft': 'default', 'approval': 'warning', 'postpay': 'warning', 'approved': 'success', 'sent': 'info', 'sale': 'success', 'cancel': 'default'}}"/>
       </xpath>
     </field>
   </record>

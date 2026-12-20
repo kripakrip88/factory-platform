@@ -10,8 +10,18 @@
   </t>
 
   <t t-name="pmk_orders.InvoiceCatalogDialog">
-    <Dialog title="'Справочник изделий и калькуляторов'" size="'xl'" bodyClass="'p-0'">
-      <div class="pmk-cat-dlg pmk-cat-dlg--full">
+    <Dialog title="'Справочник изделий и калькуляторов'" size="'xl'" bodyClass="'p-0 d-flex flex-column'" contentClass="'pmk-cat-modal-content'">
+      <t t-set-slot="header">
+        <h4 class="modal-title text-break">Справочник изделий и калькуляторов</h4>
+        <button type="button"
+                class="btn btn-sm btn-outline-secondary ms-auto me-2 pmk-cat-fs-btn"
+                t-on-click="toggleFullscreen"
+                t-att-title="state.isFullscreen ? 'Обычный размер' : 'На весь экран'">
+          <t t-esc="state.isFullscreen ? '⤡ Обычный' : '⤢ На весь экран'"/>
+        </button>
+        <button type="button" class="btn-close" aria-label="Close" t-on-click="tryClose"/>
+      </t>
+      <div class="pmk-cat-dlg pmk-cat-dlg--full" t-ref="dlgRoot">
         <div class="pmk-cat-body">
           <!-- Левое меню категорий -->
           <aside class="pmk-cat-nav">
@@ -178,6 +188,9 @@
             </t>
           </div>
         </div>
+        <div class="pmk-cat-resize-handle"
+             title="Потяните, чтобы изменить размер окна"
+             t-on-pointerdown="onResizeStart"/>
       </div>
 
       <t t-set-slot="footer">
@@ -187,12 +200,14 @@
                 t-on-click="discardSessionLines">
           Отменить добавленное
         </button>
-        <button type="button" class="btn btn-primary pmk-cat-commit-btn" t-on-click="props.close">
+        <button type="button"
+                t-att-class="state.sessionLines.length ? 'btn btn-primary pmk-cat-commit-btn' : 'btn btn-outline-secondary pmk-cat-commit-btn'"
+                t-on-click="tryClose">
           <t t-if="state.sessionLines.length">
             Готово (<t t-esc="state.sessionLines.length"/> поз. в счёте)
           </t>
           <t t-else="">
-            Готово
+            Закрыть
           </t>
         </button>
       </t>

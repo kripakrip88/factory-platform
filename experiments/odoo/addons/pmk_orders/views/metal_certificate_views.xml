@@ -1,0 +1,265 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <!-- ═══ Сертификаты на металл (Справочники) ═══ -->
+  <record id="view_pmk_metal_certificate_list" model="ir.ui.view">
+    <field name="name">pmk.metal.certificate.list</field>
+    <field name="model">pmk.metal.certificate</field>
+    <field name="arch" type="xml">
+      <list string="Сертификаты на металл" default_order="parsed_at desc, id desc" create="false">
+        <header>
+          <button name="action_sync_from_disk" type="object" string="Обновить из разбора" class="btn-primary"/>
+          <button name="action_match_products" type="object" string="Привязать к номенклатуре" class="btn-secondary"/>
+        </header>
+        <field name="parse_status" widget="badge"
+               decoration-success="parse_status == 'ok'"
+               decoration-muted="parse_status == 'skip'"
+               decoration-danger="parse_status == 'error'"/>
+        <field name="category"/>
+        <field name="cert_number"/>
+        <field name="cert_date"/>
+        <field name="manufacturer"/>
+        <field name="steel_grade"/>
+        <field name="gost"/>
+        <field name="sizes"/>
+        <field name="product_tmpl_ids" widget="many2many_tags" string="Номенклатура" optional="show"/>
+        <field name="heat_numbers" optional="show"/>
+        <field name="filename" optional="hide"/>
+        <field name="parsed_at" optional="hide"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="view_pmk_metal_certificate_form" model="ir.ui.view">
+    <field name="name">pmk.metal.certificate.form</field>
+    <field name="model">pmk.metal.certificate</field>
+    <field name="arch" type="xml">
+      <form string="Сертификат качества на металл" create="false"
+            class="o_pmk_header_up o_pmk_head_a o_pmk_inline_head o_pmk_cert_form">
+        <header>
+          <button name="action_open_file" type="object" string="Открыть скан"
+                  class="btn-primary o_pmk_keep" invisible="not has_file"/>
+          <button name="action_download_file" type="object" string="Скачать"
+                  class="o_pmk_keep" invisible="not has_file"/>
+          <button name="action_sync_from_disk" type="object" string="Обновить из разбора"
+                  class="o_pmk_keep"/>
+          <field name="parse_status" widget="statusbar"/>
+        </header>
+        <sheet>
+          <field name="has_file" invisible="1"/>
+          <div class="pmk-doc-top">
+            <div class="oe_title pmk-inv-title">
+              <h1>
+                <span class="pmk-inv-title__doc">Сертификат</span>
+                <span class="pmk-inv-title__doc" invisible="not cert_number">№</span>
+                <field name="cert_number" readonly="1" placeholder="б/н"/>
+                <span class="pmk-inv-title__from" invisible="not cert_date_display">от</span>
+                <field name="cert_date_display" readonly="1" invisible="not cert_date_display"/>
+              </h1>
+            </div>
+
+            <div class="pmk-cert-layout">
+              <div class="pmk-cert-main">
+                <div class="pmk-cert-grid">
+                  <div class="pmk-cert-field">
+                    <span class="pmk-cert-label">№ сертификата</span>
+                    <field name="cert_number" placeholder="—"/>
+                  </div>
+                  <div class="pmk-cert-field">
+                    <span class="pmk-cert-label">Дата выдачи</span>
+                    <field name="cert_date" placeholder="ГГГГ-ММ-ДД"/>
+                  </div>
+                  <div class="pmk-cert-field">
+                    <span class="pmk-cert-label">Действует до</span>
+                    <field name="valid_until" placeholder="—"/>
+                  </div>
+                  <div class="pmk-cert-field pmk-cert-field--span2">
+                    <span class="pmk-cert-label">Завод-изготовитель</span>
+                    <field name="manufacturer" placeholder="—"/>
+                  </div>
+                  <div class="pmk-cert-field">
+                    <span class="pmk-cert-label">Тип документа</span>
+                    <field name="doc_type" placeholder="—"/>
+                  </div>
+                  <div class="pmk-cert-field">
+                    <span class="pmk-cert-label">Категория</span>
+                    <field name="category" placeholder="—"/>
+                  </div>
+                  <div class="pmk-cert-field">
+                    <span class="pmk-cert-label">Марка стали</span>
+                    <field name="steel_grade" placeholder="—"/>
+                  </div>
+                  <div class="pmk-cert-field">
+                    <span class="pmk-cert-label">ГОСТ / ТУ</span>
+                    <field name="gost" placeholder="—"/>
+                  </div>
+                  <div class="pmk-cert-field pmk-cert-field--full">
+                    <span class="pmk-cert-label">Размеры / сортамент</span>
+                    <field name="sizes" placeholder="—"/>
+                  </div>
+                  <div class="pmk-cert-field pmk-cert-field--full">
+                    <span class="pmk-cert-label">Номера плавок</span>
+                    <field name="heat_numbers" placeholder="—"/>
+                  </div>
+                  <div class="pmk-cert-field pmk-cert-field--full">
+                    <span class="pmk-cert-label">Краткое описание</span>
+                    <field name="summary" placeholder="—"/>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Правая колонка: миниатюра оригинального скана (клик → полноэкранный просмотр) -->
+              <div class="pmk-cert-aside">
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Оригинал документа</span>
+                  <field name="scan_meta_json" widget="pmk_cert_scan" nolabel="1" readonly="1"/>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <notebook>
+            <page string="Номенклатура" name="products">
+              <div class="pmk-cert-tab-pad">
+                <field name="product_tmpl_ids" nolabel="1" widget="many2many_tags"
+                       placeholder="Добавить позицию номенклатуры..."/>
+              </div>
+            </page>
+            <page string="Файл и разбор" name="file_info">
+              <div class="pmk-cert-grid pmk-cert-tab-pad">
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Файл</span>
+                  <field name="filename" readonly="1"/>
+                </div>
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Папка</span>
+                  <field name="folder" readonly="1"/>
+                </div>
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Размер, КБ</span>
+                  <field name="file_size_kb" readonly="1"/>
+                </div>
+                <div class="pmk-cert-field pmk-cert-field--span2">
+                  <span class="pmk-cert-label">Путь к файлу</span>
+                  <field name="rel_path" readonly="1"/>
+                </div>
+                <div class="pmk-cert-field">
+                  <span class="pmk-cert-label">Распознан</span>
+                  <field name="parsed_at" readonly="1"/>
+                </div>
+                <div class="pmk-cert-field pmk-cert-field--full" invisible="not error_text">
+                  <span class="pmk-cert-label">Ошибка / причина пропуска</span>
+                  <field name="error_text" readonly="1"/>
+                </div>
+              </div>
+            </page>
+            <page string="JSON" name="raw_json">
+              <div class="pmk-cert-tab-pad">
+                <field name="raw_json" nolabel="1" readonly="1"/>
+              </div>
+            </page>
+          </notebook>
+        </sheet>
+      </form>
+    </field>
+  </record>
+
+  <record id="view_pmk_metal_certificate_search" model="ir.ui.view">
+    <field name="name">pmk.metal.certificate.search</field>
+    <field name="model">pmk.metal.certificate</field>
+    <field name="arch" type="xml">
+      <search string="Поиск сертификатов">
+        <field name="name"/>
+        <field name="steel_grade"/>
+        <field name="gost"/>
+        <field name="manufacturer"/>
+        <field name="sizes"/>
+        <field name="heat_numbers"/>
+        <field name="cert_number"/>
+        <field name="filename"/>
+        <field name="summary"/>
+        <filter string="Распознаны" name="f_ok" domain="[('parse_status', '=', 'ok')]"/>
+        <filter string="Не привязаны к номенклатуре" name="f_unlinked" domain="[('parse_status', '=', 'ok'), ('product_tmpl_ids', '=', False)]"/>
+        <filter string="Привязаны к номенклатуре" name="f_linked" domain="[('product_tmpl_ids', '!=', False)]"/>
+        <separator/>
+        <filter string="Ошибки" name="f_err" domain="[('parse_status', '=', 'error')]"/>
+        <filter string="Пропущены" name="f_skip" domain="[('parse_status', '=', 'skip')]"/>
+        <separator/>
+        <filter string="Лист" name="f_sheet" domain="[('category', 'ilike', 'лист')]"/>
+        <filter string="Труба" name="f_pipe" domain="[('category', 'ilike', 'труб')]"/>
+        <filter string="Арматура" name="f_rebar" domain="[('category', 'ilike', 'арматур')]"/>
+        <filter string="Сортовой / фасонный" name="f_long" domain="['|', ('category', 'ilike', 'угол'), '|', ('category', 'ilike', 'швел'), '|', ('category', 'ilike', 'балка'), ('category', 'ilike', 'круг')]"/>
+        <group>
+          <filter string="Категория" name="g_cat" context="{'group_by': 'category'}"/>
+          <filter string="Завод-изготовитель" name="g_mfr" context="{'group_by': 'manufacturer'}"/>
+          <filter string="Статус" name="g_status" context="{'group_by': 'parse_status'}"/>
+        </group>
+      </search>
+    </field>
+  </record>
+
+  <!-- Вкладка «Сертификаты» в карточке товара (product.template) -->
+  <record id="view_product_template_form_pmk_certs" model="ir.ui.view">
+    <field name="name">product.template.form.pmk.certs</field>
+    <field name="model">product.template</field>
+    <field name="inherit_id" ref="product.product_template_form_view"/>
+    <field name="arch" type="xml">
+      <xpath expr="//notebook" position="inside">
+        <page string="Сертификаты" name="pmk_certificates">
+          <field name="pmk_certificate_ids" nolabel="1">
+            <list string="Сертификаты на металл">
+              <field name="cert_number"/>
+              <field name="cert_date"/>
+              <field name="steel_grade"/>
+              <field name="manufacturer"/>
+              <field name="gost"/>
+              <field name="sizes"/>
+              <field name="heat_numbers" optional="show"/>
+              <field name="filename" optional="hide"/>
+            </list>
+          </field>
+        </page>
+      </xpath>
+    </field>
+  </record>
+
+  <!-- Колонка «Марка стали» в таблице цен поставщиков на вкладке Закупки (заменяет устаревшую pmk_grade_label) -->
+  <record id="view_supplierinfo_tree_pmk_grade" model="ir.ui.view">
+    <field name="name">product.supplierinfo.tree.pmk.grade</field>
+    <field name="model">product.supplierinfo</field>
+    <field name="inherit_id" ref="pmk_purchase.product_supplierinfo_tree_view2_sheet_m2"/>
+    <field name="arch" type="xml">
+      <xpath expr="//field[@name='pmk_grade_label']" position="replace">
+        <field name="pmk_grade_id" string="Марка стали" optional="show"/>
+      </xpath>
+    </field>
+  </record>
+
+  <record id="action_pmk_metal_certificate" model="ir.actions.act_window">
+    <field name="name">Сертификаты на металл</field>
+    <field name="res_model">pmk.metal.certificate</field>
+    <field name="view_mode">list,form</field>
+    <field name="context">{'search_default_f_ok': 1}</field>
+  </record>
+
+  <menuitem id="menu_pmk_metal_certificate" name="Сертификаты"
+            parent="pmk_theme.menu_pmk_people"
+            action="action_pmk_metal_certificate" sequence="32"/>
+
+  <!-- Разгружаем верхнее подменю «Справочники» (оставляем 6 ежедневных: Контрагенты, Поставщики, Договоры, Номенклатура, Сертификаты, Сотрудники).
+       Остальные доступны карточками на Главной странице «Справочники». -->
+  <record id="pmk_orders.menu_pmk_product_types" model="ir.ui.menu">
+    <field name="active" eval="False"/>
+  </record>
+  <record id="pmk_purchase.menu_supply_category" model="ir.ui.menu">
+    <field name="active" eval="False"/>
+  </record>
+  <record id="pmk_orders.menu_pmk_dobor_templates" model="ir.ui.menu">
+    <field name="active" eval="False"/>
+  </record>
+  <record id="pmk_calc.menu_pmk_calc_reference" model="ir.ui.menu">
+    <field name="active" eval="False"/>
+  </record>
+  <record id="pmk_theme.menu_pmk_people_depts" model="ir.ui.menu">
+    <field name="active" eval="False"/>
+  </record>
+</odoo>

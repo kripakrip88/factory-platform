@@ -8,6 +8,7 @@
 и итоговую цену по Ценовой политике, показывает прошлые продажи и добавляет
 готовую строку в счёт.
 """
+import json
 import re
 
 from odoo import Command, _, api, fields, models
@@ -21,11 +22,18 @@ from .bolt import DIAMETERS, NUT_KINDS, STEELS
 
 class BoltInvoiceWizard(models.TransientModel):
     _name = "pmk.bolt.invoice.wizard"
+    _inherit = ["pmk.user.coef.mixin"]
+    _pmk_coef_fields = ("markup_pct",)
     _description = "Подбор фундаментного болта в счёт"
 
     order_id = fields.Many2one("sale.order", "Счёт", required=True, ondelete="cascade")
     line_id = fields.Many2one("sale.order.line", "Редактируемая строка", ondelete="cascade")
     currency_id = fields.Many2one(related="order_id.currency_id")
+    mode = fields.Selection(
+        [("batch", "Партия (таблица)"), ("single", "Один болт (подробно)")],
+        string="Режим", default="batch", required=True,
+    )
+    batch_json = fields.Text("Строки партии (JSON)", default="[]")
 
     quick_text = fields.Char(
         "Быстрый ввод",
@@ -141,10 +149,13 @@ class BoltInvoiceWizard(models.TransientModel):
         day = (fields.Date.to_date(self.order_id.date_order)
                if self.order_id and self.order_id.date_order
                else fields.Date.context_today(self))
-        seller = tmpl._pmk_find_seller(day, grade=grade)
-        if not seller:
+        avg_p = tmpl._pmk_avg_price(day, grade=grade) if hasattr(tmpl, "_pmk_avg_price") else 0.0
+        if not avg_p:
+            seller = tmpl._pmk_find_seller(day, grade=grade)
+            avg_p = seller.price_discounted if seller else 0.0
+        if not avg_p:
             return 0.0
-        return spec_text.per_ton(seller.price_discounted, record._pmk_mass_per_unit(tmpl))
+        return spec_text.per_ton(avg_p, record._pmk_mass_per_unit(tmpl))
 
     @api.depends("bolt_type", "diameter", "length", "thread_len", "steel", "nut_kind",
                  "qty", "nut_price", "washer_price")
@@ -248,24 +259,153 @@ class BoltInvoiceWizard(models.TransientModel):
                     ) for price, date, partner in rows
                 )
 
+    @api.model
+    def pmk_bolt_options(self):
+        """Списки типов и диаметров ГОСТ для пакетного грида."""
+        return {
+            "types": [{"code": k, "label": k} for k in gost.TYPES.keys()],
+            "diameters": [int(d) for d in sorted(gost.SIZES)],
+        }
+
+    @api.model
+    def pmk_preview_batch(self, rows, steel, nut_kind, markup_pct, order_id=False):
+        """Фоновый расчёт массы, себестоимости и цены для пакетной таблицы болтов."""
+        Profile = self.env["pmk.metal.profile"]
+        Sheet = self.env["pmk.metal.sheet"]
+        Part = self.env["pmk.bolt.part"]
+        order = self.env["sale.order"].browse(order_id) if order_id else self.env["sale.order"]
+        day = (fields.Date.to_date(order.date_order)
+               if order and order.date_order
+               else fields.Date.context_today(self))
+        steel_val = steel or "09Г2С"
+        grade = "09Г2С" if steel_val == "09Г2С" else None
+        nk = nut_kind or "plain"
+        mpct = float(markup_pct or 0.0)
+
+        def _ref_ton(rec):
+            tmpl = rec.product_tmpl_id if rec else False
+            if not tmpl:
+                return 0.0
+            seller = tmpl._pmk_find_seller(day, grade=grade)
+            if not seller:
+                return 0.0
+            return spec_text.per_ton(seller.price_discounted, rec._pmk_mass_per_unit(tmpl))
+
+        out = []
+        for r in (rows or []):
+            bt = str(r.get("bolt_type") or "1.1").strip()
+            try:
+                d = int(r.get("diameter") or 0)
+            except (TypeError, ValueError):
+                d = 0
+            try:
+                length = int(r.get("length") or 0)
+            except (TypeError, ValueError):
+                length = 0
+            qty = max(1, int(r.get("qty") or 1))
+            if not (bt and d and length):
+                out.append({"name": "", "mass_one": 0.0, "mass_total": 0.0, "cost_one": 0.0, "price_auto": 0.0, "error": ""})
+                continue
+            problem = gost.check(bt, d)
+            if problem:
+                out.append({"name": "", "mass_one": 0.0, "mass_total": 0.0, "cost_one": 0.0, "price_auto": 0.0, "error": problem})
+                continue
+            spec, s = gost.TYPES[bt], gost.SIZES[d]
+            thread = s["l0"]
+            round_rec = Profile.search([("profile_type", "=", "Круг"), ("size_label", "=", "d%s" % s["d1"])], limit=1)
+            stud_cost = round(round(gost.stud_kg(bt, d, length), 3) * _ref_ton(round_rec) / 1000.0, 2)
+            plate_cost = 0.0
+            if spec["plate"]:
+                _b, t, kg = s["plate"]
+                sheet_rec = Sheet.search([("sheet_type", "=", "Гладкий"), ("thickness_mm", "=", t)], limit=1)
+                plate_cost = round(kg * _ref_ton(sheet_rec) / 1000.0, 2)
+            nut_prev = Part.search([("auto_key", "=", "nut"), ("price_unit", ">", 0), ("line_id.diameter", "=", str(d)), ("line_id.nut_kind", "=", nk)], order="write_date desc, id desc", limit=1)
+            wash_prev = Part.search([("auto_key", "=", "washer"), ("price_unit", ">", 0), ("line_id.diameter", "=", str(d))], order="write_date desc, id desc", limit=1)
+            nuts_cost = (nut_prev.price_unit if nut_prev else 0.0) * spec["nuts"]
+            wash_cost = wash_prev.price_unit if wash_prev else 0.0
+            cost_one = round(stud_cost + plate_cost + nuts_cost + wash_cost, 2)
+            raw = cost_one * (1.0 + mpct / 100.0)
+            price_auto = float(round(raw)) if raw > 0 else 0.0
+            mass_one = gost.mass(bt, d, length)
+            out.append({
+                "name": gost.name(bt, d, length, thread, steel_val),
+                "mass_one": round(mass_one, 2),
+                "mass_total": round(mass_one * qty, 1),
+                "cost_one": cost_one,
+                "price_auto": price_auto,
+                "error": "",
+            })
+        return out
+
     def _add_line(self):
         self.ensure_one()
-        if not self.name:
-            raise UserError(self.warning or _("Укажите корректные параметры фундаментного болта."))
-        if self.qty <= 0:
-            raise UserError(_("Количество должно быть больше нуля."))
         tmpl = self.env.ref("pmk_bolt.product_bolt_typical", raise_if_not_found=False)
         product = tmpl.product_variant_id if tmpl else self.env["sale.order"]._pmk_extra_service_product()
-        vals = {
-            "product_id": product.id,
-            "name": self.name,
-            "product_uom_qty": self.qty,
-            "price_unit": self.price_unit,
-        }
-        if self.line_id:
-            self.line_id._pmk_update_from_picker(vals)
-        else:
-            self.order_id.write({"order_line": [Command.create(vals)]})
+
+        if self.mode == "single" or self.line_id:
+            if not self.name:
+                raise UserError(self.warning or _("Укажите корректные параметры фундаментного болта."))
+            if self.qty <= 0:
+                raise UserError(_("Количество должно быть больше нуля."))
+            vals = {
+                "product_id": product.id,
+                "name": self.name,
+                "product_uom_qty": self.qty,
+                "price_unit": round(self.price_unit or 0.0),
+            }
+            if self.line_id:
+                self.line_id._pmk_update_from_picker(vals)
+            else:
+                self.order_id.write({"order_line": [Command.create(vals)]})
+            return
+
+        # Режим «Партия (таблица)»
+        try:
+            raw_rows = json.loads(self.batch_json or "[]")
+        except Exception:
+            raw_rows = []
+        valid = []
+        errors = []
+        steel_val = self.steel or "09Г2С"
+        for idx, r in enumerate(raw_rows or [], start=1):
+            bt = str(r.get("bolt_type") or "1.1").strip()
+            try:
+                d = int(r.get("diameter") or 0)
+            except (TypeError, ValueError):
+                d = 0
+            try:
+                length = int(r.get("length") or 0)
+            except (TypeError, ValueError):
+                length = 0
+            if not (d > 0 and length > 0):
+                continue
+            problem = gost.check(bt, d)
+            if problem:
+                errors.append(_("Строка %d (тип %s М%d×%d): %s") % (idx, bt, d, length, problem))
+                continue
+            thread = gost.SIZES[d]["l0"]
+            qty = max(1, int(r.get("qty") or 1))
+            price_u = round(float(r.get("price_unit") or 0.0))
+            valid.append({
+                "name": gost.name(bt, d, length, thread, steel_val),
+                "qty": qty,
+                "price_unit": price_u,
+            })
+        if errors:
+            raise UserError("\n".join(errors))
+        if not valid:
+            raise UserError(_("Введите хотя бы один болт (диаметр и длину)."))
+        cmds = [
+            Command.create({
+                "product_id": product.id,
+                "name": row["name"],
+                "product_uom_qty": row["qty"],
+                "price_unit": row["price_unit"],
+            })
+            for row in valid
+        ]
+        if cmds:
+            self.order_id.write({"order_line": cmds})
 
     def action_add_to_invoice(self):
         self._add_line()

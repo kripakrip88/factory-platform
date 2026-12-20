@@ -4,6 +4,61 @@
     <Dialog title="'Оформление'" size="'md'">
       <div class="pmk-appr">
         <div class="pmk-appr__sec">
+          <div class="pmk-appr__lbl">Расположение меню</div>
+          <div class="pmk-appr__grid">
+            <button t-foreach="navModes" t-as="n" t-key="n.id" type="button"
+                    class="pmk-appr__card pmk-appr__card--nav"
+                    t-att-class="{ 'is-on': state.nav === n.id }"
+                    t-on-click="() => this.selectNav(n.id)">
+              <div class="pmk-appr__nav_preview" t-att-class="'pmk-appr__nav_preview--' + n.id">
+                <span class="pmk-appr__nav_bar"/>
+                <span class="pmk-appr__nav_body"/>
+              </div>
+              <div class="pmk-appr__name" t-esc="n.name"/>
+              <div class="pmk-appr__desc" t-esc="n.desc"/>
+            </button>
+          </div>
+        </div>
+
+        <div class="pmk-appr__sec">
+          <div class="pmk-appr__lbl">Размер шрифта</div>
+          <div class="pmk-appr__seg">
+            <button t-foreach="fontSizes" t-as="f" t-key="f.id" type="button"
+                    class="pmk-appr__seg_btn"
+                    t-att-class="{ 'is-on': state.fontSize === f.id }"
+                    t-on-click="() => this.selectFontSize(f.id)">
+              <span class="pmk-appr__seg_pct" t-esc="f.pct"/>
+              <span class="pmk-appr__seg_name" t-esc="f.name"/>
+            </button>
+          </div>
+        </div>
+
+        <div class="pmk-appr__sec">
+          <div class="pmk-appr__lbl">Цвет заднего фона (светлая тема)</div>
+          <div class="pmk-appr__accents">
+            <button t-foreach="bgPresets" t-as="b" t-key="b.id" type="button"
+                    class="pmk-appr__acc_btn"
+                    t-att-class="{ 'is-on': state.bg === b.id }"
+                    t-on-click="() => this.selectBg(b.id)">
+              <span class="pmk-appr__swatch pmk-appr__swatch--sq" t-att-style="'background:' + b.swatch"/>
+              <span t-esc="b.name"/>
+            </button>
+          </div>
+        </div>
+
+        <div class="pmk-appr__sec pmk-appr__sec--row">
+          <div>
+            <div class="pmk-appr__name">Ч/Б гибрид</div>
+            <div class="pmk-appr__desc">Светлый спокойный фон и контрастные тёмные акцентные карточки, пилюли и кнопки без цветного шума</div>
+          </div>
+          <div class="form-check form-switch m-0">
+            <input class="form-check-input" type="checkbox" role="switch"
+                   t-att-checked="state.monoHybrid"
+                   t-on-change="toggleMonoHybrid"/>
+          </div>
+        </div>
+
+        <div class="pmk-appr__sec pmk-appr__sec--sep">
           <div class="pmk-appr__lbl">Стиль акцентов и кнопок</div>
           <div class="pmk-appr__grid">
             <button t-foreach="surfaces" t-as="s" t-key="s.id" type="button"
@@ -47,7 +102,7 @@
       </div>
 
       <t t-set-slot="footer">
-        <button type="button" class="btn btn-light btn-sm me-auto" t-on-click="resetDefaults">Сбросить</button>
+        <button type="button" class="btn btn-light btn-sm me-auto" t-on-click="resetDefaults">Сбросить по умолчанию</button>
         <button type="button" class="btn btn-primary btn-sm" t-on-click="props.close">Готово</button>
       </t>
     </Dialog>

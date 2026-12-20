@@ -24,6 +24,8 @@
 куда что идёт.
 """
 import base64
+import hashlib
+import hmac
 import html
 import logging
 import re
@@ -76,6 +78,111 @@ ASK_CONTENT = ("Что нужно? Напишите текстом или при
 ASK_TASK = ("Опишите задачу: текстом или скриншотом (можно несколько). "
             "Первая строка станет названием.")
 
+
+
+# ── Mini App «Заявка на расходники» ──────────────────────────────────────────
+# Кому слать карточки заявок с кнопками статусов (логины через запятую в ir.config_parameter).
+PARAM_SUPPLY_RECIPIENTS = "pmk_telegram.supply_recipient_logins"
+DEFAULT_SUPPLY_RECIPIENT_LOGINS = "chulkov,admin"
+SUPPLY_ALLOWED_TG_IDS = {"3578814"}  # fallback, если получатели ещё не привязаны
+SUPPLY_APP_URL = "https://erppark.ru/supply/?api=https://erppark.ru/api/supply-request"
+BTN_SUPPLY_APP = "📦 Заявка на расходники"
+
+
+def pmk_supply_sign_uid(tg_uid, bot_token):
+    """HMAC-подпись Telegram ID для ReplyKeyboard WebApp (где Telegram отдаёт пустой initData)."""
+    if not tg_uid or not bot_token:
+        return ""
+    key = hmac.new(b"PmkSupplyUid", str(bot_token).encode("utf-8"), hashlib.sha256).digest()
+    return hmac.new(key, str(tg_uid).strip().encode("utf-8"), hashlib.sha256).hexdigest()[:32]
+
+
+def pmk_supply_app_url(env, user):
+    tg_uid = str(user.pmk_telegram_id or "").strip() if user else ""
+    token = env["ir.config_parameter"].sudo().get_param(PARAM_TOKEN) or ""
+    sig = pmk_supply_sign_uid(tg_uid, token)
+    if tg_uid and sig:
+        sep = "&" if "?" in SUPPLY_APP_URL else "?"
+        return f"{SUPPLY_APP_URL}{sep}u={tg_uid}&s={sig}"
+    return SUPPLY_APP_URL
+
+
+def pmk_supply_recipient_ids(env):
+    """Список Telegram chat_id (int) получателей карточек заявок на снабжение."""
+    icp = env["ir.config_parameter"].sudo()
+    raw = (icp.get_param(PARAM_SUPPLY_RECIPIENTS) or DEFAULT_SUPPLY_RECIPIENT_LOGINS).strip()
+    logins = [x.strip() for x in raw.split(",") if x.strip()]
+    ids = []
+    if logins:
+        users = env["res.users"].sudo().search([
+            ("active", "=", True),
+            ("login", "in", logins),
+            ("pmk_telegram_id", "!=", False),
+        ])
+        for u in users:
+            try:
+                tid = int(str(u.pmk_telegram_id).strip())
+                if tid not in ids:
+                    ids.append(tid)
+            except (TypeError, ValueError):
+                continue
+    if not ids:
+        for sid in SUPPLY_ALLOWED_TG_IDS:
+            try:
+                ids.append(int(sid))
+            except (TypeError, ValueError):
+                continue
+    return ids
+
+SUPPLY_URGENCY = {
+    "normal": "🟢 Планово",
+    "soon": "🟡 Срочно",
+    "critical": "🔴 Стоит работа",
+}
+SUPPLY_STATUSES = [
+    ("new", "🆕 Новая"),
+    ("in_work", "🛠 Взять в работу", "🛠 В работе"),
+    ("ordered", "🛒 Заказано", "🛒 Заказано"),
+    ("in_stock", "📦 На складе", "📦 На складе"),
+    ("issued", "✅ Выдано", "✅ Выдано"),
+]
+SUPPLY_STATUS_LABEL = {s[0]: s[-1] for s in SUPPLY_STATUSES}
+
+
+def pmk_supply_card_text(req_id, payload, author_name, status="new"):
+    urg = SUPPLY_URGENCY.get(payload.get("urgency") or "normal", "🟢 Планово")
+    workshop = html.escape((payload.get("workshop") or "Не указан").strip(), quote=False)
+    items = payload.get("items") or []
+    lines = [
+        f"📦 <b>Заявка на расходники #{req_id}</b>",
+        f"Срочность: <b>{urg}</b>",
+        f"Участок: {workshop}",
+        f"От: {html.escape(author_name or '', quote=False)}",
+        "",
+        "<b>Позиции:</b>",
+    ]
+    for it in items:
+        nm = html.escape(str(it.get("name") or "").strip(), quote=False)
+        qty = it.get("qty")
+        unit = html.escape(str(it.get("unit") or "шт").strip(), quote=False)
+        lines.append(f"• {nm} — <b>{qty} {unit}</b>")
+    comment = (payload.get("comment") or "").strip()
+    if comment:
+        lines.append("")
+        lines.append(f"💬 {html.escape(comment, quote=False)}")
+    lines.append("")
+    lines.append(f"Статус: <b>{SUPPLY_STATUS_LABEL.get(status, status)}</b>")
+    return "\n".join(lines)
+
+
+def pmk_supply_markup(req_id, status="new"):
+    if status == "issued":
+        return {"inline_keyboard": []}
+    btns = []
+    for code, btn_lbl, _st_lbl in SUPPLY_STATUSES[1:]:
+        prefix = "✓ " if code == status else ""
+        btns.append({"text": f"{prefix}{btn_lbl}", "callback_data": f"sup:{req_id}:{code}"})
+    return {"inline_keyboard": [btns[:2], btns[2:]]}
 
 def _esc(text):
     return html.escape(text or "", quote=False)
@@ -256,6 +363,15 @@ class PmkTelegramBot(models.AbstractModel):
         added_me = any(m.get("id") == api_.bot_id
                        for m in message.get("new_chat_members") or [])
         if not added_me and command not in ("/connect", "/disconnect", "/where"):
+            # Молчаливый перехват счетов (PDF / Excel / фото) из основной или доп. группы счетов
+            allowed_inv_groups = {
+                g.strip() for g in (
+                    (icp.get_param(PARAM_GROUP) or ""),
+                    *(icp.get_param("pmk_telegram.invoice_group_chat_id") or "").split(","),
+                ) if g.strip()
+            }
+            if str(chat["id"]) in allowed_inv_groups:
+                self._pmk_capture_group_invoice(api_, message)
             return
         # Тема, где написали: у сообщения в теме — её номер; «Общая» — без.
         thread = (message.get("message_thread_id")
@@ -287,6 +403,15 @@ class PmkTelegramBot(models.AbstractModel):
                       "/connect для основного." % (_esc(arg), words_hint),
                       thread_id=thread)
             return
+        # Если бота просто добавили в дополнительную группу, а основная уже подключена —
+        # НЕ перезаписываем основную группу (для переключения нужна явная команда /connect).
+        existing_group = (icp.get_param(PARAM_GROUP) or "").strip()
+        if added_me and existing_group and existing_group != str(chat["id"]):
+            inv_groups = [g.strip() for g in (icp.get_param("pmk_telegram.invoice_group_chat_id") or "").split(",") if g.strip()]
+            if str(chat["id"]) not in inv_groups:
+                inv_groups.append(str(chat["id"]))
+                icp.set_param("pmk_telegram.invoice_group_chat_id", ",".join(inv_groups))
+            return
         self._pmk_set_group(chat["id"], chat.get("title"))
         icp.set_param(PARAM_THREAD % kind, str(thread) if thread else False)
         label = GROUP_KINDS[kind][1]
@@ -296,6 +421,44 @@ class PmkTelegramBot(models.AbstractModel):
                   "Куда что — /where. Отключить — /disconnect"
                   % (label, self._pmk_routes_text()),
                   thread_id=thread)
+
+    def _pmk_capture_group_invoice(self, api_, message):
+        """Тихо складывает PDF/Excel/фото счёта из группы (ветка «Заявки на заказы» и др.)
+        в pmk.supplier.invoice и ставит в фоновую очередь AI-распознавания.
+        В группу ничего не пишет."""
+        if "pmk.supplier.invoice" not in self.env:
+            return
+        thread = message.get("message_thread_id") if message.get("is_topic_message") else None
+        caption = (message.get("caption") or "").strip()
+        file_id = None
+        file_name = None
+        if message.get("document"):
+            doc = message["document"]
+            fname = (doc.get("file_name") or "").strip()
+            ext = ("." + fname.rsplit(".", 1)[-1].lower()) if "." in fname else ""
+            if ext in (".pdf", ".xlsx", ".xls", ".jpg", ".jpeg", ".png", ".webp"):
+                file_id = doc.get("file_id")
+                file_name = fname or f"tg_invoice{ext}"
+        elif message.get("photo"):
+            # Фото берём из ветки «Заявки на заказы» (thread 65) или если в подписи есть «счет/счёт/оплат»
+            low_cap = caption.lower().replace("ё", "е")
+            if thread == 65 or any(w in low_cap for w in ("счет", "оплат", "металл")):
+                best = max(message["photo"], key=lambda p: p.get("file_size") or 0)
+                file_id = best.get("file_id")
+                file_name = f"tg_photo_{message.get('message_id') or 'inv'}.jpg"
+        if not file_id:
+            return
+        raw = api_.download(file_id)
+        if not raw:
+            return
+        import base64
+        inv = self.env["pmk.supplier.invoice"].sudo().create({
+            "file": base64.b64encode(raw).decode("ascii"),
+            "file_name": file_name,
+            "subject": (f"Telegram (ветка {thread}): {caption}" if thread else f"Telegram: {caption}")[:240],
+        })
+        inv.action_recognize()
+        _logger.info("Телеграм: счёт %s (%s) поставлен в AI-распознавание", inv.name, file_name)
 
     # ── подключение (задача 317, models/join.py) ──────────────────────────
 
@@ -393,8 +556,10 @@ class PmkTelegramBot(models.AbstractModel):
         return allowed
 
     def _pmk_menu_markup(self, user):
-        return {"keyboard": [[{"text": label}] for label, _m in self._pmk_menu(user)],
-                "resize_keyboard": True, "is_persistent": True}
+        rows = [[{"text": label}] for label, _m in self._pmk_menu(user)]
+        if user.pmk_telegram_id:
+            rows.append([{"text": BTN_SUPPLY_APP, "web_app": {"url": pmk_supply_app_url(self.env, user)}}])
+        return {"keyboard": rows, "resize_keyboard": True, "is_persistent": True}
 
     # ── сообщения ─────────────────────────────────────────────────────────
 
@@ -420,6 +585,34 @@ class PmkTelegramBot(models.AbstractModel):
         session = self._pmk_session(chat_id, user)
         text = (message.get("text") or "").strip()
 
+        if message.get("web_app_data"):
+            try:
+                import json as _json
+                payload = _json.loads(message["web_app_data"].get("data") or "{}")
+            except Exception:
+                payload = {}
+            if payload.get("type") == "supply_request":
+                ICP = self.env["ir.config_parameter"].sudo()
+                seq = int(ICP.get_param("pmk_telegram.supply_seq") or "0") + 1
+                ICP.set_param("pmk_telegram.supply_seq", str(seq))
+                card = pmk_supply_card_text(seq, payload, user.name, "new")
+                kb = pmk_supply_markup(seq, "new")
+                recips = pmk_supply_recipient_ids(self.env)
+                for r_cid in recips:
+                    api_.send(r_cid, card, kb)
+                if int(chat_id) not in recips:
+                    api_.send(chat_id, f"✅ <b>Заявка #{seq} отправлена в снабжение.</b>\n\n{card}")
+                return
+        if text.startswith("/supply"):
+            app_url = pmk_supply_app_url(self.env, user)
+            api_.send(
+                chat_id,
+                "📦 <b>Заявка на расходники</b>\nНажмите кнопку ниже или кнопку в меню внизу:",
+                {"inline_keyboard": [[{"text": "📦 Открыть форму заявки", "web_app": {"url": app_url}}]]},
+            )
+            api_.send(chat_id, "Кнопка «📦 Заявка на расходники» также добавлена в меню внизу.",
+                      self._pmk_menu_markup(user))
+            return
         if text.startswith("/start") or text.startswith("/menu"):
             session.write({"state": "idle", "lead_id": False, "task_id": False,
                            "media_group_id": False})
@@ -495,6 +688,29 @@ class PmkTelegramBot(models.AbstractModel):
         self = self.with_context(lang=user.lang or "ru_RU")  # noqa: PLW0642 — см. _pmk_on_message
         session = self._pmk_session(chat_id, user)
 
+        if data.startswith("sup:"):
+            parts = data.split(":")
+            if len(parts) == 3:
+                req_id, new_status = parts[1], parts[2]
+                lbl = SUPPLY_STATUS_LABEL.get(new_status, new_status)
+                has_photo = bool(msg.get("photo"))
+                orig = msg.get("caption") if has_photo else msg.get("text")
+                orig = orig or ""
+                # Сохраняем HTML-разметку: меняем строку Статус: ...
+                safe_orig = _esc(orig)
+                new_line = f"Статус: <b>{lbl}</b>"
+                if "Статус:" in safe_orig:
+                    updated = re.sub(r"Статус:.*$", new_line, safe_orig, flags=re.M)
+                else:
+                    updated = safe_orig + "\n\n" + new_line
+                kb = pmk_supply_markup(req_id, status=new_status)
+                if has_photo:
+                    api_.call("editMessageCaption", chat_id=chat_id, message_id=msg["message_id"],
+                              caption=updated[:1024], parse_mode="HTML", reply_markup=kb)
+                else:
+                    api_.edit(chat_id, msg["message_id"], updated, kb)
+                api_.answer_callback(cq["id"], f"Статус: {lbl}")
+                return
         if data.startswith("stage:"):
             stage = self.env["crm.stage"].sudo().browse(int(data[6:])).exists()
             stage = stage & self._pmk_deal_stages()

@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <data noupdate="1">
+    <record id="pmk_prod_type_zk" model="pmk.product.type">
+      <field name="name">Закладные детали</field>
+      <field name="code">zk</field>
+      <field name="icon_key">zk</field>
+      <field name="calc_mode">zk</field>
+      <field name="keywords">закладн, мн, зд</field>
+      <field name="sequence">10</field>
+    </record>
+    <record id="pmk_prod_type_bolt" model="pmk.product.type">
+      <field name="name">Фундаментные болты</field>
+      <field name="code">bolt</field>
+      <field name="icon_key">bolt</field>
+      <field name="calc_mode">bolt</field>
+      <field name="keywords">болт, шпильк, анкер</field>
+      <field name="sequence">20</field>
+    </record>
+    <record id="pmk_prod_type_rebar" model="pmk.product.type">
+      <field name="name">Арматурные каркасы</field>
+      <field name="code">rebar</field>
+      <field name="icon_key">rebar</field>
+      <field name="calc_mode">spec</field>
+      <field name="keywords">каркас, арматур, сетк</field>
+      <field name="sequence">25</field>
+    </record>
+    <record id="pmk_prod_type_vent" model="pmk.product.type">
+      <field name="name">Вентиляционные зонты</field>
+      <field name="code">vent</field>
+      <field name="icon_key">vent</field>
+      <field name="calc_mode">vent</field>
+      <field name="keywords">зонт, вытяж, вент</field>
+      <field name="sequence">30</field>
+    </record>
+    <record id="pmk_prod_type_dobor" model="pmk.product.type">
+      <field name="name">Доборные элементы</field>
+      <field name="code">dobor</field>
+      <field name="icon_key">dobor</field>
+      <field name="calc_mode">dobor</field>
+      <field name="keywords">добор, отлив, конек, парапет, ендов, планк</field>
+      <field name="sequence">40</field>
+    </record>
+    <record id="pmk_prod_type_gutter" model="pmk.product.type">
+      <field name="name">Водосточные системы</field>
+      <field name="code">gutter</field>
+      <field name="icon_key">gutter</field>
+      <field name="calc_mode">gutter</field>
+      <field name="keywords">водосто, желоб, воронк</field>
+      <field name="sequence">50</field>
+    </record>
+    <record id="pmk_prod_type_ebk" model="pmk.product.type">
+      <field name="name">Безопасность кровли (ЭБК)</field>
+      <field name="code">ebk</field>
+      <field name="icon_key">ebk</field>
+      <field name="calc_mode">ebk</field>
+      <field name="keywords">снегозадерж, эбк, мостик, лестниц</field>
+      <field name="sequence">60</field>
+    </record>
+    <record id="pmk_prod_type_fence3d" model="pmk.product.type">
+      <field name="name">Заборы 3D и ограждения</field>
+      <field name="code">fence3d</field>
+      <field name="icon_key">fence3d</field>
+      <field name="calc_mode">fence3d</field>
+      <field name="keywords">забор, 3d, 3д, калитк, ворот</field>
+      <field name="sequence">70</field>
+    </record>
+    <record id="pmk_prod_type_pile" model="pmk.product.type">
+      <field name="name">Винтовые сваи</field>
+      <field name="code">pile</field>
+      <field name="icon_key">pile</field>
+      <field name="calc_mode">spec</field>
+      <field name="keywords">свая, сваи, свс, оголовк</field>
+      <field name="sequence">75</field>
+    </record>
+    <record id="pmk_prod_type_plate" model="pmk.product.type">
+      <field name="name">Пластины (лазерная резка)</field>
+      <field name="code">plate</field>
+      <field name="icon_key">plate</field>
+      <field name="calc_mode">plate</field>
+      <field name="keywords">пластин, косынк, фланец, лазер</field>
+      <field name="sequence">80</field>
+    </record>
+    <record id="pmk_prod_type_kolodec" model="pmk.product.type">
+      <field name="name">Изделия колодцев (ТПР)</field>
+      <field name="code">kolodec</field>
+      <field name="icon_key">kolodec</field>
+      <field name="calc_mode">kolodec</field>
+      <field name="keywords">колод, скоб, люк</field>
+      <field name="sequence">90</field>
+    </record>
+    <record id="pmk_prod_type_metal" model="pmk.product.type">
+      <field name="name">Металлоконструкции</field>
+      <field name="code">metal</field>
+      <field name="icon_key">metal</field>
+      <field name="calc_mode">spec</field>
+      <field name="keywords">ферм, колонн, балк, каркас</field>
+      <field name="sequence">100</field>
+    </record>
+    <record id="pmk_prod_type_service" model="pmk.product.type">
+      <field name="name">Услуги (доставка, монтаж)</field>
+      <field name="code">service</field>
+      <field name="icon_key">service</field>
+      <field name="calc_mode">none</field>
+      <field name="keywords">доставк, монтаж, разгрузк, покраск, цинков</field>
+      <field name="sequence">900</field>
+    </record>
+  </data>
+</odoo>

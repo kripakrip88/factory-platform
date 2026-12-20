@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <!-- Полноэкранный справочник «Номенклатура» в дизайне «Каталога материалов» -->
+  <record id="action_pmk_catalog_page" model="ir.actions.client">
+    <field name="name">Номенклатура</field>
+    <field name="tag">pmk_bridge.catalog_page</field>
+  </record>
+
+  <!-- Подменяем действие пункта «Справочники → Номенклатура» и «Склад → Номенклатура» -->
+  <record id="pmk_theme.menu_pmk_purch_products" model="ir.ui.menu">
+    <field name="action" ref="action_pmk_catalog_page"/>
+  </record>
+  <record id="pmk_theme.menu_pmk_stock_products" model="ir.ui.menu">
+    <field name="action" ref="action_pmk_catalog_page"/>
+  </record>
+</odoo>

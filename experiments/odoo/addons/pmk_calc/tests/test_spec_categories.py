@@ -101,7 +101,7 @@ class TestSpecCategories(TransactionCase):
         self.assertEqual(sm.move_hint("Зонт вш 500х1000"), "vent")
         spec = self.env["pmk.metal.spec"].create({"product_ids": [
             (0, 0, {"name": "Отлив оконный RAL 8017, L=2000", "qty": 12}),
-            (0, 0, {"name": "Зонт вш 500х1000, RAL 8017", "qty": 11}),
+            (0, 0, {"name": "Зонт вш 500х1000, 0,65мм RAL 8017", "qty": 11}),
             (0, 0, {"name": "Закладная деталь Зд3", "qty": 40})]})
         dobor_p, vent_p, keep = spec.product_ids.sorted("id")
         self.assertEqual((dobor_p.pmk_move_hint, vent_p.pmk_move_hint, keep.pmk_move_hint), ("dobor", "vent", False))
@@ -131,6 +131,59 @@ class TestSpecCategories(TransactionCase):
         self.assertNotEqual(copy.dobor_order_ids, spec.dobor_order_ids)
         self.assertEqual(copy.dobor_order_ids.line_ids.title, "Капельник")
 
+    def test_preview_invoice_hoods(self):
+        Spec = self.env["pmk.metal.spec"]
+        zinc = self.env["pmk.metal.sheet"].search([
+            ("sheet_type", "=", "Оцинкованный"), ("thickness_mm", "=", 0.55),
+        ], limit=1)
+        if not zinc:
+            self.env["pmk.metal.sheet"].create({"sheet_type": "Оцинкованный", "thickness_mm": 0.55})
+        spec = Spec.create({"product_ids": [
+            (0, 0, {"name": "Зонт 1650мм x 750мм (шахта: 1350мм x450мм) 0,55мм RAL8017", "qty": 2}),
+        ]})
+        product = spec.product_ids
+        preview = spec.pmk_vent_move_preview("metal", product.ids)
+        row = preview[0]
+        self.assertEqual((row["width"], row["length"], row["thickness"], row["qty"]), (450, 1350, 0.55, 2))
+        self.assertFalse(spec.vent_order_ids)
+        product.qty = 3
+        with self.assertRaisesRegex(Exception, "Позиции изменились"):
+            spec.pmk_bulk("metal", "move", "vent", product.ids, preview)
+        self.assertTrue(product.exists())
+        spec.pmk_bulk("metal", "move", "vent", product.ids, spec.pmk_vent_move_preview("metal", product.ids))
+        hood = spec.vent_order_ids.line_ids
+        self.assertEqual((hood.width, hood.length, hood.thickness, hood.qty, hood.coating_id.ral_code),
+                         (450, 1350, 0.55, 3, "8017"))
+        self.assertEqual(hood.pmk_source_name, "Зонт 1650мм x 750мм (шахта: 1350мм x450мм) 0,55мм RAL8017")
+
+    def test_preview_ambiguous_hood_keeps_source(self):
+        spec = self.env["pmk.metal.spec"].create({"product_ids": [
+            (0, 0, {"name": "Зонт 1650×750 / 1350×450 мм, RAL8017", "qty": 1}),
+        ]})
+        product = spec.product_ids
+        preview = spec.pmk_vent_move_preview("metal", product.ids)
+        self.assertIn("размер шахты", preview[0]["error"])
+        self.assertEqual(preview[0]["candidates"], ["1650 × 750", "1350 × 450"])
+        with self.assertRaisesRegex(Exception, "размер шахты"):
+            spec.pmk_bulk("metal", "move", "vent", product.ids, preview)
+        self.assertTrue(product.exists())
+        self.assertFalse(spec.vent_order_ids)
+        edits = {str(product.id): {"shaft": "1350 × 450", "thickness": "0,65", "coating": "RAL 8017"}}
+        checked = spec.pmk_vent_move_preview("metal", product.ids, edits)
+        self.assertNotIn("error", checked[0])
+        self.assertEqual((checked[0]["width"], checked[0]["length"], checked[0]["thickness"]),
+                         (450, 1350, 0.65))
+        checked[0]["thickness_input"] = "0,55"
+        with self.assertRaisesRegex(Exception, "Позиции изменились"):
+            spec.pmk_bulk("metal", "move", "vent", product.ids, checked)
+        checked = spec.pmk_vent_move_preview("metal", product.ids, edits)
+        spec.pmk_bulk("metal", "move", "vent", product.ids, checked)
+        hood = spec.vent_order_ids.line_ids
+        self.assertEqual((hood.width, hood.length, hood.thickness, hood.pmk_source_name),
+                         (450, 1350, 0.65, "Зонт 1650×750 / 1350×450 мм, RAL8017"))
+        hood.action_pmk_back_to_metal()
+        self.assertIn("Зонт 1650×750 / 1350×450 мм, RAL8017", spec.product_ids.mapped("name"))
+
     def test_pick_all_and_copy(self):
         """«Выбрать всё» / «Снять выбор»; «Копировать» изделие с деталями (13.10.2026)."""
         spec = self.env["pmk.metal.spec"].create({"product_ids": [
@@ -155,7 +208,7 @@ class TestSpecCategories(TransactionCase):
         spec = self.env["pmk.metal.spec"].create({"cat_dobor": True, "product_ids": [
             (0, 0, {"name": "Закладная Зд3", "qty": 4})]})
         dobor = spec.dobor_order_ids
-        dobor.write({"line_ids": [(0, 0, {"title": "Зонт шахта 500х700 RAL 8017", "plank_length": 2000, "qty": 2}),
+        dobor.write({"line_ids": [(0, 0, {"title": "Зонт шахта 500х700 0,65мм RAL 8017", "plank_length": 2000, "qty": 2}),
                                   (0, 0, {"title": "Капельник", "plank_length": 2500, "qty": 6})]})
         zont, drip = dobor.line_ids.sorted("id")
         spec.pmk_bulk("dobor", "move", "vent", [zont.id])

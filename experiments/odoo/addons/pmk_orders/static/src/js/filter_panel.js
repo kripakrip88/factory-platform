@@ -32,6 +32,15 @@ import { MultiRecordSelector } from "@web/core/record_selectors/multi_record_sel
 import { SearchBar } from "@web/search/search_bar/search_bar";
 import { SearchBarMenu } from "@web/search/search_bar_menu/search_bar_menu";
 
+const PMK_INV_STATES = [
+    ["draft", "Черновик"],
+    ["approval", "На согласовании"],
+    ["approved", "Согласован"],
+    ["sent", "Отправлен"],
+    ["sale", "В работе"],
+    ["cancel", "Отменён"],
+];
+
 // Статусы МоегоСклада: ключ — как в МС, подпись короче, группа — по жизни счёта.
 const MS_STATES = [
     ["Согласование", "Согласование", "оплата"],
@@ -55,6 +64,7 @@ const CONFIG = {
         { name: "partner_id", type: "many", label: "Контрагент", model: "res.partner" },
         { name: "pmk_org_id", type: "many", label: "Наша организация", model: "pmk.org" },
         { name: "amount_total", type: "range", label: "Сумма, ₽" },
+        { name: "pmk_status", type: "choice", label: "Статус счёта", choices: PMK_INV_STATES },
         { name: "pmk_ms_state", type: "choice", label: "Статус в МоёмСкладе", choices: MS_STATES },
         { name: "user_id", type: "mine", label: "Мои счета" },
         { name: "pmk_ms_shipped_date", type: "tri", label: "Отгрузка", yes: "Отгружены", no: "Не отгружены" },

@@ -19,3 +19,18 @@ access_pmk_gutter_settings_user,pmk.gutter.settings user,model_pmk_gutter_settin
 access_pmk_gutter_settings_line_user,pmk.gutter.settings.line user,model_pmk_gutter_settings_line,base.group_user,1,1,1,1
 access_pmk_gutter_invoice_wizard_user,pmk.gutter.invoice.wizard user,model_pmk_gutter_invoice_wizard,base.group_user,1,1,1,1
 access_pmk_gutter_invoice_wizard_line_user,pmk.gutter.invoice.wizard.line user,model_pmk_gutter_invoice_wizard_line,base.group_user,1,1,1,1
+access_pmk_product_type_user,pmk.product.type user,model_pmk_product_type,base.group_user,1,1,1,0
+access_pmk_dobor_template_user,pmk.dobor.template user,model_pmk_dobor_template,base.group_user,1,1,1,1
+access_pmk_contract_user,pmk.contract user,model_pmk_contract,base.group_user,1,1,1,1
+access_pmk_bend_tariff_user,pmk.bend.tariff user,model_pmk_bend_tariff,base.group_user,1,1,1,0
+access_pmk_bend_tariff_line_user,pmk.bend.tariff.line user,model_pmk_bend_tariff_line,base.group_user,1,1,1,1
+access_pmk_paint_tariff_user,pmk.paint.tariff user,model_pmk_paint_tariff,base.group_user,1,1,1,0
+access_pmk_paint_tariff_line_user,pmk.paint.tariff.line user,model_pmk_paint_tariff_line,base.group_user,1,1,1,1
+access_pmk_line_mod_wizard_user,pmk.line.mod.wizard user,model_pmk_line_mod_wizard,base.group_user,1,1,1,1
+access_pmk_metal_certificate_user,pmk.metal.certificate user,model_pmk_metal_certificate,base.group_user,1,1,1,1
+access_pmk_quality_passport_user,pmk.quality.passport user,model_pmk_quality_passport,base.group_user,1,1,1,1
+access_pmk_quality_passport_line_user,pmk.quality.passport.line user,model_pmk_quality_passport_line,base.group_user,1,1,1,1
+access_pmk_quality_passport_version_user,pmk.quality.passport.version user,model_pmk_quality_passport_version,base.group_user,1,1,1,0
+access_pmk_payment_condition_user,pmk_payment_condition.user,model_pmk_payment_condition,base.group_user,1,1,1,1
+access_pmk_delivery_condition_user,pmk_delivery_condition.user,model_pmk_delivery_condition,base.group_user,1,1,1,1
+access_pmk_dobor_batch_user,pmk.dobor.batch user,model_pmk_dobor_batch,base.group_user,1,1,1,1

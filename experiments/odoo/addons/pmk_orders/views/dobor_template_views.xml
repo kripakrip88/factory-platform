@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <record id="view_pmk_dobor_template_list" model="ir.ui.view">
+    <field name="name">pmk.dobor.template.list</field>
+    <field name="model">pmk.dobor.template</field>
+    <field name="arch" type="xml">
+      <list string="Шаблоны доборки">
+        <field name="sequence" widget="handle"/>
+        <field name="sketch" widget="pmk_svg" string="Профиль"/>
+        <field name="name"/>
+        <field name="dev_expr" string="Полки, мм"/>
+        <field name="developed_width" options="{'hide_trailing_zeros': True}"/>
+        <field name="bends"/>
+        <field name="note"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="view_pmk_dobor_template_form" model="ir.ui.view">
+    <field name="name">pmk.dobor.template.form</field>
+    <field name="model">pmk.dobor.template</field>
+    <field name="arch" type="xml">
+      <form string="Шаблон доборки" class="pmk-dobor-form pmk-dobor-template-form">
+        <sheet>
+          <div class="pmk-dobor-grid" style="min-height: 540px;">
+            <div class="pmk-dobor-grid__main">
+              <field name="profile_snapshot_json" widget="pmk_dobor_builder" nolabel="1"/>
+            </div>
+            <div class="pmk-dobor-grid__side">
+              <group string="Шаблон">
+                <field name="name" placeholder="Например: Аквилон"/>
+                <field name="note" placeholder="Короткое пояснение"/>
+                <field name="sequence"/>
+                <field name="active"/>
+                <field name="product_tmpl_id" readonly="1"/>
+                <field name="coating_hex" invisible="1"/>
+              </group>
+              <group string="Параметры профиля">
+                <field name="dev_expr" readonly="1"/>
+                <field name="developed_width" readonly="1"/>
+                <field name="bends" readonly="1"/>
+              </group>
+            </div>
+          </div>
+        </sheet>
+        <chatter/>
+      </form>
+    </field>
+  </record>
+
+  <record id="action_pmk_dobor_templates" model="ir.actions.act_window">
+    <field name="name">Шаблоны доборки</field>
+    <field name="res_model">pmk.dobor.template</field>
+    <field name="view_mode">list,form</field>
+  </record>
+
+  <menuitem id="menu_pmk_dobor_templates"
+            name="Шаблоны доборки"
+            parent="pmk_theme.menu_pmk_people"
+            action="action_pmk_dobor_templates"
+            sequence="45"/>
+</odoo>

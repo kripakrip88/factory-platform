@@ -166,7 +166,7 @@ class MetalSpecLineKonstr(models.Model):
             # вручную, когда позиции в прайсах нет; подсказка — вписанная раньше в другом расчёте.
             "metal_ton": round(self.price_ton) if self.price_state in ("ok", "manual") else 0.0,
             "manual": self.price_state == "manual",
-            "can_manual": self.calc_mode in ("linear", "sheet") and self.price_state in ("no_price", "manual"),
+            "can_manual": self.calc_mode in ("linear", "sheet"),
             "manual_hint": self._konstr_manual_hint() if self.price_state == "no_price" else False,
             "match_state": "auto" if item else ("none" if self.pmk_text else "empty"),
             "label": self._konstr_label(),
@@ -527,20 +527,31 @@ class MetalSpecKonstr(models.Model):
         kind, line = self._konstr_record(row_key)
         if kind != DETAIL:
             return []
+        q_low = (query or "").strip().lower()
         if line.calc_mode == "fastener":
             text = line.pmk_text or line.fastener_id.name or ""
             out = []
+            seen_labels = set()
             for f in self.env["pmk.metal.fastener"]._pmk_variants(text):
+                lbl = f._pmk_variant_label()
+                if q_low and q_low not in lbl.lower():
+                    continue
                 prices = f.product_tmpl_id.seller_ids.mapped("price") if f.product_tmpl_id else []
-                out.append({"key": "fastener:%d" % f.id, "label": f._pmk_variant_label(), "grade": f._pmk_variant_label(),
+                out.append({"key": "fastener:%d" % f.id, "label": lbl, "grade": lbl,
                             "price": min(prices) if prices else 0.0, "current": f == line.fastener_id})
-            return out
+                seen_labels.add(lbl.lower())
+            # Добавляем марки стали для гаек/шайб/болтов (Ст3сп, 09Г2С, 40Х и т.д.)
+            cur_g = line.pmk_grade_text or line.grade_id.name or ""
+            for g in self.env["pmk.metal.grade"].search([]):
+                if g.name and g.name.lower() not in seen_labels and (not q_low or q_low in g.name.lower()):
+                    out.append({"key": "", "label": g.name, "grade": g.name, "price": 0.0, "current": g.name == cur_g})
+                    seen_labels.add(g.name.lower())
+            return out[:20]
         if line.calc_mode in ("linear", "sheet"):
-            query = (query or "").strip().lower()
             grades = self.env["pmk.metal.grade"].search([])
-            names = list(dict.fromkeys(g.name for g in grades if not query or query in g.name.lower()))
+            names = list(dict.fromkeys(g.name for g in grades if not q_low or q_low in g.name.lower()))
             return [{"key": "", "label": n, "grade": n, "current": n == (line.pmk_grade_text or line.grade_id.name)}
-                    for n in names[:12]]
+                    for n in names[:24]]
         return []
 
     def konstr_set_grade_option(self, row_key, option):

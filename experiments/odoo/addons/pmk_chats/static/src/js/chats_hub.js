@@ -14,6 +14,7 @@ export class PmkChatsHub extends Component {
         this.action = useService("action");
         this.notification = useService("notification");
         this.msgEndRef = useRef("msgEnd");
+        this.msgListRef = useRef("msgList");
         this.fileInputRef = useRef("fileInput");
 
         this.state = useState({
@@ -42,6 +43,15 @@ export class PmkChatsHub extends Component {
             // Модальное окно инструкции по подключению
             guideOpen: false,
             guideTab: "start",       // start | whatsapp | max | telegram | erp
+            // Предпросмотр файла (PDF / картинка)
+            previewFile: null,
+            // Модальное окно «Новый чат» (+ по номеру телефона / email)
+            newChatModal: null,
+            // Карточка автора пересланного сообщения
+            fwdSenderModal: null,
+            // Кнопка быстрого скролла вниз и сворачивание правой панели ERP
+            showScrollDown: false,
+            crmCollapsed: window.localStorage.getItem("pmk_chats_crm_collapsed") === "1",
         });
 
         this._pollTimer = null;
@@ -55,6 +65,9 @@ export class PmkChatsHub extends Component {
                 this.state.linkModal = null;
                 this.state.fwdModal = null;
                 this.state.guideOpen = false;
+                this.state.previewFile = null;
+                this.state.newChatModal = null;
+                this.state.fwdSenderModal = null;
             }
         };
 
@@ -117,6 +130,129 @@ export class PmkChatsHub extends Component {
     async manualRefresh() {
         await this.silentPoll();
         await this.loadHub(true);
+    }
+
+    openPreview(att) {
+        if (!att) return;
+        this.state.previewFile = att;
+    }
+
+    closePreview() {
+        this.state.previewFile = null;
+    }
+
+    openNewChat(prefillQuery = "") {
+        this.state.fwdSenderModal = null;
+        this.state.newChatModal = {
+            query: prefillQuery || "",
+            loading: false,
+            starting: false,
+            error: "",
+            result: null,
+        };
+        if (prefillQuery) {
+            this.lookupNewChat();
+        }
+    }
+
+    closeNewChat() {
+        this.state.newChatModal = null;
+    }
+
+    async lookupNewChat() {
+        const m = this.state.newChatModal;
+        if (!m || !m.query.trim() || m.loading) return;
+        m.loading = true;
+        m.error = "";
+        m.result = null;
+        try {
+            const res = await this.orm.call("pmk.chat.thread", "lookup_contact_channels", [m.query.trim()]);
+            if (res && res.error) {
+                m.error = res.error;
+            } else {
+                m.result = res;
+            }
+        } catch (err) {
+            m.error = err?.data?.message || err?.message || "Ошибка проверки номера";
+        } finally {
+            m.loading = false;
+        }
+    }
+
+    async startNewChatChannel(ch) {
+        const m = this.state.newChatModal;
+        if (!m || !ch || m.starting) return;
+        m.starting = true;
+        m.error = "";
+        try {
+            const res = await this.orm.call("pmk.chat.thread", "start_new_chat", [
+                ch.type,
+                ch.target || "",
+                ch.peer_name || "",
+                ch.existing_thread_id || false,
+            ]);
+            if (res && res.thread_id) {
+                this.state.newChatModal = null;
+                this.state.channelType = "all";
+                this.state.filterType = "all";
+                await this.loadHub(false);
+                await this.openThread(res.thread_id, true);
+            }
+        } catch (err) {
+            m.error = err?.data?.message || err?.message || "Не удалось открыть диалог";
+        } finally {
+            m.starting = false;
+        }
+    }
+
+    openFwdSender(fwd) {
+        if (!fwd) return;
+        this.state.fwdSenderModal = fwd;
+    }
+
+    closeFwdSender() {
+        this.state.fwdSenderModal = null;
+    }
+
+    async toggleUnread() {
+        this.state.filterType = this.state.filterType === "unread" ? "all" : "unread";
+        await this.loadHub(true);
+    }
+
+    toggleCrmPanel() {
+        this.state.crmCollapsed = !this.state.crmCollapsed;
+        try {
+            window.localStorage.setItem("pmk_chats_crm_collapsed", this.state.crmCollapsed ? "1" : "0");
+        } catch {
+            // ignore
+        }
+    }
+
+    onMsgScroll() {
+        const el = this.msgListRef.el;
+        if (!el) return;
+        const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+        this.state.showScrollDown = dist > 180;
+    }
+
+    scrollToBottom(smooth = false) {
+        const el = this.msgListRef.el;
+        if (el) {
+            el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+            this.state.showScrollDown = false;
+        } else if (this.msgEndRef.el) {
+            this.msgEndRef.el.scrollIntoView({ behavior: smooth ? "smooth" : "auto" });
+            this.state.showScrollDown = false;
+        }
+    }
+
+    async openThreadFromFwd(threadId) {
+        this.state.fwdSenderModal = null;
+        if (!threadId) return;
+        this.state.channelType = "all";
+        this.state.filterType = "all";
+        await this.loadHub(false);
+        await this.openThread(threadId, true);
     }
 
     async setFilter(filterType) {
@@ -364,7 +500,7 @@ export class PmkChatsHub extends Component {
                 "pmk.chat.thread",
                 "attach_message_to_record",
                 [m.msgId, m.model, item.id],
-                { attachment_id: m.attId || false }
+                { attachment_id: m.attId || false, attachment_ids: m.attIds || [] }
             );
             this.notification.add(
                 `Привязано к «${res.record_name || item.name}»` +
@@ -394,6 +530,7 @@ export class PmkChatsHub extends Component {
         this.state.fwdModal = {
             msgId: msg.id,
             attId: att ? att.id : false,
+            attIds: att ? [att.id] : (msg.attachments || []).map((a) => a.id),
             search: "",
             sending: false,
         };

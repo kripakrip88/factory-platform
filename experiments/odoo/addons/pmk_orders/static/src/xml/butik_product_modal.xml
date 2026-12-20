@@ -1,0 +1,416 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+  <t t-name="pmk_orders.ButikProductDialog">
+    <Dialog title="props.title || 'Калькулятор позиции'"
+            size="'xl'"
+            contentClass="'pmk-butik-modal-dialog'">
+      <div class="pmk-single-butik pmk-single-butik--modal">
+        <PmkSingleProductButikGrid record="mockRecord"
+                                   productId="props.productId"/>
+      </div>
+      <t t-set-slot="footer">
+        <span class="pmk-butik-modal-tip text-muted small me-auto">
+          Пишите шифр прямо в «Наименование»: <code>уг 50х5 1000мм 10шт</code> · <code>пл 200х140х20 4шт</code> · <code>болт 20х100 8.8</code> · <code>Ctrl+V</code> из Excel
+        </span>
+        <button type="button" class="btn btn-primary" t-on-click="onDone">
+          Готово
+        </button>
+      </t>
+    </Dialog>
+  </t>
+
+  <!--
+    Единая Excel-таблица Бутика для вкладки «Расчёт» внутри счёта:
+    1-в-1 формат Бутика (СМ-00057), но строки из калькуляторов (row.locked)
+    отображаются с 🔒 в режиме только просмотр.
+  -->
+  <t t-name="pmk_orders.UnifiedCalcButikGrid">
+    <div class="o_pmk_butik o_pmk_konstr pmk-unified-butik"
+         t-att-class="{ 'pmk-xl-units-on': view.showUnits }"
+         t-ref="root" data-mode="table">
+      <p t-if="state.loading or !state.data" class="o_pmk_butik__muted py-3 px-3">Загружаю таблицу расчёта…</p>
+      <t t-else="">
+        <div class="pmk-xl-formula-bar">
+          <span class="pmk-xl-formula-bar__addr" t-esc="activeCellInfo.addr"/>
+          <span t-if="activeCellInfo.locked" class="pmk-xl-formula-bar__lock">
+            <i class="fa fa-lock me-1" aria-hidden="true"/>Только чтение
+          </span>
+          <span class="pmk-xl-formula-bar__val" t-esc="activeCellInfo.text"/>
+
+          <div class="pmk-xl-formula-bar__tools">
+            <span t-if="state.busy" class="o_pmk_butik__saved o_pmk_butik__saved--busy">Сохраняю…</span>
+            <t t-if="pendingCount">
+              <button type="button" class="btn btn-primary btn-sm" t-att-disabled="state.busy" t-on-click="() => this.savePrices()">
+                <i class="fa fa-floppy-o me-1" aria-hidden="true"/>Сохранить (<t t-esc="pendingCount"/>)</button>
+              <button type="button" class="btn btn-link btn-sm p-0 px-1" t-att-disabled="state.busy" t-on-click="() => this.discardPrices()">Отменить</button>
+            </t>
+
+            <div class="pmk-seg-pill pmk-seg-pill--compact">
+              <button type="button" class="pmk-seg-pill__btn" t-att-disabled="state.busy" t-on-click="() => this.addRow()">
+                <i class="fa fa-plus" aria-hidden="true"/>Строка</button>
+              <button type="button" class="pmk-seg-pill__btn" t-att-disabled="state.busy" t-on-click="() => this.addProduct()" title="Ctrl+Enter (на Mac — Cmd+Enter)">
+                <i class="fa fa-cube" aria-hidden="true"/>Изделие</button>
+              <button type="button" class="pmk-seg-pill__btn" t-att-disabled="state.busy or selRow?.locked" t-on-click="() => this.duplicate()">
+                <i class="fa fa-clone" aria-hidden="true"/>Копия строки</button>
+              <button type="button" class="pmk-seg-pill__btn" t-att-disabled="state.busy or selRow?.locked" t-on-click="() => this.remove()">
+                <i class="fa fa-trash-o" aria-hidden="true"/>Удалить строку</button>
+            </div>
+
+            <button t-if="props.onRefreshPrices"
+                    type="button"
+                    class="pmk-xl-tool-btn"
+                    t-att-disabled="props.refreshing or state.busy"
+                    t-on-click="() => props.onRefreshPrices()">
+              <i t-att-class="props.refreshing ? 'fa fa-spinner fa-spin' : 'fa fa-refresh'"/>
+              <span>Перечитать цены</span>
+            </button>
+
+            <button type="button"
+                    class="pmk-xl-units-btn"
+                    t-att-class="{ 'is-on': view.showUnits }"
+                    title="Показывать единицы измерения (мм, шт, кг, ₽) рядом с числами"
+                    t-on-click="() => this.toggleUnits()">
+              <i class="fa fa-tag" aria-hidden="true"/>
+              <span>Ед. изм.</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="o_pmk_butik__wrap">
+          <table class="o_pmk_butik__table">
+            <colgroup>
+              <col style="width:22px"/>
+              <col t-att-style="colStyle('pos')"/>
+              <col t-att-style="colStyle('name')"/>
+              <col t-att-style="colStyle('width')"/>
+              <col t-att-style="colStyle('length_mm')"/>
+              <col t-att-style="colStyle('qty')"/>
+              <col t-att-style="colStyle('total_qty')"/>
+              <col t-att-style="colStyle('grade')"/>
+              <col t-att-style="colStyle('weight_1')"/>
+              <col t-att-style="colStyle('mass')"/>
+              <col t-att-style="colStyle('metal')"/>
+              <col t-att-style="colStyle('metal_ton')"/>
+              <col style="width:52px"/>
+            </colgroup>
+            <thead><tr>
+              <th class="o_pmk_butik__th-grip"/>
+              <th class="o_pmk_butik__th-pos pmk-xl-th-left" t-att-class="{ 'pmk-xl-col-active': activeColName === 'pos' }">
+                <button type="button" class="o_pmk_butik__chev" t-att-class="{ 'o_pmk_butik__chev--open': allOpen }"
+                        t-att-title="allOpen ? 'Свернуть все изделия' : 'Развернуть все изделия'"
+                        t-on-click="() => this.toggleAll()"/>№ поз.
+                <span class="pmk-xl-col-resize" title="Потяните для изменения ширины · Двойной клик — сбросить"
+                      t-on-mousedown.stop.prevent="(ev) => this.startColResize('pos', ev)"
+                      t-on-dblclick.stop.prevent="() => this.resetColWidths()"/>
+              </th>
+              <th class="pmk-xl-th-left" t-att-class="{ 'pmk-xl-col-active': activeColName === 'name' }">
+                Наименование
+                <span class="pmk-xl-col-resize" title="Потяните для изменения ширины · Двойной клик — сбросить"
+                      t-on-mousedown.stop.prevent="(ev) => this.startColResize('name', ev)"
+                      t-on-dblclick.stop.prevent="() => this.resetColWidths()"/>
+              </th>
+              <th class="n pmk-xl-th-right" t-att-class="{ 'pmk-xl-col-active': activeColName === 'width' }">
+                Ширина, мм
+                <span class="pmk-xl-col-resize" title="Потяните для изменения ширины · Двойной клик — сбросить"
+                      t-on-mousedown.stop.prevent="(ev) => this.startColResize('width', ev)"
+                      t-on-dblclick.stop.prevent="() => this.resetColWidths()"/>
+              </th>
+              <th class="n pmk-xl-th-right" t-att-class="{ 'pmk-xl-col-active': activeColName === 'length_mm' }">
+                Длина, мм
+                <span class="pmk-xl-col-resize" title="Потяните для изменения ширины · Двойной клик — сбросить"
+                      t-on-mousedown.stop.prevent="(ev) => this.startColResize('length_mm', ev)"
+                      t-on-dblclick.stop.prevent="() => this.resetColWidths()"/>
+              </th>
+              <th class="n pmk-xl-th-right" t-att-class="{ 'pmk-xl-col-active': activeColName === 'qty' or activeColName === 'product_qty' }">
+                На 1 шт
+                <span class="pmk-xl-col-resize" title="Потяните для изменения ширины · Двойной клик — сбросить"
+                      t-on-mousedown.stop.prevent="(ev) => this.startColResize('qty', ev)"
+                      t-on-dblclick.stop.prevent="() => this.resetColWidths()"/>
+              </th>
+              <th class="n pmk-xl-th-right pmk-xl-th-calc">
+                Всего
+                <span class="pmk-xl-col-resize" title="Потяните для изменения ширины · Двойной клик — сбросить"
+                      t-on-mousedown.stop.prevent="(ev) => this.startColResize('total_qty', ev)"
+                      t-on-dblclick.stop.prevent="() => this.resetColWidths()"/>
+              </th>
+              <th class="n pmk-xl-th-right" t-att-class="{ 'pmk-xl-col-active': activeColName === 'grade' }">
+                Марка
+                <span class="pmk-xl-col-resize" title="Потяните для изменения ширины · Двойной клик — сбросить"
+                      t-on-mousedown.stop.prevent="(ev) => this.startColResize('grade', ev)"
+                      t-on-dblclick.stop.prevent="() => this.resetColWidths()"/>
+              </th>
+              <th class="n pmk-xl-th-right pmk-xl-th-calc">
+                Вес 1, кг
+                <span class="pmk-xl-col-resize" title="Потяните для изменения ширины · Двойной клик — сбросить"
+                      t-on-mousedown.stop.prevent="(ev) => this.startColResize('weight_1', ev)"
+                      t-on-dblclick.stop.prevent="() => this.resetColWidths()"/>
+              </th>
+              <th class="n pmk-xl-th-right pmk-xl-th-calc" t-att-class="{ 'pmk-xl-col-active': activeColName === 'mass' }">
+                Вес всего, кг
+                <span class="pmk-xl-col-resize" title="Потяните для изменения ширины · Двойной клик — сбросить"
+                      t-on-mousedown.stop.prevent="(ev) => this.startColResize('mass', ev)"
+                      t-on-dblclick.stop.prevent="() => this.resetColWidths()"/>
+              </th>
+              <th class="n pmk-xl-th-right pmk-xl-th-calc">
+                Металл, ₽
+                <span class="pmk-xl-col-resize" title="Потяните для изменения ширины · Двойной клик — сбросить"
+                      t-on-mousedown.stop.prevent="(ev) => this.startColResize('metal', ev)"
+                      t-on-dblclick.stop.prevent="() => this.resetColWidths()"/>
+              </th>
+              <th class="n pmk-xl-th-right pmk-xl-th-calc" t-att-class="{ 'pmk-xl-col-active': activeColName === 'metal_ton' }">
+                Металл, ₽/т
+                <span class="pmk-xl-col-resize" title="Потяните для изменения ширины · Двойной клик — сбросить"
+                      t-on-mousedown.stop.prevent="(ev) => this.startColResize('metal_ton', ev)"
+                      t-on-dblclick.stop.prevent="() => this.resetColWidths()"/>
+              </th>
+              <th/>
+            </tr></thead>
+            <tbody>
+              <t t-foreach="rows" t-as="row" t-key="row.id">
+                <!-- Строка изделия -->
+                <tr t-if="row.kind === 'product'"
+                    class="o_pmk_butik__product"
+                    t-att-class="{ 'pmk-butik-locked-product': row.locked, 'pmk-xl-row-active': activeRowIndex === row_index }"
+                    t-att-draggable="(state.data.can_write and !row.locked) ? 'true' : 'false'"
+                    t-att-data-over="state.over === row.id ? '1' : ''"
+                    t-on-dragstart="(ev) => !row.locked and this.onRowDragStart(row, ev)"
+                    t-on-dragend="(ev) => !row.locked and this.onRowDragEnd(ev)"
+                    t-on-dragover="(ev) => !row.locked and this.onRowDragOver(row, ev)"
+                    t-on-drop="(ev) => !row.locked and this.onRowDrop(row, ev)">
+                  <td class="o_pmk_butik__grip" t-att-title="row.locked ? 'Позиция из калькулятора (только просмотр)' : 'Перетащить строку'"
+                      t-on-mousedown="() => !row.locked and this.armDrag()">
+                    <i t-if="row.locked" class="fa fa-lock pmk-butik-lock-ico"/>
+                    <t t-else="">⠿</t>
+                  </td>
+                  <td class="n o_pmk_butik__num">
+                    <button type="button" class="o_pmk_butik__chev" t-att-class="{ 'o_pmk_butik__chev--open': !isCollapsed(row.id) }"
+                            t-att-title="isCollapsed(row.id) ? 'Развернуть' : 'Свернуть'"
+                            t-on-click="() => this.toggle(row.id)"/>
+                    <t t-esc="row.number"/>
+                  </td>
+                  <td colspan="4" t-att-class="{ sel: isSel(row_index, 'name') }">
+                    <div t-if="row.locked" class="pmk-butik-locked-title">
+                      <input readonly="readonly" class="o_pmk_butik__in o_pmk_butik__in--product o_pmk_butik__in--locked pmk-butik-locked-name"
+                             t-att-value="row.name || ''"
+                             t-att-data-index="row_index" t-att-data-key="row.id" data-col="name"
+                             t-on-focus="() => this.onFocus(row_index, 'name')"
+                             t-on-keydown="(ev) => this.onKeydown(row_index, 'name', ev)"/>
+                      <span t-if="row.lock_source" class="pmk-butik-lock-badge" t-esc="row.lock_source"/>
+                    </div>
+                    <textarea t-else="" rows="1" class="o_pmk_butik__in o_pmk_butik__in--product o_pmk_butik__ta"
+                              t-att-value="val(row, 'name')"
+                              t-att-data-index="row_index" t-att-data-key="row.id" data-col="name"
+                              t-att-readonly="!state.data.can_write"
+                              placeholder="Изделие: название, шифр, покрытие"
+                              t-on-focus="() => this.onFocus(row_index, 'name')"
+                              t-on-input="(ev) => this.onInput(row, row_index, 'name', ev)"
+                              t-on-change="(ev) => this.commit(row, 'name', ev)"
+                              t-on-keydown="(ev) => this.onKeydown(row_index, 'name', ev)"/>
+                  </td>
+                  <td t-att-class="{ sel: isSel(row_index, 'product_qty'), 'n o_pmk_butik__ro o_pmk_butik__pw': row.locked }">
+                    <input t-if="row.locked" readonly="readonly" class="o_pmk_butik__in n o_pmk_butik__in--locked"
+                           t-att-value="row.product_qty"
+                           t-att-data-index="row_index" t-att-data-key="row.id" data-col="product_qty"
+                           t-on-focus="() => this.onFocus(row_index, 'product_qty')"
+                           t-on-keydown="(ev) => this.onKeydown(row_index, 'product_qty', ev)"/>
+                    <input t-else="" class="o_pmk_butik__in n" t-att-value="val(row, 'product_qty')" inputmode="numeric"
+                           t-att-data-index="row_index" t-att-data-key="row.id" data-col="product_qty"
+                           t-att-readonly="!state.data.can_write"
+                           t-on-focus="() => this.onFocus(row_index, 'product_qty')"
+                           t-on-input="(ev) => this.onInput(row, row_index, 'product_qty', ev)"
+                           t-on-change="(ev) => this.commit(row, 'product_qty', ev)"
+                           t-on-keydown="(ev) => this.onKeydown(row_index, 'product_qty', ev)"/>
+                  </td>
+                  <td class="o_pmk_butik__muted-cell o_pmk_butik__nowrap">
+                    изд., шт<t t-if="isCollapsed(row.id) and childCount(row.id)"> · <t t-esc="childCount(row.id)"/> дет.</t>
+                  </td>
+                  <td class="n o_pmk_butik__ro o_pmk_butik__pw pmk-u-kg" t-att-data-empty="!row.weight_one ? '1' : ''" t-esc="kg(row.weight_one)"/>
+                  <td class="n o_pmk_butik__ro o_pmk_butik__pw pmk-u-kg" t-att-data-empty="!row.weight_total ? '1' : ''" t-esc="kg(row.weight_total)"/>
+                  <td class="n o_pmk_butik__ro o_pmk_butik__pw pmk-u-rub" t-att-data-empty="!row.cost ? '1' : ''" t-esc="money(row.cost)"/>
+                  <td class="o_pmk_butik__ro o_pmk_butik__pw"/>
+                  <td class="o_pmk_butik__acts">
+                    <t t-if="!row.locked">
+                      <button type="button" class="btn btn-link btn-sm" title="Копировать" aria-label="Копировать"
+                              t-att-disabled="state.busy or !state.data.can_write" t-on-click="() => this.copyRow(row)"><i class="fa fa-clone"/></button>
+                      <button type="button" class="btn btn-link btn-sm o_pmk_butik__del" title="Удалить строку" aria-label="Удалить"
+                              t-att-disabled="state.busy or !state.data.can_write" t-on-click="() => this.deleteRow(row)"><i class="fa fa-trash-o"/></button>
+                    </t>
+                  </td>
+                </tr>
+
+                <!-- Строка детали (только просмотр для locked, но с навигацией стрелками как в Excel) -->
+                <tr t-elif="!isCollapsed(row.parent) and row.locked"
+                    class="o_pmk_butik__detail pmk-butik-locked-detail"
+                    t-att-class="{ 'pmk-xl-row-active': activeRowIndex === row_index }">
+                  <td class="o_pmk_butik__grip"/>
+                  <td t-att-class="{ sel: isSel(row_index, 'pos'), 'o_pmk_butik__ro': true }">
+                    <input readonly="readonly" class="o_pmk_butik__in o_pmk_butik__in--locked"
+                           t-att-value="row.pos || ''"
+                           t-att-data-index="row_index" t-att-data-key="row.id" data-col="pos"
+                           t-on-focus="() => this.onFocus(row_index, 'pos')"
+                           t-on-keydown="(ev) => this.onKeydown(row_index, 'pos', ev)"/>
+                  </td>
+                  <td t-att-class="{ sel: isSel(row_index, 'name'), 'o_pmk_butik__ro o_pmk_butik__namecell': true }" t-att-title="row.label || row.name || ''">
+                    <input readonly="readonly" class="o_pmk_butik__in o_pmk_butik__in--locked pmk-butik-locked-dname"
+                           t-att-value="row.name || ''"
+                           t-att-data-index="row_index" t-att-data-key="row.id" data-col="name"
+                           t-on-focus="() => this.onFocus(row_index, 'name')"
+                           t-on-keydown="(ev) => this.onKeydown(row_index, 'name', ev)"/>
+                  </td>
+                  <td t-att-class="{ sel: isSel(row_index, 'width'), 'n o_pmk_butik__ro': true }">
+                    <input readonly="readonly" class="o_pmk_butik__in n o_pmk_butik__in--locked"
+                           t-att-value="(row.is_sheet and row.width) ? row.width : ''"
+                           t-att-data-index="row_index" t-att-data-key="row.id" data-col="width"
+                           t-on-focus="() => this.onFocus(row_index, 'width')"
+                           t-on-keydown="(ev) => this.onKeydown(row_index, 'width', ev)"/>
+                  </td>
+                  <td t-att-class="{ sel: isSel(row_index, 'length_mm'), 'n o_pmk_butik__ro': true }">
+                    <input readonly="readonly" class="o_pmk_butik__in n o_pmk_butik__in--locked"
+                           t-att-value="row.no_length ? '—' : (row.length_mm || '')"
+                           t-att-data-index="row_index" t-att-data-key="row.id" data-col="length_mm"
+                           t-on-focus="() => this.onFocus(row_index, 'length_mm')"
+                           t-on-keydown="(ev) => this.onKeydown(row_index, 'length_mm', ev)"/>
+                  </td>
+                  <td t-att-class="{ sel: isSel(row_index, 'qty'), 'n o_pmk_butik__ro': true }">
+                    <input readonly="readonly" class="o_pmk_butik__in n o_pmk_butik__in--locked"
+                           t-att-value="row.qty || ''"
+                           t-att-data-index="row_index" t-att-data-key="row.id" data-col="qty"
+                           t-on-focus="() => this.onFocus(row_index, 'qty')"
+                           t-on-keydown="(ev) => this.onKeydown(row_index, 'qty', ev)"/>
+                  </td>
+                  <td class="n o_pmk_butik__ro pmk-xl-calc pmk-u-pcs" t-att-data-empty="!(row.qty_total || total(row)) ? '1' : ''" t-esc="row.qty_total || total(row)"/>
+                  <td class="o_pmk_butik__ro" t-esc="row.grade || ''"/>
+                  <td class="n o_pmk_butik__ro pmk-xl-calc pmk-u-kg" t-att-data-empty="!row.weight_one ? '1' : ''" t-esc="kg(row.weight_one)"/>
+                  <td class="n o_pmk_butik__ro pmk-xl-calc pmk-u-kg" t-att-data-empty="!row.weight_total ? '1' : ''" t-esc="kg(row.weight_total)"/>
+                  <td class="n o_pmk_butik__ro pmk-xl-calc pmk-u-rub" t-att-data-empty="(row.no_price or !row.cost) ? '1' : ''">
+                    <span t-if="row.no_price" class="o_pmk_konstr__noprice">нет цены</span>
+                    <t t-else="" t-esc="money(row.cost)"/>
+                  </td>
+                  <td class="n o_pmk_butik__ro o_pmk_konstr__ton pmk-xl-calc pmk-u-rt" t-att-data-empty="!row.metal_ton ? '1' : ''" t-esc="money(row.metal_ton)"/>
+                  <td class="o_pmk_butik__acts"/>
+                </tr>
+
+                <!-- Строка детали (живая редактируемая Бутика) -->
+                <tr t-elif="!isCollapsed(row.parent)" class="o_pmk_butik__detail"
+                    t-att-class="{ 'o_pmk_butik__detail--bad': row.match_state === 'none', 'pmk-xl-row-active': activeRowIndex === row_index }"
+                    t-att-draggable="state.data.can_write ? 'true' : 'false'"
+                    t-att-data-over="state.over === row.id ? '1' : ''"
+                    t-on-dragstart="(ev) => this.onRowDragStart(row, ev)"
+                    t-on-dragend="(ev) => this.onRowDragEnd(ev)"
+                    t-on-dragover="(ev) => this.onRowDragOver(row, ev)"
+                    t-on-drop="(ev) => this.onRowDrop(row, ev)">
+                  <td class="o_pmk_butik__grip" title="Перетащить строку" t-on-mousedown="() => this.armDrag()">⠿</td>
+                  <t t-foreach="['pos', 'name', 'width', 'length_mm', 'qty']" t-as="col" t-key="col">
+                    <td t-if="col === 'width' and !row.is_sheet" class="o_pmk_butik__ro"/>
+                    <td t-elif="col === 'length_mm' and row.no_length" class="n o_pmk_butik__ro o_pmk_konstr__dash">—</td>
+                    <td t-else="" t-att-class="{ sel: isSel(row_index, col), n: isNum(col), 'o_pmk_butik__namecell': col === 'name' }" t-att-title="col === 'name' ? (row.label || '') : ''">
+                      <input t-if="col === 'name'" class="o_pmk_butik__in"
+                             t-att-value="val(row, col)" t-att-data-index="row_index" t-att-data-key="row.id" data-col="name"
+                             t-att-readonly="!state.data.can_write"
+                             placeholder="Уголок 63х4 · д1 шв10 1200мм 10шт"
+                             t-on-focus="() => this.onFocus(row_index, col)"
+                             t-on-input="(ev) => this.onInput(row, row_index, col, ev)"
+                             t-on-change="(ev) => this.commit(row, col, ev)"
+                             t-on-keydown="(ev) => this.onKeydown(row_index, col, ev)"
+                             t-on-paste="(ev) => this.onPaste(row_index, ev)"/>
+                      <input t-else="" class="o_pmk_butik__in" t-att-class="{ n: isNum(col), o_pmk_konstr__derived: col === 'length_mm' and row.length_derived }"
+                             t-att-value="val(row, col)" t-att-data-index="row_index" t-att-data-key="row.id" t-att-data-col="col"
+                             t-att-readonly="!state.data.can_write"
+                             t-on-focus="() => this.onFocus(row_index, col)"
+                             t-on-input="(ev) => this.onInput(row, row_index, col, ev)"
+                             t-on-change="(ev) => this.commit(row, col, ev)"
+                             t-on-keydown="(ev) => this.onKeydown(row_index, col, ev)"
+                             t-on-paste="(ev) => this.onPaste(row_index, ev)"/>
+                      <span t-if="col === 'name' and row.label and row.match_state === 'none'" class="pmk-xl-match-bad" t-att-title="row.label">!</span>
+                      <button t-if="col === 'name' and state.data.can_write" type="button" class="o_pmk_butik__cat"
+                              title="Каталог материалов — найти позицию вручную"
+                              t-on-mousedown.prevent="() => this.openCatalog(row_index)"><i class="fa fa-book"/></button>
+                      <div t-if="col === 'name' and state.suggest and state.suggestRow === row_index" class="o_pmk_butik__suggest">
+                        <div t-foreach="state.suggest" t-as="item" t-key="item.key" class="o_pmk_butik__sitem"
+                             t-att-class="{ 'o_pmk_butik__sitem--active': item_index === state.suggestIdx }"
+                             t-on-mousedown="(ev) => this.choose(row_index, item, ev)">
+                          <span class="o_pmk_butik__skind" t-esc="item.kind"/>
+                          <span t-esc="item.label"/>
+                        </div>
+                      </div>
+                    </td>
+                  </t>
+                  <td class="n o_pmk_butik__ro pmk-xl-calc pmk-u-pcs" t-att-data-empty="!total(row) ? '1' : ''" t-esc="total(row)"/>
+                  <td t-att-class="{ sel: isSel(row_index, 'grade'), o_pmk_konstr__gradecell: row.grade_list }">
+                    <input class="o_pmk_butik__in" t-att-value="val(row, 'grade')" t-att-data-index="row_index" t-att-data-key="row.id"
+                           data-col="grade" t-att-readonly="!state.data.can_write"
+                           t-on-focus="() => this.onFocus(row_index, 'grade')"
+                           t-on-input="(ev) => this.onInput(row, row_index, 'grade', ev)"
+                           t-on-change="(ev) => this.commit(row, 'grade', ev)"
+                           t-on-keydown="(ev) => this.onKeydown(row_index, 'grade', ev)"
+                           t-on-paste="(ev) => this.onPaste(row_index, ev)"/>
+                    <div t-if="state.gradeOpts and state.gradeRow === row_index" class="o_pmk_butik__suggest o_pmk_konstr__grades">
+                      <div t-foreach="state.gradeOpts" t-as="opt" t-key="opt_index" class="o_pmk_butik__sitem"
+                           t-att-class="{ 'o_pmk_butik__sitem--active': opt_index === state.gradeIdx }"
+                           t-on-mousedown="(ev) => this.pickGrade(row_index, opt, ev)">
+                        <span t-esc="opt.label"/>
+                        <span t-if="opt.price" class="o_pmk_konstr__gprice"><t t-esc="pieceMoney(opt.price)"/> ₽/шт</span>
+                        <span t-elif="opt.key" class="o_pmk_konstr__gprice">нет цены</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="n o_pmk_butik__ro pmk-xl-calc pmk-u-kg" t-att-data-empty="!row.weight_one ? '1' : ''" t-esc="kg(row.weight_one)"/>
+                  <td class="pmk-u-cell pmk-u-kg"
+                      t-att-class="{ sel: isSel(row_index, 'mass') }"
+                      t-att-data-empty="(!val(row, 'mass') and !row.weight_total) ? '1' : ''">
+                    <input class="o_pmk_butik__in n o_pmk_konstr__mass" t-att-class="{ 'o_pmk_konstr__mass--km': row.by_mass }"
+                           t-att-value="val(row, 'mass')" inputmode="decimal" t-att-placeholder="kg(row.weight_total)"
+                           t-att-data-index="row_index" t-att-data-key="row.id" data-col="mass" t-att-readonly="!state.data.can_write"
+                           t-on-focus="() => this.onFocus(row_index, 'mass')"
+                           t-on-input="(ev) => this.onInput(row, row_index, 'mass', ev)"
+                           t-on-change="(ev) => this.commit(row, 'mass', ev)"
+                           t-on-keydown="(ev) => this.onKeydown(row_index, 'mass', ev)"
+                           t-on-paste="(ev) => this.onPaste(row_index, ev)"/>
+                  </td>
+                  <td class="n o_pmk_butik__ro pmk-xl-calc pmk-u-rub" t-att-data-empty="(row.no_price or !row.cost) ? '1' : ''">
+                    <span t-if="row.no_price" class="o_pmk_konstr__noprice">нет цены</span>
+                    <t t-else="" t-esc="money(row.cost)"/>
+                  </td>
+                  <td t-if="row.can_manual"
+                      class="pmk-u-cell pmk-u-rt"
+                      t-att-class="{ sel: isSel(row_index, 'metal_ton') }"
+                      t-att-data-empty="(!val(row, 'metal_ton') and !row.metal_ton) ? '1' : ''">
+                    <input class="o_pmk_butik__in n o_pmk_konstr__price o_pmk_konstr__manual"
+                           t-att-class="{ 'o_pmk_konstr__manual--set': row.manual and !isPending(row), 'o_pmk_konstr__manual--pending': isPending(row) }"
+                           t-att-value="val(row, 'metal_ton')" inputmode="decimal" placeholder="₽/т"
+                           t-att-data-index="row_index" t-att-data-key="row.id" data-col="metal_ton" t-att-readonly="!state.data.can_write"
+                           t-on-focus="() => this.onFocus(row_index, 'metal_ton')"
+                           t-on-input="(ev) => this.onInput(row, row_index, 'metal_ton', ev)"
+                           t-on-change="(ev) => this.commit(row, 'metal_ton', ev)"
+                           t-on-keydown="(ev) => this.onKeydown(row_index, 'metal_ton', ev)"/>
+                  </td>
+                  <td t-else="" class="n o_pmk_butik__ro o_pmk_konstr__ton pmk-xl-calc pmk-u-rt" t-att-data-empty="!row.metal_ton ? '1' : ''" t-esc="money(row.metal_ton)"/>
+                  <td class="o_pmk_butik__acts">
+                    <button type="button" class="btn btn-link btn-sm" title="Копировать" aria-label="Копировать"
+                            t-att-disabled="state.busy or !state.data.can_write" t-on-click="() => this.copyRow(row)"><i class="fa fa-clone"/></button>
+                    <button type="button" class="btn btn-link btn-sm o_pmk_butik__del" title="Удалить строку" aria-label="Удалить"
+                            t-att-disabled="state.busy or !state.data.can_write" t-on-click="() => this.deleteRow(row)"><i class="fa fa-trash-o"/></button>
+                  </td>
+                </tr>
+              </t>
+            </tbody>
+            <tfoot class="pmk-xl-tfoot">
+              <tr>
+                <td colspan="9" class="pmk-xl-tfoot__meta">
+                  <strong>Изделий: <t t-esc="state.data.products"/></strong>
+                  <span> · Деталей: <t t-esc="detailCount"/></span>
+                </td>
+                <td class="n pmk-xl-tfoot__num"><t t-esc="kg(state.data.weight_kg) or '0'"/> кг</td>
+                <td class="n pmk-xl-tfoot__num"><t t-if="state.data.cost"><t t-esc="money(state.data.cost)"/> ₽</t></td>
+                <td class="n pmk-xl-tfoot__muted"/>
+                <td/>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </t>
+    </div>
+  </t>
+
+</templates>

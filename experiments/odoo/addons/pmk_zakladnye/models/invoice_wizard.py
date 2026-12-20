@@ -65,7 +65,7 @@ def _zk_invoice_name(mark, series, length=0.0):
     return "Закладная деталь %s%s" % (mark, len_part)
 
 
-def _zk_metal_cost(env, comp, day):
+def _zk_metal_cost(env, comp, day, grade_name=None, rebar_grade_name=None):
     """Себестоимость металла (₽) на 1 закладную по актуальным прайсам на дату day.
     → (cost_rub, missing_list)."""
     if not comp:
@@ -91,7 +91,7 @@ def _zk_metal_cost(env, comp, day):
                 price_per_kg = 0.0
                 if sheet and sheet.product_tmpl_id:
                     tmpl = sheet.product_tmpl_id
-                    seller = tmpl._pmk_find_seller(day)
+                    seller = tmpl._pmk_find_seller(day, grade=grade_name or None)
                     if seller:
                         if tmpl._pmk_is_sqm():
                             m_sqm = sheet.mass_per_sqm or 0.0
@@ -119,7 +119,8 @@ def _zk_metal_cost(env, comp, day):
                 price_per_kg = 0.0
                 if prof and prof.product_tmpl_id:
                     tmpl = prof.product_tmpl_id
-                    seller = tmpl._pmk_find_seller(day)
+                    r_grade = rebar_grade_name or (grade_name if grade_name in ('А240', 'А400', 'А500С', '25Г2С') else None)
+                    seller = tmpl._pmk_find_seller(day, grade=r_grade)
                     if seller:
                         per_unit = prof._pmk_mass_per_unit(tmpl)
                         if per_unit:
@@ -130,6 +131,30 @@ def _zk_metal_cost(env, comp, day):
                 total += mass_total * p_kg
             else:
                 lbl = "арматура Ø%s" % d_key
+                if lbl not in missing:
+                    missing.append(lbl)
+        elif kind == "angle":
+            ptype = part.get("profile_type") or "Уголок равнополочный"
+            sz = part.get("size") or ""
+            akey = (ptype, sz)
+            if akey not in rebar_cache:
+                prof = Profile.search(
+                    [("profile_type", "=", ptype), ("size_label", "in", [sz, sz.replace("x", "х")])], limit=1
+                )
+                price_per_kg = 0.0
+                if prof and prof.product_tmpl_id:
+                    tmpl = prof.product_tmpl_id
+                    seller = tmpl._pmk_find_seller(day, grade=grade_name or None) or tmpl._pmk_find_seller(day)
+                    if seller:
+                        per_unit = prof._pmk_mass_per_unit(tmpl)
+                        if per_unit:
+                            price_per_kg = seller.price_discounted / per_unit
+                rebar_cache[akey] = price_per_kg
+            p_kg = rebar_cache[akey]
+            if p_kg > 0:
+                total += mass_total * p_kg
+            else:
+                lbl = "уголок %s" % sz
                 if lbl not in missing:
                     missing.append(lbl)
 
@@ -151,6 +176,8 @@ def _parse_invoice_line_name(text):
 
 class ZkInvoiceWizard(models.TransientModel):
     _name = "pmk.zk.invoice.wizard"
+    _inherit = ["pmk.user.coef.mixin"]
+    _pmk_coef_fields = ("markup_coef",)
     _description = "Подбор закладных изделий МН в счёт"
 
     order_id = fields.Many2one("sale.order", "Счёт", required=True, ondelete="cascade")
@@ -181,7 +208,41 @@ class ZkInvoiceWizard(models.TransientModel):
         help="Например: «мн 201-5 12шт», «мн 104-1 1200 10шт» или «м1-9-7 4шт».",
     )
     parse_error = fields.Char("Ошибка разбора", readonly=True)
+    steel_grade_id = fields.Many2one(
+        "pmk.metal.grade",
+        string="Марка листа",
+        default=lambda self: self._default_steel_grade_id(),
+    )
+    rebar_grade_id = fields.Many2one(
+        "pmk.metal.grade",
+        string="Марка арматуры",
+        default=lambda self: self._default_rebar_grade_id(),
+    )
     mark = fields.Char("Марка", default="МН 201-5")
+
+    @api.model
+    def _default_steel_grade_id(self):
+        last = self.search(
+            [("create_uid", "=", self.env.uid), ("steel_grade_id", "!=", False)],
+            order="id desc", limit=1,
+        )
+        if last and last.steel_grade_id:
+            return last.steel_grade_id.id
+        Grade = self.env["pmk.metal.grade"]
+        g = Grade.search([("name", "=", "Ст3сп")], limit=1) or Grade.search([], limit=1)
+        return g.id if g else False
+
+    @api.model
+    def _default_rebar_grade_id(self):
+        last = self.search(
+            [("create_uid", "=", self.env.uid), ("rebar_grade_id", "!=", False)],
+            order="id desc", limit=1,
+        )
+        if last and last.rebar_grade_id:
+            return last.rebar_grade_id.id
+        Grade = self.env["pmk.metal.grade"]
+        g = Grade.search([("name", "=", "А500С")], limit=1) or Grade.search([("name", "=", "А400")], limit=1)
+        return g.id if g else False
     uom_mode = fields.Selection(
         [("pcs", "шт"), ("m", "пог. м")],
         string="Единица", default="pcs", required=True,
@@ -291,7 +352,9 @@ class ZkInvoiceWizard(models.TransientModel):
             day = (fields.Date.to_date(w.order_id.date_order)
                    if w.order_id and w.order_id.date_order
                    else fields.Date.context_today(self))
-            cost, missing = _zk_metal_cost(self.env, comp, day)
+            grade_name = w.steel_grade_id.name if w.steel_grade_id else None
+            rebar_grade_name = w.rebar_grade_id.name if w.rebar_grade_id else None
+            cost, missing = _zk_metal_cost(self.env, comp, day, grade_name=grade_name, rebar_grade_name=rebar_grade_name)
 
             w.name = _zk_invoice_name(mark, series, length)
             w.series_label = catalog.series_label(series)
@@ -416,7 +479,7 @@ class ZkInvoiceWizard(models.TransientModel):
         return result
 
     @api.model
-    def pmk_preview_batch(self, rows, order_id=False):
+    def pmk_preview_batch(self, rows, order_id=False, grade_id=False, rebar_grade_id=False):
         """Фоновый разбор марок, расчёт массы и себестоимости металла для быстрого грида."""
         order = self.env["sale.order"].browse(order_id) if order_id else self.env["sale.order"]
         day = (fields.Date.to_date(order.date_order)
@@ -459,7 +522,7 @@ class ZkInvoiceWizard(models.TransientModel):
                 continue
             info = catalog.summary(M, ms)
             comp = catalog.composition(M, ms)
-            cost, missing = _zk_metal_cost(self.env, comp, day)
+            cost, missing = _zk_metal_cost(self.env, comp, day, grade_name=grade_name, rebar_grade_name=rebar_grade_name)
             mark_norm = mark + ((" L%g" % length) if length else "")
             out.append({
                 "uid": uid,
@@ -497,6 +560,9 @@ class ZkInvoiceWizard(models.TransientModel):
                 "name": self.name,
                 "product_uom_qty": self.qty,
                 "price_unit": self.price_unit,
+                "pmk_zk_unit_weight_kg": round(float(self.mass_one or 0.0), 3),
+                "pmk_zk_steel_grade_id": self.steel_grade_id.id or False,
+                "pmk_zk_rebar_grade_id": self.rebar_grade_id.id or False,
             }
             if uom_rec:
                 vals["product_uom_id"] = uom_rec.id
@@ -531,6 +597,8 @@ class ZkInvoiceWizard(models.TransientModel):
             if not M:
                 errors.append(_("Строка %d (%s): %s") % (idx, mark, why))
                 continue
+            info_s = catalog.summary(M, _ms)
+            mass_one = round(float(info_s.get("mass") or 0.0), 3)
             qty = float(r.get("qty") or 0) or float(res.get("qty") or 1)
             uom_rec = uom_meter if (uom == "m" and uom_meter) else uom_unit
             valid.append({
@@ -538,6 +606,7 @@ class ZkInvoiceWizard(models.TransientModel):
                 "qty": max(0.01, qty) if uom == "m" else max(1.0, qty),
                 "price_unit": float(r.get("price_unit") or 0.0),
                 "uom_id": uom_rec.id if uom_rec else False,
+                "mass_one": mass_one,
             })
         if errors:
             raise UserError("\n".join(errors))
@@ -550,6 +619,9 @@ class ZkInvoiceWizard(models.TransientModel):
                 "name": row["name"],
                 "product_uom_qty": row["qty"],
                 "price_unit": row["price_unit"],
+                "pmk_zk_unit_weight_kg": row.get("mass_one") or 0.0,
+                "pmk_zk_steel_grade_id": self.steel_grade_id.id or False,
+                "pmk_zk_rebar_grade_id": self.rebar_grade_id.id or False,
             }
             if row["uom_id"]:
                 line_vals["product_uom_id"] = row["uom_id"]
@@ -632,6 +704,8 @@ class SaleOrderZkPicker(models.Model):
 
         Sheet = self.env["pmk.metal.sheet"]
         Profile = self.env["pmk.metal.profile"]
+        grade_name = (line.pmk_zk_steel_grade_id.name if line.pmk_zk_steel_grade_id else "") or "Ст3сп"
+        rebar_grade = (line.pmk_zk_rebar_grade_id.name if line.pmk_zk_rebar_grade_id else "") or "А500С"
         details = []
         for part in comp:
             kind = part.get("kind")
@@ -650,6 +724,7 @@ class SaleOrderZkPicker(models.Model):
                         "a": float(m_dim.group(1).replace(",", ".")),
                         "b": float(m_dim.group(2).replace(",", ".")),
                         "qty": pqty,
+                        "grade": grade_name,
                     })
                 else:
                     details.append({
@@ -658,13 +733,31 @@ class SaleOrderZkPicker(models.Model):
                         "thickness": thick,
                         "mass": float(part.get("mass") or 0.0),
                         "qty": pqty,
+                        "grade": grade_name,
                     })
+            elif kind == "angle":
+                ptype = part.get("profile_type") or "Уголок равнополочный"
+                sz = part.get("size") or ""
+                prof = Profile.search(
+                    [("profile_type", "=", ptype), ("size_label", "in", [sz, sz.replace("x", "х")])], limit=1
+                )
+                if not prof:
+                    continue
+                details.append({
+                    "name": pname,
+                    "kind": "linear",
+                    "profile_type": ptype,
+                    "size": prof.size_label,
+                    "length": float(part.get("length") or 0.0),
+                    "qty": pqty,
+                    "grade": grade_name,
+                })
             elif kind == "rebar":
                 d_str = "d%g" % float(part.get("d") or 0)
                 if not Profile.search([("profile_type", "=", "Арматура"), ("size_label", "=", d_str)], limit=1):
                     continue
                 m_len = re.search(r"L\s*=\s*(\d+(?:[.,]\d+)?)", pname, re.I)
-                length_mm = float(m_len.group(1).replace(",", ".")) if m_len else 0.0
+                length_mm = float(m_len.group(1).replace(",", ".")) if m_len else float(part.get("length") or 0.0)
                 details.append({
                     "name": pname,
                     "kind": "linear",
@@ -672,6 +765,7 @@ class SaleOrderZkPicker(models.Model):
                     "size": d_str,
                     "length": length_mm,
                     "qty": pqty,
+                    **({"grade": rebar_grade} if rebar_grade else {}),
                 })
             else:
                 details.append({
@@ -693,6 +787,34 @@ class SaleOrderZkPicker(models.Model):
 class SaleOrderLineZkPicker(models.Model):
     _inherit = "sale.order.line"
 
+    pmk_zk_unit_weight_kg = fields.Float("Вес 1 шт закладной, кг", digits=(10, 3))
+    pmk_zk_steel_grade_id = fields.Many2one("pmk.metal.grade", string="Марка листа (закладная)")
+    pmk_zk_rebar_grade_id = fields.Many2one("pmk.metal.grade", string="Марка арматуры (закладная)")
+
+    @api.depends("pmk_zk_unit_weight_kg", "name")
+    def _compute_pmk_unit_weight_kg(self):
+        super()._compute_pmk_unit_weight_kg()
+        zk_tmpl = self.env.ref("pmk_zakladnye.product_zk_typical", raise_if_not_found=False)
+        for line in self:
+            if line.display_type or line.is_downpayment or (line.pmk_unit_weight_kg or 0.0) > 0:
+                continue
+            w = float(line.pmk_zk_unit_weight_kg or 0.0)
+            if not w and zk_tmpl and line.name:
+                tmpl_id = line.product_template_id.id or line.product_id.product_tmpl_id.id
+                if tmpl_id == zk_tmpl.id:
+                    s = line.name.strip()
+                    if s.startswith("Закладная деталь "):
+                        s = s[len("Закладная деталь "):]
+                    s = re.sub(r"\s*\(серия[^)]*\)", "", s).strip()
+                    s = re.sub(r"L\s*=\s*(\d+(?:[.,]\d+)?)\s*мм", r"L\1", s, flags=re.I)
+                    res = _parse_zk_for_invoice(s)
+                    if not res.get("error"):
+                        M, ms, _why = catalog.model(res["series"], res["mark"], res.get("calc_length") or 0.0)
+                        if M:
+                            w = float(catalog.summary(M, ms).get("mass") or 0.0)
+            if w > 0:
+                line.pmk_unit_weight_kg = round(w, 2)
+
     def _pmk_try_expand_zk_text(self, text):
         src = (text or "").strip()
         if not src or src.startswith("Закладная деталь "):
@@ -707,10 +829,12 @@ class SaleOrderLineZkPicker(models.Model):
         M, _ms, why = catalog.model(series, mark, calc_length)
         if not M:
             return None
+        info_s = catalog.summary(M, _ms)
         return {
             "name": _zk_invoice_name(mark, series, length),
             "qty": res.get("qty"),
             "uom": res.get("uom") or "pcs",
+            "mass_one": round(float(info_s.get("mass") or 0.0), 3),
         }
 
     def _pmk_apply_zk_expansion(self, info, drop_temp_tmpl=None):
@@ -725,6 +849,8 @@ class SaleOrderLineZkPicker(models.Model):
                 self.product_uom_id = uom_m
         if info.get("qty"):
             self.product_uom_qty = info["qty"]
+        if info.get("mass_one"):
+            self.pmk_zk_unit_weight_kg = info["mass_one"]
         if drop_temp_tmpl and drop_temp_tmpl.id and (not zk_tmpl or drop_temp_tmpl.id != zk_tmpl.id):
             custom_cat = self.env.ref("pmk_orders.product_categ_custom", raise_if_not_found=False)
             is_temp_custom = (
@@ -810,6 +936,10 @@ class SaleOrderLineZkPicker(models.Model):
                 "default_price_unit": self.price_unit or 0.0,
                 "default_uom_mode": "m" if (uom_m and self.product_uom_id == uom_m) else "pcs",
             }
+            if self.pmk_zk_steel_grade_id:
+                ctx["default_steel_grade_id"] = self.pmk_zk_steel_grade_id.id
+            if self.pmk_zk_rebar_grade_id:
+                ctx["default_rebar_grade_id"] = self.pmk_zk_rebar_grade_id.id
             if parsed.get("mark"):
                 ctx["default_mark"] = parsed["mark"]
             if parsed.get("length"):

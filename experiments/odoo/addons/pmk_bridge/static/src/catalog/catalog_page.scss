@@ -1,0 +1,500 @@
+// Полноэкранный справочник «Номенклатура» в дизайне «Каталога материалов».
+// Самостоятельные скруглённые панели-карточки с зазором gap: 12px на фоне #f4f6f8.
+.o_pmk_catalog_page {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px 14px;
+    height: 100%;
+    min-height: calc(100vh - 96px);
+    background: #f4f6f8;
+
+    &__header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 16px;
+        border: 1px solid #e4e7ec;
+        border-radius: 12px;
+        background: #ffffff;
+        flex: 0 0 auto;
+    }
+
+    &__title {
+        font-size: 16px;
+        font-weight: 600;
+        color: #101828;
+    }
+
+    &__actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    &__body {
+        grid-template-columns: 248px minmax(0, 1fr) !important;
+        gap: 12px !important;
+        height: auto !important;
+        flex: 1 1 auto;
+        min-height: 0;
+        background: transparent;
+    }
+
+    &__sec_toggle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        cursor: pointer;
+        user-select: none;
+        padding: 8px 14px 4px !important;
+        font-weight: 600;
+        color: #475467 !important;
+        &:hover {
+            color: #101828 !important;
+            background: rgba(0, 0, 0, 0.03);
+        }
+    }
+
+    &__seg {
+        display: inline-flex;
+        border: 1px solid #d0d5dd;
+        border-radius: 7px;
+        overflow: hidden;
+        background: #ffffff;
+        button {
+            border: 0;
+            background: transparent;
+            padding: 5px 10px;
+            font-size: 12.5px;
+            color: #475467;
+            cursor: pointer;
+            & + button {
+                border-left: 1px solid #e4e7ec;
+            }
+            &:hover {
+                background: #f9fafb;
+            }
+            &.is-on {
+                background: #101828;
+                color: #ffffff;
+                font-weight: 500;
+            }
+        }
+    }
+
+    .o_pmk_catalog__tree {
+        padding: 10px 0;
+        background: #ffffff !important;
+        border: 1px solid #e4e7ec !important;
+        border-radius: 12px !important;
+    }
+
+    .o_pmk_catalog__main {
+        padding: 14px 18px 8px;
+        background: #ffffff !important;
+        border: 1px solid #e4e7ec !important;
+        border-radius: 12px !important;
+    }
+
+    .o_pmk_catalog__q {
+        height: 34px;
+        padding: 0 12px;
+        border: 1px solid #d0d5dd;
+        border-radius: 8px;
+        background: #ffffff;
+        &:focus {
+            border-color: #101828;
+            outline: none;
+        }
+    }
+
+    &__exp_cell {
+        width: 28px;
+        padding: 4px 2px 4px 8px !important;
+        vertical-align: middle;
+    }
+
+    &__exp_btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 20px;
+        height: 20px;
+        border: 0;
+        border-radius: 4px;
+        background: transparent;
+        color: #98a2b3;
+        font-size: 10px;
+        cursor: pointer;
+        &:hover {
+            background: rgba(16, 24, 40, 0.06);
+            color: #101828;
+        }
+    }
+
+    &__name {
+        color: #101828;
+        text-decoration: none;
+        &:hover {
+            color: #1d4ed8;
+            text-decoration: underline;
+        }
+    }
+
+    &__row:hover td {
+        background: rgba(16, 24, 40, 0.03);
+    }
+
+    &__row.is-expanded td {
+        background: #f8fafc;
+        border-bottom-color: transparent;
+    }
+
+    &__subrow > td {
+        padding: 0 12px 10px 36px !important;
+        background: #f8fafc;
+        border-top: 0 !important;
+    }
+
+    &__subbox {
+        background: #ffffff;
+        border: 1px solid #e4e7ec;
+        border-radius: 8px;
+        padding: 6px 10px;
+    }
+
+    &__subempty {
+        color: #98a2b3;
+        font-size: 12.5px;
+        padding: 4px 2px;
+    }
+
+    &__subtable {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12.5px;
+        tr + tr td {
+            border-top: 1px solid #f2f4f7;
+        }
+        td {
+            padding: 5px 8px;
+            vertical-align: middle;
+        }
+        .sub-fmt {
+            font-weight: 600;
+            color: #101828;
+            white-space: nowrap;
+            width: 132px;
+        }
+        .sub-grade {
+            white-space: nowrap;
+            width: 86px;
+        }
+        .sub-grade-pill {
+            display: inline-block;
+            padding: 1px 7px;
+            border-radius: 5px;
+            background: #f2f4f7;
+            color: #344054;
+            font-size: 11.5px;
+            font-weight: 500;
+        }
+        .sub-grade-empty {
+            color: #cbd5e1;
+        }
+        .sub-price {
+            white-space: nowrap;
+            color: #101828;
+            width: 220px;
+        }
+        .sub-sqm {
+            color: #667085;
+            font-size: 11.5px;
+            margin-left: 4px;
+        }
+        .sub-sup {
+            color: #475467;
+        }
+        .sub-date {
+            color: #98a2b3;
+            white-space: nowrap;
+            text-align: right;
+            width: 82px;
+        }
+    }
+
+    &__cert-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        min-width: 38px;
+        height: 20px;
+        margin-left: 8px;
+        padding: 0 6px;
+        border: 1px solid #d0d5dd;
+        border-radius: 999px;
+        background: #f8fafc;
+        color: #344054;
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+        vertical-align: middle;
+
+        .cert-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #16a34a;
+            flex-shrink: 0;
+        }
+
+        &:hover {
+            background: #eef2f6;
+            border-color: #98a2b3;
+        }
+
+        &.is-empty {
+            border-color: transparent;
+            background: transparent;
+            cursor: default;
+
+            .cert-dot {
+                background: #cbd5e1;
+            }
+
+            &:hover {
+                background: transparent;
+                border-color: transparent;
+            }
+        }
+    }
+
+    &__subcerts {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px dashed #e4e7ec;
+
+        .subcerts-label {
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #475467;
+            i { color: #16a34a; }
+        }
+
+        .subcert-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            border: 1px solid #d0d5dd;
+            border-radius: 6px;
+            background: #ffffff;
+            color: #344054;
+            font-size: 11.5px;
+            cursor: pointer;
+
+            &:hover {
+                background: #f2f4f7;
+                border-color: #98a2b3;
+            }
+        }
+    }
+}
+
+@media screen {
+    body.o_nexus_dark .o_pmk_catalog_page {
+        background: #16181d;
+        color: #e5e7eb;
+
+        .o_pmk_catalog_page__header {
+            background: #1e2128;
+            border-color: #2c313c;
+        }
+
+        .o_pmk_catalog_page__title {
+            color: #f3f4f6;
+        }
+
+        .o_pmk_catalog_page__sec_toggle {
+            color: #9ca3af !important;
+
+            &:hover {
+                color: #f3f4f6 !important;
+                background: rgba(255, 255, 255, 0.04);
+            }
+        }
+
+        .o_pmk_catalog_page__seg {
+            background: #171a21;
+            border-color: #3d414a;
+
+            button {
+                color: #9ca3af;
+
+                & + button {
+                    border-left-color: #2c313c;
+                }
+
+                &:hover {
+                    background: rgba(255, 255, 255, 0.06);
+                    color: #f3f4f6;
+                }
+
+                &.is-on {
+                    background: #2e3340;
+                    color: #ffffff;
+                }
+            }
+        }
+
+        .o_pmk_catalog__tree,
+        .o_pmk_catalog__main {
+            background: #1e2128 !important;
+            border-color: #2c313c !important;
+            color: #e5e7eb;
+        }
+
+        .o_pmk_catalog__tree {
+            a, button, span, div {
+                color: inherit;
+            }
+            .is-active, .active {
+                background: #2b303b !important;
+                color: #ffffff !important;
+            }
+        }
+
+        .o_pmk_catalog__q {
+            background: #16181d;
+            border-color: #3d414a;
+            color: #e5e7eb;
+
+            &::placeholder {
+                color: #6b7280;
+            }
+
+            &:focus {
+                border-color: #6b7280;
+            }
+        }
+
+        table thead th {
+            background: #222630 !important;
+            color: #9ca3af !important;
+            border-color: #2c313c !important;
+        }
+
+        table tbody td {
+            border-color: #2c313c !important;
+            color: #e5e7eb;
+        }
+
+        .o_pmk_catalog_page__exp_btn {
+            color: #9ca3af;
+
+            &:hover {
+                background: rgba(255, 255, 255, 0.08);
+                color: #f3f4f6;
+            }
+        }
+
+        .o_pmk_catalog_page__name {
+            color: #f3f4f6;
+
+            &:hover {
+                color: #93c5fd;
+            }
+        }
+
+        .o_pmk_catalog_page__row:hover td {
+            background: rgba(255, 255, 255, 0.04);
+        }
+
+        .o_pmk_catalog_page__row.is-expanded td {
+            background: #181b22;
+        }
+
+        .o_pmk_catalog_page__subrow > td {
+            background: #181b22;
+        }
+
+        .o_pmk_catalog_page__subbox {
+            background: #222630;
+            border-color: #2c313c;
+        }
+
+        .o_pmk_catalog_page__subempty {
+            color: #9ca3af;
+        }
+
+        .o_pmk_catalog_page__subtable {
+            tr + tr td {
+                border-top-color: #2c313c;
+            }
+
+            .sub-fmt,
+            .sub-price {
+                color: #f3f4f6;
+            }
+
+            .sub-grade-pill {
+                background: #2b303b;
+                color: #e5e7eb;
+            }
+
+            .sub-grade-empty {
+                color: #6b7280;
+            }
+
+            .sub-sqm,
+            .sub-sup,
+            .sub-date {
+                color: #9ca3af;
+            }
+        }
+
+        .o_pmk_catalog_page__cert-badge {
+            background: #262a34;
+            border-color: #3d414a;
+            color: #e5e7eb;
+
+            &:hover {
+                background: #2e3340;
+                border-color: #4b5563;
+            }
+
+            &.is-empty {
+                background: transparent;
+                border-color: transparent;
+
+                .cert-dot {
+                    background: #4b5563;
+                }
+            }
+        }
+
+        .o_pmk_catalog_page__subcerts {
+            border-top-color: #2c313c;
+
+            .subcerts-label {
+                color: #9ca3af;
+            }
+
+            .subcert-pill {
+                background: #262a34;
+                border-color: #3d414a;
+                color: #e5e7eb;
+
+                &:hover {
+                    background: #2e3340;
+                    border-color: #4b5563;
+                }
+            }
+        }
+    }
+}

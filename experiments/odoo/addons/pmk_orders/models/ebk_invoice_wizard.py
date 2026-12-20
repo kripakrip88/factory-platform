@@ -241,6 +241,8 @@ def _profile_price_per_m(profile, key, fallback_kg, day):
 
 class EbkInvoiceWizard(models.TransientModel):
     _name = "pmk.ebk.invoice.wizard"
+    _inherit = ["pmk.user.coef.mixin"]
+    _pmk_coef_fields = ("coef",)
     _description = "Подбор элементов безопасности кровли (ЭБК) в счёт"
 
     order_id = fields.Many2one("sale.order", "Счёт", required=True, ondelete="cascade")

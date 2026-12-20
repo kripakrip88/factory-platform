@@ -31,6 +31,7 @@ export class PmkCatalogDialog extends Component {
         onPick: Function,
         text: { type: String, optional: true },
         sections: { type: Array, optional: true },
+        showOrderParams: { type: Boolean, optional: true },
     };
 
     setup() {
@@ -39,6 +40,7 @@ export class PmkCatalogDialog extends Component {
         this.state = useState({
             tree: [], section: null, kind: null, query: "", strength_class: "", coating: "", diameter: "",
             priced: false, rows: [], more: false, sel: null, loading: false, busy: false,
+            whips: 1, whip_len: 12, sheets: 1, sheet_fmt: "1500×3000", qty: 1,
         });
         onWillStart(async () => {
             const sections = this.props.sections || null;
@@ -118,6 +120,36 @@ export class PmkCatalogDialog extends Component {
         return row.price.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
+    get selType() {
+        const k = this.state.sel || "";
+        return k.split(":")[0] || "";
+    }
+
+    get whipsTotalMeters() {
+        const w = Number(this.state.whips) || 0;
+        const l = Number(this.state.whip_len) || 0;
+        const total = Math.round(w * l * 100) / 100;
+        return String(total).replace(".", ",");
+    }
+
+    _buildOrderOpts(key) {
+        if (!this.props.showOrderParams) return undefined;
+        const kind = (key || "").split(":")[0];
+        if (kind === "profile") {
+            return {
+                whips: Math.max(1, parseInt(this.state.whips, 10) || 1),
+                whip_len: Math.max(0.5, parseFloat(this.state.whip_len) || 6),
+            };
+        }
+        if (kind === "sheet") {
+            return {
+                sheets: Math.max(1, parseInt(this.state.sheets, 10) || 1),
+                sheet_fmt: this.state.sheet_fmt || "1500×3000",
+            };
+        }
+        return { qty: Math.max(1, parseFloat(this.state.qty) || 1) };
+    }
+
     async pick(key) {
         key = key || this.state.sel;
         if (!key || this.state.busy) {
@@ -125,7 +157,7 @@ export class PmkCatalogDialog extends Component {
         }
         this.state.busy = true;
         try {
-            await this.props.onPick(key);
+            await this.props.onPick(key, this._buildOrderOpts(key));
             this.props.close();
         } finally {
             this.state.busy = false;
@@ -176,6 +208,6 @@ export class PmkCatalogDialog extends Component {
     }
 }
 
-export function openCatalog(env, { text = "", sections = null, onPick }) {
-    env.services.dialog.add(PmkCatalogDialog, { text, sections: sections || undefined, onPick });
+export function openCatalog(env, { text = "", sections = null, showOrderParams = false, onPick }) {
+    env.services.dialog.add(PmkCatalogDialog, { text, sections: sections || undefined, showOrderParams, onPick });
 }

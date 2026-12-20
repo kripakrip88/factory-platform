@@ -35,10 +35,16 @@
         <filter name="pmk_group_prod_type" string="Тип изделия (производство)"
                 context="{'group_by': 'pmk_prod_type'}"/>
       </xpath>
+      <xpath expr="/search" position="inside">
+        <searchpanel>
+          <field name="categ_id" string="Папки" icon="fa-folder-open-o"
+                 hierarchize="1" enable_counters="1" expand="1"/>
+        </searchpanel>
+      </xpath>
     </field>
   </record>
 
-  <!-- Список Номенклатуры: цена продажи для продажных позиций -->
+  <!-- Список Номенклатуры: иконка категории + цена продажи для продажных позиций -->
   <record id="view_product_template_list_pmk_sales_catalog" model="ir.ui.view">
     <field name="name">product.template.list.pmk.sales.catalog</field>
     <field name="model">product.template</field>
@@ -46,9 +52,12 @@
     <field name="priority">105</field>
     <field name="active" eval="True"/>
     <field name="arch" type="xml">
+      <xpath expr="//field[@name='name']" position="before">
+        <field name="pmk_prod_type" string="" widget="pmk_line_icon"
+               class="pmk-line-icon-col" readonly="1"/>
+      </xpath>
       <xpath expr="//field[@name='uom_id']" position="after">
         <field name="pmk_in_sales_catalog" column_invisible="1"/>
-        <field name="pmk_prod_type" string="Тип изделия" optional="show"/>
         <field name="pmk_customer_id" string="Заказчик" optional="show"/>
         <field name="pmk_doc_ref" string="№ РД / чертежа" optional="hide"/>
         <field name="list_price" string="Продажа, ₽" optional="show"
@@ -122,9 +131,9 @@
       </xpath>
     </field>
   </record>
-  <!-- Снимаем фильтр «Товары» по умолчанию у «Номенклатуры», чтобы в общем
-       списке сразу были видны и «Изделия и услуги» (type=service), и сырьё. -->
+  <!-- Снимаем плоскую группировку по умолчанию у «Номенклатуры»: слева теперь
+       настоящее развёрнутое дерево папок (searchpanel), справа чистый список. -->
   <record id="stock.product_template_action_product" model="ir.actions.act_window">
-    <field name="context">{'default_is_storable': True, 'search_default_group_by_categ_id': 1}</field>
+    <field name="context">{'default_is_storable': True}</field>
   </record>
 </odoo>

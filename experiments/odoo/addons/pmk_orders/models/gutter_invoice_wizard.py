@@ -78,6 +78,8 @@ def _fmt_mm(val):
 
 class GutterInvoiceWizard(models.TransientModel):
     _name = "pmk.gutter.invoice.wizard"
+    _inherit = ["pmk.user.coef.mixin"]
+    _pmk_coef_fields = ("buy_coef", "make_coef")
     _description = "Подбор водосточной системы в счёт"
 
     order_id = fields.Many2one("sale.order", "Счёт", required=True, ondelete="cascade")
@@ -195,6 +197,50 @@ class GutterInvoiceWizard(models.TransientModel):
         dia = gd if item_code in GUTTER_CONTOUR_CODES else pd
         return f"{base} Ø{dia}"
 
+    _GUTTER_SKU_PREFIX = {
+        "elbow_corr_45": "GUT-GK",
+        "elbow_corr_90": "GUT-GK90",
+        "outlet_corr": "GUT-GO",
+        "funnel_univ": "GUT-VR",
+        "funnel_round": "GUT-VRZ",
+        "collar": "GUT-VT",
+        "endcap": "GUT-ZG",
+        "gutter_angle": "GUT-UG",
+        "elbow_roll_45": "GUT-KR45",
+        "elbow_roll_90": "GUT-KR90",
+        "outlet_roll": "GUT-OR",
+    }
+
+    def _live_supplier_price(self, item_code, dia, is_ral):
+        """Актуальная закупочная цена из «Цен поставщиков» (product.supplierinfo) по SKU типовой водосточки."""
+        prefix = self._GUTTER_SKU_PREFIX.get(item_code)
+        if not prefix:
+            return 0.0
+        sku = "%s-%d-%s" % (prefix, int(dia or 150), "RAL" if is_ral else "ZN")
+        day = self._order_day()
+        cache = self.env.cr.cache.setdefault("_pmk_gutter_si_cache", {})
+        if day not in cache:
+            # Одним запросом загружаем актуальные цены всех карточек GUT-% (быстро, без N+1)
+            SI = self.env["product.supplierinfo"].sudo()
+            rows = SI.search(
+                [("product_tmpl_id.default_code", "=like", "GUT-%"), ("price", ">", 0)],
+                order="date_start desc, id desc",
+            )
+            by_sku = {}
+            for r in rows:
+                code = r.product_tmpl_id.default_code
+                if not code:
+                    continue
+                active = (not r.date_start or r.date_start <= day) and (not r.date_end or r.date_end >= day)
+                price = float(r.price) * (1.0 - float(r.discount or 0.0) / 100.0)
+                if active and code not in by_sku:
+                    by_sku[code] = price
+                elif (code + ":fallback") not in by_sku:
+                    by_sku[code + ":fallback"] = price
+            cache[day] = by_sku
+        by_sku = cache[day]
+        return float(by_sku.get(sku) or by_sku.get(sku + ":fallback") or 0.0)
+
     def _calc_line_economics(self, item_code, source_mode, blank_w, blank_l, rates=None):
         """Вернуть (cost_unit, price_unit) для 1 шт позиции."""
         s, thin_sqm, holder_sqm = rates or self._get_rates()
@@ -202,8 +248,8 @@ class GutterInvoiceWizard(models.TransientModel):
         sline = s._find_line(item_code, dia)
         is_ral = self._is_ral_coating()
 
-        dealer_price = 0.0
-        if sline:
+        dealer_price = self._live_supplier_price(item_code, dia, is_ral)
+        if not dealer_price and sline:
             dealer_price = (sline.buy_price_ral if is_ral else sline.buy_price_zinc) or sline.buy_price_zinc or 0.0
 
         if source_mode == "buy":

@@ -27,6 +27,8 @@ product.template и product.supplierinfo, поэтому живут в мост�
 калькулятор работает как раньше.
 """
 
+import re
+
 from odoo import api, fields, models
 from markupsafe import Markup
 
@@ -68,6 +70,101 @@ class SupplierInfoBarLength(models.Model):
         "Длина хлыста, мм", digits=(10, 1), aggregator=None,
         help="Как поставщик продаёт эту позицию. Пусто — в прайсе длины не "
              "было (лист, метизы, мотки).")
+    pmk_grade_id = fields.Many2one(
+        "pmk.metal.grade", "Марка стали", index=True,
+        help="Нормализованная марка стали из строки прайса или счёта поставщика.")
+
+    # Правила нормализации марки стали из произвольного текста поставщика (порядок важен:
+    # более специфичные марки раньше общих «Ст3» / «Ст20»).
+    _PMK_GRADE_RULES = (
+        ("09Г2С", r"(?<![0-9а-яa-z])09\s*[гg]\s*2\s*[сc](?:[-–]\d+)?(?![0-9а-яa-z])"),
+        ("10ХСНД", r"(?<![0-9а-яa-z])10\s*[хx]\s*[сc]\s*[нh]\s*[дd](?:[-–]\d+)?(?![0-9а-яa-z])"),
+        ("15ХСНД", r"(?<![0-9а-яa-z])15\s*[хx]\s*[сc]\s*[нh]\s*[дd](?:[-–]\d+)?(?![0-9а-яa-z])"),
+        ("17Г1С", r"(?<![0-9а-яa-z])17\s*[гg]\s*1\s*[сc](?:[-–]\d+)?(?![0-9а-яa-z])"),
+        ("25Г2С", r"(?<![0-9а-яa-z])25\s*[гg]\s*2\s*[сc](?![0-9а-яa-z])"),
+        ("А500С", r"(?<![0-9а-яa-z])[аa]\s*500\s*[сc]?(?![0-9а-яa-z])"),
+        ("А400", r"(?<![0-9а-яa-z])[аa]\s*(?:400|iii|3)(?![0-9а-яa-z])"),
+        ("А240", r"(?<![0-9а-яa-z])[аa]\s*(?:240|i)(?![0-9а-яa-z])"),
+        ("С355", r"(?<![0-9а-яa-z])[сc]\s*355(?![0-9а-яa-z])"),
+        ("С345", r"(?<![0-9а-яa-z])[сc]\s*345(?![0-9а-яa-z])"),
+        ("С255", r"(?<![0-9а-яa-z])[сc]\s*255(?![0-9а-яa-z])"),
+        ("С245", r"(?<![0-9а-яa-z])[сc]\s*245(?![0-9а-яa-z])"),
+        ("40Х", r"(?<![0-9а-яa-z])40\s*[хx](?![0-9а-яa-z])"),
+        ("08пс", r"(?<![0-9а-яa-z])08\s*пс(?![0-9а-яa-z])"),
+        ("08кп", r"(?<![0-9а-яa-z])08\s*кп(?![0-9а-яa-z])"),
+        ("Ст45", r"(?<![0-9а-яa-z])ст\.?\s*45(?![0-9а-яa-z])"),
+        ("Ст20", r"(?<![0-9а-яa-z])ст\.?\s*(?:10[-–/])?20(?![0-9а-яa-z])"),
+        ("Ст3сп", r"(?<![0-9а-яa-z])ст\.?\s*3\s*(?:сп\s*[/\\]\s*пс|пс\s*[/\\]\s*сп|сп)(?:[-–]\d)?(?![0-9а-яa-z])"),
+        ("Ст3пс", r"(?<![0-9а-яa-z])ст\.?\s*3\s*пс(?:[-–]\d)?(?![0-9а-яa-z])"),
+        ("Ст3сп", r"(?<![0-9а-яa-z])ст\.?\s*3(?:\s*кп)?(?:[-–]\d)?(?![0-9а-яa-z])"),
+        ("Ст2пс", r"(?<![0-9а-яa-z])ст\.?\s*[12]\s*(?:пс|кп|сп)(?![0-9а-яa-z])"),
+    )
+
+    @api.model
+    def _pmk_parse_grade_name(self, text):
+        if not text:
+            return ""
+        # Нормализуем кириллическую/латинскую "О" перед цифрами ("О9Г2С-12" → "09г2с-12", "О8пс" → "08пс")
+        low = re.sub(r"[оo](?=\d)", "0", str(text).lower())
+        for canonical, pattern in self._PMK_GRADE_RULES:
+            if re.search(pattern, low):
+                return canonical
+        return ""
+
+    _PMK_GRADE_STANDARDS = {
+        "Ст2пс": "ГОСТ 380-2005",
+        "Ст45": "ГОСТ 1050-2013",
+        "25Г2С": "ГОСТ 34028-2016",
+        "А240": "ГОСТ 34028-2016",
+        "С245": "ГОСТ 27772-2021",
+        "С255": "ГОСТ 27772-2021",
+        "С345": "ГОСТ 27772-2021",
+        "С355": "ГОСТ 27772-2021",
+    }
+
+    @api.model
+    def _pmk_detect_grade(self, text, cache=None):
+        canonical = self._pmk_parse_grade_name(text)
+        if not canonical:
+            return False
+        if cache is not None and canonical in cache:
+            return cache[canonical]
+        Grade = self.env["pmk.metal.grade"].sudo()
+        rec = Grade.search([("name", "=", canonical)], limit=1)
+        if not rec:
+            rec = Grade.create({
+                "name": canonical,
+                "standard": self._PMK_GRADE_STANDARDS.get(canonical, "ГОСТ"),
+            })
+        if cache is not None:
+            cache[canonical] = rec.id
+        return rec.id
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        cache = {}
+        for vals in vals_list:
+            if not vals.get("pmk_grade_id") and vals.get("product_name"):
+                gid = self._pmk_detect_grade(vals["product_name"], cache=cache)
+                if gid:
+                    vals["pmk_grade_id"] = gid
+        return super().create(vals_list)
+
+    @api.model
+    def pmk_backfill_grades(self):
+        """Разово проставляет pmk_grade_id по product_name для существующих цен."""
+        recs = self.sudo().search([("pmk_grade_id", "=", False), ("product_name", "!=", False)])
+        cache = {}
+        by_grade = {}
+        for r in recs:
+            gid = self._pmk_detect_grade(r.product_name, cache=cache)
+            if gid:
+                by_grade.setdefault(gid, []).append(r.id)
+        updated = 0
+        for gid, ids in by_grade.items():
+            self.sudo().browse(ids).write({"pmk_grade_id": gid})
+            updated += len(ids)
+        return {"scanned": len(recs), "updated": updated, "grades": len(by_grade)}
 
 
 class ResPartnerSupplierRank(models.Model):
@@ -1210,14 +1307,15 @@ class MetalSpecLineCost(models.Model):
                 line.price_state = "no_mass"
                 continue
 
+            if line.pmk_manual_price_ton > 0 and line.calc_mode in ("linear", "sheet"):
+                # Ручная цена за тонну перекрывает прайс (если стереть в 0 — вернётся прайс).
+                line.price_state = "manual"
+                line.price_ton = line.pmk_manual_price_ton
+                line.price_kg = line.pmk_manual_price_ton / KG_IN_TON
+                line.price_unit = line.price_kg * mass_unit
+                continue
+
             if not seller:
-                if line.pmk_manual_price_ton > 0 and line.calc_mode in ("linear", "sheet"):
-                    # №314: вписанная цена за тонну → кг → единица учёта (метр, м²).
-                    line.price_state = "manual"
-                    line.price_ton = line.pmk_manual_price_ton
-                    line.price_kg = line.pmk_manual_price_ton / KG_IN_TON
-                    line.price_unit = line.price_kg * mass_unit
-                    continue
                 line.price_state = "no_price"
                 continue
 

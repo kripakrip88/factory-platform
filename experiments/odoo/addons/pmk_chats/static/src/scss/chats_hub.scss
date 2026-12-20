@@ -1,14 +1,23 @@
 // Единое 3-колоночное окно мессенджеров (в стиле Почты ПМК, светлая + тёмная тема)
+.o_action:has(> .pmk-ch) {
+  height: 100%;
+  min-height: 0;
+}
+
 .pmk-ch {
   display: grid;
   grid-template-columns: 310px 1fr 290px;
-  height: calc(100vh - 104px);
-  min-height: 520px;
+  height: 100%;
+  min-height: 420px;
   gap: 12px;
   padding: 8px 16px 14px;
   background: var(--pmk-bg, #f3f3f3);
   color: var(--pmk-text-strong, #16171b);
   overflow: hidden;
+
+  &--crm-collapsed {
+    grid-template-columns: 310px 1fr;
+  }
 }
 
 .pmk-ch__list,
@@ -104,16 +113,25 @@
   color: var(--pmk-text-muted, #5c6370);
   font-size: 11.5px;
   font-weight: 500;
-  padding: 3px 6px;
+  padding: 3px 7px;
   border-radius: 6px;
   cursor: pointer;
 
+  &:hover {
+    background: #f1f5f9;
+  }
+
   &.is-active {
-    background: rgba(132, 169, 31, 0.16);
-    border-color: rgba(118, 142, 0, 0.35);
-    color: #3f5200;
+    background: #e2e8f0;
+    border-color: #cbd5e1;
+    color: #0f172a;
     font-weight: 600;
   }
+
+  &--tg   { color: #2aabee; &.is-active { color: #0284c7; } }
+  &--wa   { color: #22c55e; &.is-active { color: #16a34a; } }
+  &--max  { color: #7c3aed; &.is-active { color: #6d28d9; } }
+  &--mail { color: #2563eb; &.is-active { color: #1d4ed8; } }
 }
 
 .pmk-ch__threads {
@@ -144,7 +162,7 @@
   }
 
   &.is-active {
-    background: rgba(132, 169, 31, 0.14);
+    background: #eef2f6;
   }
 }
 
@@ -269,8 +287,10 @@
   font-weight: 700;
   min-width: 18px;
   height: 18px;
-  padding: 0 5px;
-  border-radius: 9px;
+  padding: 0 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -358,11 +378,11 @@
 }
 
 .pmk-ch__bubble {
-  max-width: 72%;
+  max-width: 82%;
   padding: 8px 12px;
   border-radius: 12px;
   font-size: 13px;
-  line-height: 1.4;
+  line-height: 1.42;
   background: var(--pmk-surface, #ffffff);
   border: 1px solid var(--pmk-border-subtle, #e4e7ec);
   white-space: pre-wrap;
@@ -370,22 +390,60 @@
 }
 
 .pmk-ch__msg--out .pmk-ch__bubble {
-  background: rgba(132, 169, 31, 0.14);
-  border-color: rgba(118, 142, 0, 0.28);
+  background: #f1f5f9;
+  border-color: #e2e8f0;
 }
 
-.pmk-ch__msg-time {
+.pmk-ch__bubble-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.pmk-ch__bubble-av {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #e2e8f0;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .pmk-ch__msg-av-init {
+    font-size: 8.5px;
+  }
+}
+
+.pmk-ch__bubble-author {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #475569;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 220px;
+}
+
+.pmk-ch__bubble-time {
+  margin-left: auto;
   font-size: 10.5px;
-  color: var(--pmk-text-muted, #8a919e);
-  text-align: right;
-  margin-top: 3px;
+  color: var(--pmk-text-muted, #94a3b8);
+  white-space: nowrap;
+  padding-left: 8px;
 }
 
 .pmk-ch__atts {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: 6px;
+  margin-top: 7px;
 }
 
 .pmk-ch__att-img img {
@@ -437,41 +495,47 @@
 
 .pmk-ch__composer-row {
   display: flex;
-  align-items: flex-end;
-  gap: 8px;
+  align-items: center;
+  gap: 7px;
 }
 
 .pmk-ch__input {
   flex: 1 1 auto;
   border: 1px solid var(--pmk-border, #dce1e7);
-  border-radius: 10px;
-  padding: 7px 11px;
+  border-radius: 8px;
+  padding: 5px 10px;
   font-size: 13px;
+  line-height: 1.35;
   resize: none;
   background: var(--pmk-surface-hover, #f7f8fa);
   color: inherit;
   outline: none;
-  min-height: 36px;
-  max-height: 110px;
+  min-height: 30px;
+  max-height: 100px;
 
   &:focus {
-    border-color: #768e00;
+    border-color: #94a3b8;
     background: var(--pmk-surface, #ffffff);
   }
 }
 
 .pmk-ch__send-btn {
-  width: 36px;
-  height: 36px;
-  border: 0;
-  border-radius: 10px;
-  background: #16171b;
-  color: #ffffff;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--pmk-border, #dce1e7);
+  border-radius: 8px;
+  background: var(--pmk-surface-hover, #f1f5f9);
+  color: #334155;
   cursor: pointer;
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
 
   &:hover {
-    opacity: 0.9;
+    background: #e2e8f0;
+    color: #0f172a;
   }
 }
 
@@ -810,19 +874,28 @@ body.o_nexus_dark .pmk-ch {
   }
 
   .pmk-ch__msg--out .pmk-ch__bubble {
-    background: rgba(212, 229, 122, 0.14);
-    border-color: rgba(212, 229, 122, 0.3);
+    background: #2c3038;
+    border-color: #3d414a;
+  }
+
+  .pmk-ch__bubble-author {
+    color: #94a3b8;
   }
 
   .pmk-ch__pill.is-active {
-    background: rgba(212, 229, 122, 0.16);
-    border-color: rgba(212, 229, 122, 0.4);
-    color: #d4e57a;
+    background: #333842;
+    border-color: #4b5262;
+    color: #f1f5f9;
+  }
+
+  .pmk-ch__thread.is-active {
+    background: #2c313b;
   }
 
   .pmk-ch__send-btn {
-    background: #d4e57a;
-    color: #16171b;
+    background: #2c313b;
+    border-color: #3d414a;
+    color: #e4e1da;
   }
 
   .pmk-ch__badge--telegram { color: #38bdf8; }
@@ -860,5 +933,299 @@ body.o_nexus_dark .pmk-ch {
   .pmk-ch__guide-body code {
     background: #1e2127;
     color: #d4e57a;
+  }
+}
+
+/* Компактная шапка списка чатов и иконки каналов */
+.pmk-ch__search-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 7px;
+
+  .pmk-ch__search {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-bottom: 0;
+  }
+}
+
+.pmk-ch__pill--icon {
+  padding: 4px 7px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+}
+
+/* Модальный backdrop (по центру всего экрана поверх всех колонок) */
+.pmk-ch__modal-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 1060;
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+/* Модальный предпросмотр PDF / изображений */
+.pmk-ch__preview-modal {
+  width: 92vw;
+  max-width: 1080px;
+  height: 88vh;
+  background: var(--pmk-surface, #ffffff);
+  border-radius: 14px;
+  border: 1px solid var(--pmk-border, #e2e8f0);
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.35);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.pmk-ch__preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--pmk-border-subtle, #e2e8f0);
+}
+
+.pmk-ch__preview-title {
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pmk-ch__preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.pmk-ch__preview-body {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f8fafc;
+  overflow: auto;
+  padding: 12px;
+}
+
+.pmk-ch__preview-pdf {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.pmk-ch__preview-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.12);
+}
+
+.pmk-ch__preview-other {
+  text-align: center;
+  padding: 32px;
+}
+
+/* Кнопка «+» новый чат в шапке поиска */
+.pmk-ch__new-btn {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border: 0;
+  border-radius: 8px;
+  background: #16171b;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 13px;
+
+  &:hover {
+    background: #2f333c;
+  }
+}
+
+/* Кликабельная плашка автора пересланного сообщения */
+.pmk-ch__fwd-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  margin-bottom: 6px;
+  border-radius: 7px;
+  background: rgba(37, 99, 235, 0.08);
+  border-left: 2.5px solid #2563eb;
+  font-size: 11.5px;
+  cursor: pointer;
+  max-width: 100%;
+
+  &:hover {
+    background: rgba(37, 99, 235, 0.15);
+  }
+}
+
+.pmk-ch__fwd-ico {
+  color: #2563eb;
+  font-size: 10px;
+}
+
+.pmk-ch__fwd-lbl {
+  color: #64748b;
+}
+
+.pmk-ch__fwd-av {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  border-radius: 50%;
+  overflow: hidden;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .pmk-ch__msg-av-init {
+    font-size: 7.5px;
+  }
+}
+
+.pmk-ch__fwd-name {
+  font-weight: 600;
+  color: #1e293b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pmk-ch__fwd-phone {
+  color: #64748b;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* Модалка «Новый чат» и карточка отправителя */
+.pmk-ch__newchat-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+
+  .pmk-ch__search {
+    flex: 1 1 auto;
+    margin-bottom: 0;
+  }
+}
+
+.pmk-ch__newchat-partner {
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 13px;
+}
+
+.pmk-ch__newchat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pmk-ch__newchat-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+
+  &.is-found {
+    border-color: #cbd5e1;
+  }
+
+  &.is-not_found,
+  &.is-offline {
+    opacity: 0.72;
+  }
+}
+
+/* Обёртка ленты сообщений + плавающая кнопка «Опуститься вниз» */
+.pmk-ch__messages-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pmk-ch__scroll-down {
+  position: absolute;
+  right: 18px;
+  bottom: 14px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 5;
+
+  &:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+  }
+}
+
+.pmk-ch__modal--sm {
+  max-width: 420px;
+}
+
+.pmk-ch__sender-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.pmk-ch__sender-av {
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .pmk-ch__msg-av-init {
+    font-size: 18px;
   }
 }

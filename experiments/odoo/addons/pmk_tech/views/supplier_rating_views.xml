@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <!-- Рейтинг поставщика (5 критериев) и канал связи в карточке поставщика -->
+  <record id="view_partner_form_pmk_supplier_rating" model="ir.ui.view">
+    <field name="name">res.partner.form.pmk.supplier.rating</field>
+    <field name="model">res.partner</field>
+    <field name="inherit_id" ref="base.view_partner_form"/>
+    <field name="priority">120</field>
+    <field name="active" eval="True"/>
+    <field name="arch" type="xml">
+      <xpath expr="//page[@name='sales_purchases']//group[@name='purchase']" position="after">
+        <group string="Рейтинг поставщика" name="pmk_supplier_rating_group">
+          <field name="pmk_supplier_rating_label" string="Итоговый рейтинг" widget="badge"
+                 decoration-success="pmk_supplier_rating &gt;= 4.2"
+                 decoration-warning="pmk_supplier_rating &gt;= 3.0 and pmk_supplier_rating &lt; 4.2"
+                 decoration-danger="pmk_supplier_rating &gt; 0 and pmk_supplier_rating &lt; 3.0"/>
+          <field name="pmk_supplier_rating" invisible="1"/>
+          <field name="pmk_warehouse_type" widget="radio" options="{'horizontal': true}"/>
+          <field name="pmk_distance_score" widget="radio" options="{'horizontal': true}"/>
+          <field name="pmk_loading_score" widget="radio" options="{'horizontal': true}"/>
+          <field name="pmk_deferral_days"/>
+          <field name="pmk_loyalty_score" widget="radio" options="{'horizontal': true}"/>
+          <field name="pmk_preferred_channel"/>
+        </group>
+      </xpath>
+    </field>
+  </record>
+
+  <!-- Единый «Реестр поставщиков» (pmk_purchase): добавляем рейтинг, канал и 5 критериев -->
+  <record id="view_price_supplier_list_pmk_rating" model="ir.ui.view">
+    <field name="name">res.partner.list.pmk.price.rating</field>
+    <field name="model">res.partner</field>
+    <field name="inherit_id" ref="pmk_purchase.view_price_supplier_list"/>
+    <field name="priority">100</field>
+    <field name="active" eval="True"/>
+    <field name="arch" type="xml">
+      <xpath expr="//field[@name='name']" position="after">
+        <field name="pmk_supplier_rating" column_invisible="1"/>
+        <field name="pmk_supplier_rating_label" string="Оценка ★" widget="badge" readonly="1" width="84px"
+               optional="show"
+               decoration-success="pmk_supplier_rating &gt;= 4.2"
+               decoration-warning="pmk_supplier_rating &gt;= 3.0 and pmk_supplier_rating &lt; 4.2"
+               decoration-danger="pmk_supplier_rating &gt; 0 and pmk_supplier_rating &lt; 3.0"/>
+      </xpath>
+      <xpath expr="//field[@name='pmk_supply_ids']" position="after">
+        <field name="pmk_preferred_channel" string="Канал" width="90px" optional="show"/>
+        <field name="pmk_warehouse_type" string="Склад" width="95px" optional="hide"/>
+        <field name="pmk_distance_score" string="Отдалённость" width="100px" optional="hide"/>
+        <field name="pmk_loading_score" string="Погрузка" width="85px" optional="hide"/>
+        <field name="pmk_deferral_days" string="Отсрочка, дн." width="95px" optional="hide"/>
+        <field name="pmk_loyalty_score" string="Лояльность" width="95px" optional="hide"/>
+      </xpath>
+    </field>
+  </record>
+</odoo>

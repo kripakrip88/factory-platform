@@ -6,9 +6,8 @@
       <span class="o_pmk_ai__btn_host" t-ref="btnHost">
         <button type="button" class="o_pmk_ai__btn" t-att-class="{ 'o_pmk_ai__btn--on': state.open }"
                 title="Ассистент" aria-label="Ассистент" t-on-click="toggle">
-          <span class="o_pmk_ai__star" aria-hidden="true">✦</span>
           <span class="o_pmk_ai__lbl">Ассистент</span>
-          <span class="o_pmk_ai__chev" aria-hidden="true" t-esc="state.open ? '▴' : '▾'"/>
+          <span class="o_pmk_ai__star" aria-hidden="true">✦</span>
         </button>
       </span>
       <div class="o_pmk_ai__slot" t-ref="panHost"

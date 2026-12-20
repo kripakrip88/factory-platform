@@ -305,4 +305,10 @@
       </xpath>
     </field>
   </record>
+
+  <record id="action_orders_gantt" model="ir.actions.client">
+    <field name="name">Заказы в работе — Гант</field>
+    <field name="tag">pmk_orders.orders_gantt</field>
+    <field name="path">orders-gantt</field>
+  </record>
 </odoo>

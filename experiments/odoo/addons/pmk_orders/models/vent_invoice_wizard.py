@@ -157,6 +157,8 @@ def _vent_invoice_name(width, length, sves, sheet, coating):
 
 class VentInvoiceWizard(models.TransientModel):
     _name = "pmk.vent.invoice.wizard"
+    _inherit = ["pmk.user.coef.mixin"]
+    _pmk_coef_fields = ("markup_coef",)
     _description = "Подбор зонтов вентиляционных в счёт"
 
     order_id = fields.Many2one("sale.order", "Счёт", required=True, ondelete="cascade")
@@ -174,7 +176,13 @@ class VentInvoiceWizard(models.TransientModel):
         domain=[("sheet_type", "=", "Оцинкованный")],
         default=lambda self: self._default_sheet(),
     )
-    coating_id = fields.Many2one("pmk.dobor.coating", "Цвет / покрытие")
+    @api.model
+    def _default_coating_id(self):
+        Coating = self.env["pmk.dobor.coating"]
+        zinc = Coating.search([("name", "ilike", "Цинк")], limit=1)
+        return zinc.id if zinc else Coating.search([], order="id asc", limit=1).id
+
+    coating_id = fields.Many2one("pmk.dobor.coating", "Цвет / покрытие", default=_default_coating_id)
     show_all_colors = fields.Boolean(
         "Все цвета", default=False,
         help="Выкл. — только избранные цвета; Вкл. — весь справочник RAL.",
@@ -363,6 +371,10 @@ class VentInvoiceWizard(models.TransientModel):
 
     def _save_lines(self):
         self.ensure_one()
+        if not self.coating_id:
+            raise UserError(_(
+                "Выберите покрытие (цвет RAL или Цинк) — зонты без покрытия в счёт не добавляются."
+            ))
         tmpl = self.env.ref("pmk_orders.product_vent_typical", raise_if_not_found=False)
         product = tmpl.product_variant_id if tmpl else self.env["sale.order"]._pmk_extra_service_product()
 
@@ -612,6 +624,11 @@ class SaleOrderLineVentPicker(models.Model):
             return None
         sheet = self.env["pmk.metal.sheet"].browse(vals["sheet_id"]) if vals.get("sheet_id") else False
         coating = self.env["pmk.dobor.coating"].browse(vals["coating_id"]) if vals.get("coating_id") else False
+        if not coating:
+            raise UserError(_(
+                "Укажите покрытие для вентзонта (например, «цинк» или «рал8017») — "
+                "зонты без покрытия в счёт не добавляются."
+            ))
         return {
             "name": _vent_invoice_name(a, b, sves, sheet, coating),
             "qty": vals.get("qty"),
@@ -686,11 +703,23 @@ class SaleOrderLineVentPicker(models.Model):
                 "default_qty": max(1, int(round(self.product_uom_qty or 1))),
                 "default_price_unit": self.price_unit or 0.0,
             }
+            vent_line = getattr(self, "pmk_vent_line_id", False)
+            if vent_line:
+                if vent_line.width:
+                    ctx["default_width"] = int(vent_line.width)
+                if vent_line.length:
+                    ctx["default_length"] = int(vent_line.length)
+                if vent_line.sves:
+                    ctx["default_sves"] = int(vent_line.sves)
+                if vent_line.sheet_id:
+                    ctx["default_sheet_id"] = vent_line.sheet_id.id
+                if vent_line.coating_id:
+                    ctx["default_coating_id"] = vent_line.coating_id.id
             if self.name:
                 vals, err = _parse_vent_text(self.env, self.name)
                 if not err and vals:
                     for key in ("width", "length", "sves", "sheet_id", "coating_id"):
-                        if vals.get(key):
+                        if vals.get(key) and ("default_" + key) not in ctx:
                             ctx["default_" + key] = vals[key]
             return {
                 "type": "ir.actions.act_window",

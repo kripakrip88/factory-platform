@@ -88,7 +88,40 @@
         </section>
       </div>
       <t t-set-slot="footer">
-        <button class="btn btn-primary" t-on-click="() => this.pick()" t-att-disabled="!state.sel or state.busy">Выбрать</button>
+        <t t-if="props.showOrderParams and state.sel">
+          <div class="d-flex align-items-center gap-2 me-auto flex-wrap" style="font-size:12.5px;">
+            <t t-if="selType === 'profile'">
+              <span class="text-muted">Хлыстов:</span>
+              <input type="number" min="1" step="1" class="o_input" style="width:60px;height:28px;text-align:center;"
+                     t-model.number="state.whips"/>
+              <span class="text-muted">× длина:</span>
+              <select class="o_input" style="width:82px;height:28px;" t-model.number="state.whip_len">
+                <option value="6">6 м</option>
+                <option value="11.7">11,7 м</option>
+                <option value="12">12 м</option>
+              </select>
+              <span class="fw-semibold">= <t t-esc="whipsTotalMeters"/> м</span>
+            </t>
+            <t t-elif="selType === 'sheet'">
+              <span class="text-muted">Листов:</span>
+              <input type="number" min="1" step="1" class="o_input" style="width:60px;height:28px;text-align:center;"
+                     t-model.number="state.sheets"/>
+              <span class="text-muted">формат:</span>
+              <select class="o_input" style="width:118px;height:28px;" t-model="state.sheet_fmt">
+                <option value="1250×2500">1250×2500</option>
+                <option value="1500×3000">1500×3000</option>
+                <option value="1500×6000">1500×6000</option>
+              </select>
+            </t>
+            <t t-else="">
+              <span class="text-muted">Количество:</span>
+              <input type="number" min="1" step="1" class="o_input" style="width:74px;height:28px;text-align:center;"
+                     t-model.number="state.qty"/>
+              <span class="text-muted">шт</span>
+            </t>
+          </div>
+        </t>
+        <button class="btn btn-primary" t-on-click="() => this.pick()" t-att-disabled="!state.sel or state.busy">Добавить в заявку</button>
         <button class="btn btn-secondary" t-on-click="createPending">Нет в справочнике — завести</button>
         <button class="btn btn-link" t-on-click="props.close">Отмена</button>
       </t>
@@ -117,6 +150,15 @@
       <t t-elif="icon === 'washer'"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2.2"/></t>
       <t t-elif="icon === 'screw'"><path d="M4.5 3.5h7M8 3.5v10M6.5 6l3 1M6.5 8.5l3 1M6.5 11l3 1"/></t>
       <t t-elif="icon === 'anchor'"><path d="M8 2.5v11M6 4.5h4M5.5 13.5l2.5-3 2.5 3"/></t>
+      <t t-elif="icon === 'gutter'"><path d="M3 4.5h10v2.5a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V4.5zM8 10v3.5"/></t>
+      <t t-elif="icon === 'dobor'"><path d="M3 12.5L6.5 4h5L13 8.5H8.5"/></t>
+      <t t-elif="icon === 'fence'"><path d="M3 3v10M8 3v10M13 3v10M2.5 5.5h11M2.5 10.5h11"/></t>
+      <t t-elif="icon === 'embedded'"><path d="M2.5 4.5h11v2h-11zM5.5 6.5v6.5M10.5 6.5v6.5"/></t>
+      <t t-elif="icon === 'hood'"><path d="M6.5 2.5h3v3l4 5.5H2.5l4-5.5v-3z"/></t>
+      <t t-elif="icon === 'pile'"><path d="M8 2.5v11M4.5 10.5l7-2M5.5 13l5-1.5"/></t>
+      <t t-elif="icon === 'ebk'"><path d="M2.5 10.5L8 4l5.5 6.5M4.5 12.5h7"/></t>
+      <t t-elif="icon === 'paint'"><path d="M8 2.5C8 2.5 4 7 4 9.8a4 4 0 0 0 8 0C12 7 8 2.5 8 2.5z"/></t>
+      <t t-elif="icon === 'service'"><path d="M10.5 3.5a3 3 0 0 0-3.8 3.8L3.5 10.5l2 2 3.2-3.2a3 3 0 0 0 3.8-3.8l-1.8 1.8-2-2 1.8-1.8z"/></t>
       <t t-else=""><circle cx="8" cy="8" r="1.6" fill="currentColor"/></t>
     </svg>
   </t>

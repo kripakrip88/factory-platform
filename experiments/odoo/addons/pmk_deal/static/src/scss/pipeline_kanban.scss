@@ -1,310 +1,1085 @@
-// Воронка сделок: колонки этапов раздельно (приёмка 01.10.2026, R10, вариант
-// Б). Разметка шапки — xml/pipeline_kanban.xml, логика — js/pipeline_kanban.js.
-//
-// Было: колонки того же цвета, что страница, без зазора — этапы сливались в
-// одно поле. Стало: колонка — нейтральная подложка чуть темнее страницы
-// (тёплый серый темы, тон «grey» плашек стадий), между колонками заметный
-// зазор, скругление как у карточек темы, над названием — полоса 3 px цвета
-// этапа. Цвет этапа повторён словом — названием этапа под полосой.
-//
-// Область — только канбан воронки: класс o_opportunity_kanban стоит в разметке
-// вида (crm.crm_case_kanban_view_leads), ядро кладёт его на корень вида
-// (computeViewClassName). Прочие канбаны не задеты, кроме «Прогноза»: он
-// наследует разметку воронки вместе с классом — колонки у него так же
-// раздельные, а шапка штатная (полосы этапа в ней нет).
+// Воронка сделок (crm.lead): редизайн канбана (Attio + Bonsai + ClickUp + Plain).
+// Разметка — views/crm_kanban_card_views.xml, xml/pipeline_kanban.xml; логика — js/pipeline_kanban.js.
+// Область — только канбан воронки (o_opportunity_kanban).
 
-$pmk-pipe-column-light: #f0f0f0; // тон «grey» темы (forms_nexus.scss, $pmk-stage-tones)
-$pmk-pipe-radius: 10px;
+$pmk-pipe-bg: #f4f6f8;
+$pmk-pipe-col-bg: #eef1f5;
+$pmk-pipe-surface: #ffffff;
+$pmk-pipe-border: #e4e7ec;
+$pmk-pipe-border-strong: #d0d5dd;
+$pmk-pipe-text: #111827;
+$pmk-pipe-muted: #667085;
+$pmk-pipe-radius: 12px;
+$pmk-card-radius: 10px;
 
+// ============================================================================
+// 1. Сетка рабочей области воронки — скруглённые панели-карточки с gap: 12px
+// ============================================================================
+.o_kanban_view.o_opportunity_kanban .o_content:has(> .pmk-pipe-sidebar) {
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas:
+    "sidebar board";
+  gap: 12px !important;
+  padding: 10px 14px 12px !important;
+  overflow: hidden !important;
+  background: $pmk-pipe-bg !important;
+}
+
+.o_kanban_view.o_opportunity_kanban .o_content:has(> .pmk-pipe-sidebar) > .o_kanban_renderer {
+  grid-area: board;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  scroll-behavior: smooth;
+  background: transparent !important;
+  padding: 0 !important;
+}
+
+// ============================================================================
+// 2. Компактная верхняя панель воронки (скруглённая карточка)
+// ============================================================================
+.pmk-pipe-toolbar {
+  grid-area: toolbar;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  background: $pmk-pipe-surface;
+  border: 1px solid $pmk-pipe-border;
+  border-radius: $pmk-pipe-radius;
+  min-height: 44px;
+  z-index: 20;
+}
+
+.pmk-pipe-toolbar-l,
+.pmk-pipe-toolbar-r {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pmk-pipe-narrow-filters {
+  display: none;
+
+  @media (max-width: 1399.98px) {
+    display: inline-flex;
+  }
+}
+
+.pmk-pipe-popover-anchor {
+  position: relative;
+}
+
+.pmk-pipe-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid $pmk-pipe-border-strong;
+  background: $pmk-pipe-surface;
+  color: $pmk-pipe-text;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+
+  i {
+    font-size: 12px;
+    color: $pmk-pipe-muted;
+  }
+
+  &:hover {
+    background: #f9fafb;
+    border-color: #98a2b3;
+  }
+
+  &.is-active {
+    background: #eef0f4;
+    border-color: #98a2b3;
+    color: $pmk-pipe-text;
+  }
+
+  &.pmk-pipe-btn--primary {
+    background: #111827;
+    border-color: #111827;
+    color: #ffffff;
+
+    &:hover {
+      background: #1f2937;
+    }
+  }
+}
+
+.pmk-pipe-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #111827;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.pmk-pipe-active-pill,
+.pmk-pipe-folded-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: #f8fafc;
+  border: 1px solid $pmk-pipe-border-strong;
+  font-size: 12px;
+  color: $pmk-pipe-text;
+}
+
+.pmk-pipe-active-cnt {
+  color: $pmk-pipe-muted;
+  font-variant-numeric: tabular-nums;
+}
+
+.pmk-pipe-pill-x {
+  border: 0;
+  background: transparent;
+  color: $pmk-pipe-muted;
+  font-size: 15px;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+
+  &:hover {
+    color: $pmk-pipe-text;
+  }
+}
+
+.pmk-pipe-link-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+// Поповеры («Фильтры» и «Настроить вид»)
+.pmk-pipe-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 1060;
+  background: $pmk-pipe-surface;
+  border: 1px solid $pmk-pipe-border-strong;
+  border-radius: $pmk-pipe-radius;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+  min-width: 248px;
+  max-height: 78vh;
+  overflow-y: auto;
+
+  &.pmk-pipe-popover--left {
+    left: 0;
+    padding: 8px;
+  }
+
+  &.pmk-pipe-popover--right {
+    right: 0;
+  }
+}
+
+// ============================================================================
+// 3. Панель «Настроить вид» (поля, 24 иконки, 7 цветов, подсветка, этапы)
+// ============================================================================
+.pmk-pipe-customizer {
+  width: 348px;
+  padding: 12px 14px;
+}
+
+.pmk-cust-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid $pmk-pipe-border;
+}
+
+.pmk-cust-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: $pmk-pipe-text;
+}
+
+.pmk-cust-close {
+  border: 0;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+  color: $pmk-pipe-muted;
+  cursor: pointer;
+
+  &:hover {
+    color: $pmk-pipe-text;
+  }
+}
+
+.pmk-cust-section {
+  margin-bottom: 12px;
+}
+
+.pmk-cust-sec-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: $pmk-pipe-muted;
+  margin-bottom: 6px;
+}
+
+.pmk-cust-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pmk-cust-field-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 4px;
+  border-radius: 6px;
+
+  &:hover {
+    background: #f9fafb;
+  }
+}
+
+.pmk-cust-row-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pmk-cust-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: $pmk-pipe-text;
+  cursor: pointer;
+  margin: 0;
+  user-select: none;
+
+  input[type="checkbox"] {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    accent-color: #111827;
+    cursor: pointer;
+  }
+}
+
+.pmk-cust-color-btn,
+.pmk-cust-ico-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid $pmk-pipe-border;
+  background: #ffffff;
+  color: $pmk-pipe-muted;
+  font-size: 12px;
+  cursor: pointer;
+
+  &:hover,
+  &.is-open {
+    border-color: #98a2b3;
+    color: $pmk-pipe-text;
+    background: #f3f4f6;
+  }
+}
+
+.pmk-color-dot-sm {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.pmk-cust-color-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  margin: 2px 0 6px;
+  background: #f9fafb;
+  border: 1px solid $pmk-pipe-border;
+  border-radius: 8px;
+}
+
+.pmk-color-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+
+  &:hover {
+    transform: scale(1.12);
+  }
+
+  &.is-selected {
+    border-color: #ffffff;
+    box-shadow: 0 0 0 2px #111827;
+  }
+}
+
+.pmk-cust-ico-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  padding: 6px;
+  margin: 2px 0 6px;
+  background: #f9fafb;
+  border: 1px solid $pmk-pipe-border;
+  border-radius: 8px;
+}
+
+.pmk-cust-ico-choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #475467;
+  font-size: 12px;
+  cursor: pointer;
+
+  &:hover {
+    background: #eef0f4;
+    color: $pmk-pipe-text;
+  }
+
+  &.is-selected {
+    background: #111827;
+    color: #ffffff;
+  }
+}
+
+.pmk-cust-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.pmk-cust-rule {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: $pmk-pipe-text;
+  margin: 0;
+  cursor: pointer;
+
+  input[type="checkbox"] {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    accent-color: #111827;
+    cursor: pointer;
+  }
+}
+
+.pmk-cust-swatch {
+  display: inline-block;
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  flex-shrink: 0;
+
+  &.pmk-cust-swatch--red { background: #dc2626; }
+  &.pmk-cust-swatch--amber { background: #d97706; }
+  &.pmk-cust-swatch--green { background: #16a34a; }
+}
+
+.pmk-cust-num {
+  width: 46px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 6px;
+  border: 1px solid $pmk-pipe-border-strong;
+  font-size: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: $pmk-pipe-text;
+
+  &.pmk-cust-num--wide {
+    width: 78px;
+  }
+}
+
+.pmk-cust-unit {
+  font-size: 12px;
+  color: $pmk-pipe-muted;
+}
+
+.pmk-cust-stages {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pmk-cust-stage-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 4px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  color: $pmk-pipe-text;
+  cursor: pointer;
+  margin: 0;
+
+  &:hover {
+    background: #f9fafb;
+  }
+
+  input[type="checkbox"] {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    accent-color: #111827;
+    cursor: pointer;
+  }
+}
+
+.pmk-cust-stage-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pmk-cust-stage-cnt {
+  font-size: 11.5px;
+  color: $pmk-pipe-muted;
+  font-variant-numeric: tabular-nums;
+}
+
+.pmk-cust-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid $pmk-pipe-border;
+}
+
+// ============================================================================
+// 4. Левая сворачиваемая панель фильтров (самостоятельная белая карточка)
+// ============================================================================
+.pmk-pipe-sidebar {
+  grid-area: sidebar;
+  width: 224px;
+  min-width: 224px;
+  background: $pmk-pipe-surface;
+  border: 1px solid $pmk-pipe-border;
+  border-radius: $pmk-pipe-radius;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: width 0.16s ease, min-width 0.16s ease;
+
+  &.is-collapsed {
+    width: 40px;
+    min-width: 40px;
+  }
+
+  @media (max-width: 1399.98px) {
+    display: none !important;
+  }
+}
+
+.pmk-pipe-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 10px 8px 12px;
+  border-bottom: 1px solid #f2f4f7;
+
+  .pmk-pipe-sidebar.is-collapsed & {
+    justify-content: center;
+    padding: 10px 4px;
+  }
+}
+
+.pmk-pipe-sidebar-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: $pmk-pipe-muted;
+}
+
+.pmk-pipe-sidebar-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: $pmk-pipe-muted;
+  cursor: pointer;
+
+  &:hover {
+    background: #f3f4f6;
+    color: $pmk-pipe-text;
+  }
+}
+
+.pmk-pipe-sidebar-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.pmk-pf-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pmk-pf-sec-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding-right: 4px;
+}
+
+.pmk-pf-section-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: #98a2b3;
+  padding: 4px 8px 3px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.pmk-pf-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid $pmk-pipe-border-strong;
+  background: #ffffff;
+  color: #344054;
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    background: #f3f4f6;
+    color: $pmk-pipe-text;
+  }
+}
+
+.pmk-pf-divider {
+  height: 1px;
+  background: $pmk-pipe-border;
+  margin: 8px 4px;
+}
+
+.pmk-pf-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: #344054;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.1s ease, color 0.1s ease;
+
+  &:hover {
+    background: #f2f4f7;
+    color: $pmk-pipe-text;
+  }
+
+  &.is-active {
+    background: #eef0f4;
+    color: $pmk-pipe-text;
+    font-weight: 600;
+  }
+
+  &.pmk-pf-item--danger .pmk-pf-ico,
+  &.pmk-pf-item--danger .pmk-pf-cnt {
+    color: #dc2626;
+  }
+
+  &.pmk-pf-item--warn .pmk-pf-ico,
+  &.pmk-pf-item--warn .pmk-pf-cnt {
+    color: #d97706;
+  }
+}
+
+.pmk-pf-custom-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+
+  .pmk-pf-item--custom {
+    padding-right: 24px;
+  }
+
+  .pmk-pf-del {
+    position: absolute;
+    right: 4px;
+    border: 0;
+    background: transparent;
+    color: #98a2b3;
+    font-size: 14px;
+    line-height: 1;
+    padding: 2px 4px;
+    border-radius: 4px;
+    opacity: 0;
+    cursor: pointer;
+
+    &:hover {
+      background: #fee2e2;
+      color: #dc2626;
+    }
+  }
+
+  &:hover .pmk-pf-del {
+    opacity: 1;
+  }
+}
+
+.pmk-pf-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.pmk-pf-ico {
+  width: 14px;
+  text-align: center;
+  font-size: 12px;
+  color: #98a2b3;
+  flex-shrink: 0;
+}
+
+.pmk-pf-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #e4e7ec;
+  color: #344054;
+  font-size: 10px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.pmk-pf-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pmk-pf-cnt {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  color: $pmk-pipe-muted;
+  font-variant-numeric: tabular-nums;
+}
+
+// Мини-форма создания своего фильтра
+.pmk-cf-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  margin: 4px 0 6px;
+  background: #f9fafb;
+  border: 1px solid $pmk-pipe-border;
+  border-radius: 8px;
+}
+
+.pmk-cf-input {
+  width: 100%;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid $pmk-pipe-border-strong;
+  background: #ffffff;
+  font-size: 12px;
+  color: $pmk-pipe-text;
+  outline: none;
+
+  &:focus {
+    border-color: #111827;
+  }
+}
+
+.pmk-cf-colors {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+
+.pmk-cf-row2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.pmk-cf-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #344054;
+  margin: 0;
+  cursor: pointer;
+
+  input[type="checkbox"] {
+    width: 13px;
+    height: 13px;
+    margin: 0;
+    accent-color: #111827;
+  }
+}
+
+.pmk-cf-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.pmk-cf-btn {
+  height: 25px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid $pmk-pipe-border-strong;
+  background: #ffffff;
+  color: #344054;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    background: #f3f4f6;
+  }
+
+  &.pmk-cf-btn--save {
+    background: #111827;
+    border-color: #111827;
+    color: #ffffff;
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+  }
+}
+
+// ============================================================================
+// 5. Колонки этапов (310px, независимый скролл, плотный sticky-заголовок без зазора)
+// ============================================================================
 .o_kanban_view.o_opportunity_kanban .o_kanban_renderer {
-  --Kanban-gap: 7px;
-  --Kanban-padding: 8px 10px 0;
+  --Kanban-gap: 12px;
+  --Kanban-padding: 0px;
   --KanbanGroup-padding-h: 0px;
   --KanbanGroup-background: transparent;
 }
 
 .o_kanban_view.o_opportunity_kanban .o_kanban_renderer.o_kanban_grouped {
+  align-items: stretch;
+  flex-wrap: nowrap;
+  gap: 12px;
+
   .o_kanban_group {
     border-radius: $pmk-pipe-radius;
-  }
-
-  // 09.12.2026 (вариант B): все 6 колонок на одном широком экране (~230 px
-  // каждая на 1440 px) без горизонтального скролла; пустые колонки чуть уже,
-  // чтобы рабочим досталось больше места, но перетаскивать всё равно удобно.
-  @media (min-width: 1100px) {
-    .o_kanban_group:not(.o_column_folded) {
-      flex: 1 1 205px;
-      min-width: 198px;
-      max-width: 340px;
-      width: auto;
-    }
-
-    .o_kanban_group:not(.o_column_folded):not(:has(.o_kanban_record)) {
-      flex: 0 1 178px;
-      min-width: 168px;
-    }
-  }
-}
-
-// Полоса цвета этапа — во всю ширину колонки, по верхнему краю. Шапка
-// колонки «липкая» (position: sticky у ядра) — полоса едет вместе с ней при
-// прокрутке. Отступ шапки от края колонки — переменная ядра
-// --KanbanGroup-padding-h (у свёрнутой колонки она 0). Цвет — классом палитры
-// ядра o_colorlist_item_color_N (web/core/colorlist), насыщенный: полоса
-// тонкая, приглушать не нужно.
-//
-// ⚠️ ГЕОМЕТРИЯ. Полосу нельзя сделать элементом высотой 3 px со скруглением
-// колонки: радиус больше высоты, браузер ужимает все радиусы до 3 px, и в
-// верхних пикселях углы полосы торчали за скруглённый силуэт колонки
-// цветными «ушками» (на 5–7 px с каждой стороны). Обрезать колонку
-// (overflow) тоже не стали: на телефоне ядро прокручивает колонку саму
-// (overflow-y: scroll), а clip-path на колонке срезал бы перетаскиваемую
-// карточку. Поэтому элемент полосы — высотой в радиус и с тем же
-// скруглением, что у колонки, его края совпадают с краями колонки, а видны
-// из него только верхние 3 px (clip-path на самой полосе): цвет идёт ровно
-// по дуге угла колонки.
-//
-// Область — только воронка (o_opportunity_kanban). Шапку рисует тот же
-// компонент и в канбане лидов, но там полосы нет (js/pipeline_kanban.js,
-// env.pmkPipeline) — а это правило не даст ей появиться и без того.
-.o_kanban_view.o_opportunity_kanban .o_kanban_header > .pmk-stage-strip {
-  position: absolute;
-  top: 0;
-  left: calc(-1 * var(--KanbanGroup-padding-h, 0px));
-  right: calc(-1 * var(--KanbanGroup-padding-h, 0px));
-  height: $pmk-pipe-radius;
-  border-radius: $pmk-pipe-radius $pmk-pipe-radius 0 0;
-  clip-path: inset(0 0 calc(100% - 3px) 0);
-  pointer-events: none;
-}
-
-// Колонка под перетаскиваемой карточкой: ядро растягивает шапку до краёв
-// колонки (kanban_controller.scss, .o_kanban_hover) — полосе отступ не нужен.
-.o_kanban_view.o_opportunity_kanban .o_kanban_group.o_kanban_hover .o_kanban_header > .pmk-stage-strip {
-  left: -1px;
-  right: -1px;
-}
-
-// Значок зависших сделок — первым в строке счётчика: полоски задач перед ним
-// больше нет, и штатный отступ ms-3 оставлял дыру слева. :first-child —
-// только там, где полоски действительно нет: «Прогноз» наследует класс вида
-// воронки, а шапка у него штатная, с полоской, и значок зависших в ней тоже
-// бывает (поле is_rotting из той же разметки) — там отступ нужен.
-.o_kanban_view.o_opportunity_kanban .o_kanban_counter > .o_mail_resource_rotting_bg:first-child {
-  margin-left: 0 !important; // перекрыть утилиту ms-3 (у неё !important)
-}
-
-// ─── Тёмная тема (body.o_nexus_dark, pmk_theme/dark.scss) ─────────────────
-// Тема делает колонки прозрачными правилом (0,4,1); здесь (0,6,1) —
-// поверхность темы на фоне страницы (--pmk-bg).
-@media screen {
-  body.o_nexus_dark .o_kanban_view.o_opportunity_kanban .o_kanban_renderer.o_kanban_grouped .o_kanban_group {
-    background-color: transparent;
-  }
-}
-
-// Название этапа — обычным регистром, как в утверждённом макете варианта Б
-// («Заявка», а не «ЗАЯВКА»): капс ставит тема всем канбанам (text-transform
-// на .o_column_title), здесь снимаем только у воронки. Осмотр копии
-// 01.10.2026.
-.o_kanban_view.o_opportunity_kanban .o_kanban_header .o_column_title {
-  text-transform: none;
-  letter-spacing: normal;
-}
-
-
-// ─── Шапка колонки и карточка (09.12.2026, вариант B, Антон) ──────────────
-// Компактная 2-строчная шапка колонки, чтобы длинные названия этапов не
-// обрезались при 6 полных колонках:
-//   строка 1: название этапа + шестерёнка + «+»;
-//   строка 2: сумма справа (количество сделок рядом с названием);
-//   строка 3: волосяная линия прогресса цвета этапа.
-.o_kanban_view.o_opportunity_kanban .o_kanban_header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  column-gap: 4px;
-  top: 0;
-  z-index: 5 !important;
-  background: #f3f3f3 !important;
-  padding-top: 4px !important;
-  margin-top: -8px;
-  padding-bottom: 4px !important;
-
-  > .o_kanban_header_title { display: contents; }
-  .o_column_title {
-    grid-column: 1;
-    grid-row: 1;
-    align-items: baseline;
-    font-size: 13px !important;
-    font-weight: 600 !important;
-    line-height: 1.2 !important;
-    min-width: 0;
-    min-height: 0 !important;
-    padding: 0 !important;
-    white-space: normal !important;
-    overflow: visible !important;
-    text-overflow: clip !important;
-
-    > span:first-child {
-      white-space: normal !important;
-      overflow: visible !important;
-      text-overflow: clip !important;
-    }
-    > span:last-child { font-size: 11.5px; font-weight: 500; color: #8a8f96; flex-shrink: 0; }
-  }
-  .o_group_config,
-  .o_kanban_quick_add {
-    padding: 1px 4px !important;
-    min-height: 0 !important;
-    height: 20px;
-    line-height: 1 !important;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .o_group_config { grid-column: 2; grid-row: 1; }
-  &:not(:hover) .o_group_config { display: none !important; }
-  .o_kanban_quick_add { grid-column: 3; grid-row: 1; }
-  > .o_kanban_counter {
-    grid-column: 1 / -1;
-    grid-row: 2;
+    background: $pmk-pipe-col-bg !important;
+    border: 1px solid $pmk-pipe-border;
+    padding: 0 8px 10px !important;
+    max-height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
     display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    min-height: 15px;
-    margin-top: 2px;
-    font-size: 11.5px;
-    line-height: 1.2;
-    color: #444441;
-    font-variant-numeric: tabular-nums;
+    flex-direction: column;
+  }
 
-    > .ms-auto { display: none; }
-    b { font-weight: 600; }
+  // Широкая просторная колонка 310px
+  .o_kanban_group:not(.o_column_folded):not(.pmk-col-folded) {
+    flex: 0 0 310px !important;
+    width: 310px !important;
+    min-width: 310px !important;
+    max-width: 310px !important;
+  }
 
-    .o_mail_resource_rotting_bg {
-      padding: 0 6px !important;
-      font-size: 10.5px !important;
-      line-height: 15px !important;
-      height: 15px;
+  // Персонально свёрнутая колонка (38px вертикальная полоска)
+  .o_kanban_group.pmk-col-folded {
+    flex: 0 0 38px !important;
+    width: 38px !important;
+    min-width: 38px !important;
+    max-width: 38px !important;
+    padding: 0 !important;
+    cursor: pointer;
+    background: #e8ecf1 !important;
+    border: 1px solid $pmk-pipe-border;
+    overflow: hidden;
+    transition: background 0.12s ease;
+
+    &:hover {
+      background: #dfe5ec !important;
+    }
+
+    > .o_kanban_record,
+    > .o_kanban_load_more,
+    > .o_kanban_quick_create {
+      display: none !important;
+    }
+
+    .o_kanban_header {
+      margin: 0 !important;
+      padding: 8px 0 !important;
+      background: transparent !important;
+      border-bottom: 0 !important;
+    }
+
+    .o_kanban_header_title,
+    .o_kanban_counter,
+    .pmk-stage-bar {
+      display: none !important;
     }
   }
-  .pmk-stage-dot { display: none; }
+}
+
+.pmk-col-folded-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0 12px;
+  width: 100%;
+  user-select: none;
+}
+
+.pmk-col-folded-ico {
+  font-size: 13px;
+  color: $pmk-pipe-muted;
+}
+
+.pmk-col-folded-title {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: $pmk-pipe-text;
+  letter-spacing: 0.01em;
+  max-height: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pmk-col-folded-cnt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid $pmk-pipe-border-strong;
+  font-size: 11px;
+  font-weight: 600;
+  color: $pmk-pipe-text;
+  font-variant-numeric: tabular-nums;
+}
+
+// Плотный sticky-заголовок колонки: top: 0, непрозрачный фон, без зазора сверху!
+.o_kanban_view.o_opportunity_kanban .o_kanban_header {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 5 !important;
+  background: $pmk-pipe-col-bg !important;
+  margin: 0 -8px 8px !important;
+  padding: 10px 12px 8px !important;
+  border-radius: 0 !important;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  flex-shrink: 0;
+
+  .o_kanban_header_title {
+    align-items: center;
+    gap: 6px;
+  }
+
+  .o_column_title {
+    font-size: 13.5px !important;
+    font-weight: 600 !important;
+    color: $pmk-pipe-text !important;
+    align-items: center;
+  }
+
+  .pmk-stage-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .pmk-col-fold-btn {
+    padding: 2px 5px;
+    color: $pmk-pipe-muted;
+    opacity: 0.65;
+    line-height: 1;
+    border: 0;
+    background: transparent;
+
+    &:hover {
+      opacity: 1;
+      color: $pmk-pipe-text;
+      background: rgba(15, 23, 42, 0.06);
+      border-radius: 5px;
+    }
+  }
 
   .pmk-stage-bar {
-    grid-column: 1 / -1;
-    grid-row: 3;
-    position: relative;
     height: 2px;
-    margin-top: 3px;
-    border-radius: 0;
-    background: #d7d7d7;
-    overflow: visible;
+    margin-top: 6px;
+    border-radius: 2px;
+    background: rgba(15, 23, 42, 0.08);
+    overflow: hidden;
 
-    > i { display: block; height: 2px; border-radius: 2px; }
+    > i {
+      display: block;
+      height: 100%;
+      border-radius: 2px;
+    }
+  }
+
+  > .o_kanban_counter {
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: $pmk-pipe-muted;
+    font-variant-numeric: tabular-nums;
   }
 }
 
-// Пустая колонка — компактное приглашение.
-.o_kanban_view.o_opportunity_kanban .o_kanban_group:not(.o_column_folded):not(:has(.o_kanban_record))::after {
-  content: "Перетащите сделку";
-  display: block;
-  margin: 2px 0 0;
-  padding: 14px 6px;
-  border: 1px dashed rgba(0, 0, 0, 0.2);
-  border-radius: 8px;
-  color: #8a8f96;
-  font-size: 11.5px;
-  text-align: center;
-}
-
-// Компактная карточка (вариант B: ~74–88 px вместо 145–155 px).
+// ============================================================================
+// 6. Карточка сделки (просторная, белая, иконка + значение + цветная подсветка строк)
+// ============================================================================
 .o_kanban_view.o_opportunity_kanban .o_kanban_record {
-  padding: 7px 9px !important;
-  margin-bottom: 5px !important;
-  border-radius: 8px !important;
-  border-color: var(--pmk-border, #d1d5da) !important;
-  transition: border-color 0.12s ease;
+  background: $pmk-pipe-surface !important;
+  border: 1px solid $pmk-pipe-border !important;
+  border-radius: $pmk-card-radius !important;
+  padding: 12px 14px !important;
+  margin-bottom: 9px !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+  flex-shrink: 0;
 
   &:hover {
-    border-color: var(--pmk-border-strong, #aeb5be) !important;
+    border-color: #cbd5e1 !important;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.07) !important;
   }
 
-  // Троеточие меню карточки — аккуратно, не перекрывает аватар.
-  .o_dropdown_kanban {
-    top: 2px !important;
-    right: 2px !important;
+  &.oe_kanban_rotting,
+  &.o_mail_resource_rotting_bg {
+    background-color: $pmk-pipe-surface !important;
+  }
+
+  // Боковая подсветка карточек в воронке отключена по запросу Антона (18.12.2026)
+
+  &.pmk-card-filtered-out {
+    display: none !important;
+  }
+
+  .pmk-kc-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
   }
 
   .pmk-kc-top {
     display: flex;
     align-items: center;
-    gap: 5px;
-    min-height: 18px;
-    padding-right: 0;
-    font-size: 10.5px;
-    color: #8a8f96;
+    gap: 6px;
+    font-size: 11px;
+    color: $pmk-pipe-muted;
     line-height: 1.2;
 
-    .o_field_widget { color: inherit; }
-  }
-
-  &:hover .pmk-kc-top {
-    padding-right: 16px;
+    &:empty {
+      display: none;
+    }
   }
 
   .pmk-kc-number {
-    flex-shrink: 0;
+    font-weight: 600;
+    color: #475467;
     font-variant-numeric: tabular-nums;
-  }
-
-  .pmk-kc-age {
-    flex-shrink: 0;
-    font-variant-numeric: tabular-nums;
-
-    &.pmk-kc-age--warn {
-      padding: 0 5px;
-      border-radius: 5px;
-      background: #fdf3d6;
-      color: #7a5a00;
-      font-weight: 500;
-    }
-    &.pmk-kc-age--bad {
-      padding: 0 5px;
-      border-radius: 5px;
-      background: #fbe3e1;
-      color: #9b2c22;
-      font-weight: 500;
-    }
   }
 
   .pmk-kc-src {
-    padding: 0 4px;
-    border-radius: 4px;
-    border: 1px solid var(--pmk-border, #d1d5da);
-    font-size: 10px;
-    color: #6b7079;
-    line-height: 1.35;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 72px;
+    padding: 1px 6px;
+    border-radius: 5px;
+    border: 1px solid $pmk-pipe-border;
+    background: #f9fafb;
+    color: #475467;
+    font-size: 10.5px;
+    line-height: 1.4;
   }
 
   .pmk-kc-top-r {
     margin-left: auto;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 4px;
-    flex-shrink: 0;
-
-    .o_m2o_avatar > img,
-    .o-mail-Avatar {
-      width: 17px !important;
-      height: 17px !important;
-      min-width: 17px !important;
-      border-radius: 4px !important;
-    }
   }
 
   .pmk-kc-title {
@@ -312,39 +1087,157 @@ $pmk-pipe-radius: 10px;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-    margin: 3px 0 2px;
+    font-size: 13.5px;
     font-weight: 600;
-    font-size: 12.5px;
-    line-height: 1.26;
+    line-height: 1.35;
+    color: $pmk-pipe-text;
+    margin: 0;
   }
 
-  .pmk-kc-row {
+  .pmk-kc-fields {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 6px;
-    min-width: 0;
+    flex-direction: column;
+    gap: 5px;
+    margin-top: 2px;
   }
 
-  .pmk-kc-client {
-    display: block;
+  .pmk-kc-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+    font-size: 12.5px;
+    line-height: 1.38;
+    color: #344054;
+    border-radius: 6px;
+  }
+
+  .pmk-kc-item--tags:not(:has(.o_tag)) {
+    display: none;
+  }
+
+  .pmk-kc-ico {
+    width: 14px;
+    text-align: center;
+    font-size: 12px;
+    color: #98a2b3;
+    margin-top: 2px;
+    flex-shrink: 0;
+  }
+
+  .pmk-kc-val {
+    flex: 1 1 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 11.5px;
-    color: #6b7079;
-    line-height: 1.3;
   }
 
-  .pmk-kc-price {
-    flex-shrink: 0;
-    white-space: nowrap;
-    font-size: 11.5px;
-    font-weight: 700;
-    color: #1f2328;
+  .pmk-kc-company { color: #344054; font-weight: 500; }
+  .pmk-kc-contact { color: #475467; }
+
+  .pmk-kc-phone {
+    color: #1d4ed8;
+    text-decoration: none;
     font-variant-numeric: tabular-nums;
-    line-height: 1.3;
+
+    &:hover { text-decoration: underline; }
+  }
+
+  .pmk-kc-item--amount {
+    align-items: center;
+    margin-top: 1px;
+
+    .pmk-kc-ico {
+      margin-top: 0;
+      color: #667085;
+    }
+  }
+
+  .pmk-kc-amount {
+    font-size: 14px;
+    font-weight: 700;
+    color: $pmk-pipe-text;
+    font-variant-numeric: tabular-nums;
+  }
+
+  // Персональная цветовая подсветка строк и иконок (7 цветов)
+  .pmk-row-tone-blue {
+    background: #eff6ff;
+    padding: 2px 6px;
+    margin: 0 -6px;
+    .pmk-kc-ico { color: #2563eb !important; }
+    .pmk-kc-val, .pmk-kc-mgr-name { color: #1d4ed8 !important; }
+  }
+  .pmk-row-tone-green {
+    background: #ecfdf5;
+    padding: 2px 6px;
+    margin: 0 -6px;
+    .pmk-kc-ico { color: #059669 !important; }
+    .pmk-kc-val, .pmk-kc-mgr-name { color: #047857 !important; }
+  }
+  .pmk-row-tone-amber {
+    background: #fffbeb;
+    padding: 2px 6px;
+    margin: 0 -6px;
+    .pmk-kc-ico { color: #d97706 !important; }
+    .pmk-kc-val, .pmk-kc-mgr-name { color: #b45309 !important; }
+  }
+  .pmk-row-tone-red {
+    background: #fef2f2;
+    padding: 2px 6px;
+    margin: 0 -6px;
+    .pmk-kc-ico { color: #dc2626 !important; }
+    .pmk-kc-val, .pmk-kc-mgr-name { color: #b91c1c !important; }
+  }
+  .pmk-row-tone-purple {
+    background: #f5f3ff;
+    padding: 2px 6px;
+    margin: 0 -6px;
+    .pmk-kc-ico { color: #7c3aed !important; }
+    .pmk-kc-val, .pmk-kc-mgr-name { color: #6d28d9 !important; }
+  }
+  .pmk-row-tone-cyan {
+    background: #ecfeff;
+    padding: 2px 6px;
+    margin: 0 -6px;
+    .pmk-kc-ico { color: #0891b2 !important; }
+    .pmk-kc-val, .pmk-kc-mgr-name { color: #0e7490 !important; }
+  }
+
+  .pmk-kc-deadline-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .pmk-kc-due,
+  .pmk-kc-act {
+    display: inline-block;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: #475467;
+  }
+
+  .pmk-kc-due--over,
+  .pmk-kc-act--overdue {
+    padding: 0 6px;
+    border-radius: 5px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-weight: 500;
+  }
+
+  .pmk-kc-due--today,
+  .pmk-kc-due--soon,
+  .pmk-kc-act--today {
+    padding: 0 6px;
+    border-radius: 5px;
+    background: #fffbeb;
+    color: #b45309;
+    font-weight: 500;
   }
 
   .pmk-deal-card {
@@ -352,55 +1245,122 @@ $pmk-pipe-radius: 10px;
     flex-wrap: wrap;
     align-items: center;
     gap: 4px;
-    margin-top: 5px;
+    margin-top: 2px;
 
     &:empty { display: none; }
   }
 
   .pmk-kc-chip {
     display: inline-block;
-    padding: 0 6px;
+    padding: 1px 7px;
     border-radius: 6px;
-    background: #efefef;
-    color: #444441;
-    font-size: 10.5px;
-    line-height: 1.55;
+    background: #f2f4f7;
+    color: #344054;
+    font-size: 11px;
+    line-height: 1.5;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
 
-    &.pmk-kc-chip--ok { background: #e7f5ea; color: #1f6b33; font-weight: 500; }
-    &.pmk-kc-chip--warn { background: #fdf3d6; color: #7a5a00; font-weight: 500; }
-    &.pmk-kc-chip--bad { background: #fbe3e1; color: #9b2c22; font-weight: 600; }
+    &.pmk-kc-chip--ok { background: #ecfdf3; color: #027a48; font-weight: 500; }
+    &.pmk-kc-chip--warn { background: #fffaeb; color: #b54708; font-weight: 500; }
+    &.pmk-kc-chip--bad { background: #fef3f2; color: #b42318; font-weight: 600; }
   }
 
-  .pmk-kc-due {
+  .pmk-kc-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 4px;
+    padding-top: 8px;
+    border-top: 1px solid #f2f4f7;
+    font-size: 11.5px;
+    color: $pmk-pipe-muted;
+  }
+
+  .pmk-kc-footer-l {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+    border-radius: 6px;
+
+    .pmk-kc-ico { margin-top: 0; }
+  }
+
+  .pmk-kc-footer-r {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: 6px;
+
+    .pmk-kc-ico { margin-top: 0; }
+  }
+
+  .pmk-kc-mgr-name {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #475467;
+    font-size: 11.5px;
+  }
+
+  .pmk-kc-age {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+
+    &.pmk-kc-age--warn {
+      padding: 0 5px;
+      border-radius: 5px;
+      background: #fffbeb;
+      color: #b45309;
+      font-weight: 500;
+    }
+
+    &.pmk-kc-age--bad {
+      padding: 0 5px;
+      border-radius: 5px;
+      background: #fef2f2;
+      color: #b91c1c;
+      font-weight: 500;
+    }
+  }
+
+  .pmk-kc-rot {
+    padding: 0 5px;
+    border-radius: 5px;
+    background: #fef2f2;
+    color: #b91c1c;
     font-size: 10.5px;
-    color: #6b7079;
-    line-height: 1.55;
-
-    &.pmk-kc-due--over { padding: 0 6px; border-radius: 6px; background: #fbe3e1; color: #9b2c22; font-weight: 500; }
-    &.pmk-kc-due--today,
-    &.pmk-kc-due--soon { padding: 0 6px; border-radius: 6px; background: #fdf3d6; color: #7a5a00; font-weight: 500; }
+    font-weight: 500;
+    white-space: nowrap;
   }
-
-  .pmk-kc-rot { font-size: 10.5px; font-weight: 500; }
 }
 
-// Зависшие карточки: убираем тяжёлый розовый фон всей карточки, оставляем тонкую акцентную полосу слева
-.o_kanban_view.o_opportunity_kanban .o_kanban_record:has(.pmk-kc-rot:not(.o_invisible_modifier)),
-.o_kanban_view.o_opportunity_kanban .o_kanban_record.oe_kanban_rotting,
-.o_kanban_view.o_opportunity_kanban .o_kanban_record.o_mail_resource_rotting_bg {
-  background-color: var(--pmk-surface, #ffffff) !important;
-  border-left: 3px solid #dc2626 !important;
+// ============================================================================
+// 7. Персональное скрытие полей на карточке
+// ============================================================================
+@each $key in (company, contact, phone, amount, deadline, invoice, tags, days, manager) {
+  .o_kanban_renderer.pmk-hide-#{$key} [data-pmk-row="#{$key}"] {
+    display: none !important;
+  }
 }
 
-// Скрываем диагональную ленту ВЫИГРАНО на форме сделки (перекрывала кнопки «История» и пейджер):
-// вместо неё в заголовке h1 показывается компактный бейдж «Выиграно».
+.o_kanban_renderer.pmk-hide-days.pmk-hide-manager .pmk-kc-footer {
+  display: none !important;
+}
+
+// ============================================================================
+// 8. Сохранённые правила формы сделки
+// ============================================================================
 .o_form_view:has(.pmk-deal-subject) .ribbon.ribbon-top-right {
   display: none !important;
 }
 
-// Поле «Предмет / тема» (textarea): на всю ширину карточки, компактная высота с авторостом
 .o_form_view .pmk-deal-subject {
   width: 100% !important;
   max-width: 100% !important;
@@ -415,51 +1375,301 @@ $pmk-pipe-radius: 10px;
   }
 }
 
+// ============================================================================
+// 9. Тёмная тема (body.o_nexus_dark)
+// ============================================================================
 @media screen {
   body.o_nexus_dark .o_kanban_view.o_opportunity_kanban {
-    .o_kanban_header { background: #1f2227 !important; }
-    .o_kanban_header .pmk-stage-bar { background: rgba(255, 255, 255, 0.12); }
-    .o_kanban_header > .o_kanban_counter { color: #c9ccd2; }
+    .o_content:has(> .pmk-pipe-sidebar) {
+      background: #16181c !important;
+    }
 
-    .o_kanban_group:not(.o_column_folded):not(:has(.o_kanban_record))::after {
-      border-color: rgba(255, 255, 255, 0.18);
-      color: #80858d;
+    .pmk-pipe-toolbar,
+    .pmk-pipe-sidebar,
+    .pmk-pipe-popover,
+    .pmk-pf-panel {
+      background: #1f2227 !important;
+      border-color: #2c313c !important;
+      color: #e5e7eb !important;
+    }
+
+    .pmk-pipe-sidebar-head {
+      border-bottom-color: #2c313c;
+    }
+
+    .pmk-pipe-sidebar-title,
+    .pmk-pf-section-title,
+    .pmk-pf-cnt {
+      color: #9ca3af;
+    }
+
+    .pmk-pipe-sidebar-toggle {
+      color: #9ca3af;
+      &:hover {
+        background: rgba(255, 255, 255, 0.08);
+        color: #f3f4f6;
+      }
+    }
+
+    .pmk-pipe-btn,
+    .pmk-cf-input,
+    .pmk-cf-btn,
+    .pmk-pf-add-btn {
+      background: #262a31 !important;
+      border-color: #3d414a !important;
+      color: #e5e7eb !important;
+
+      i {
+        color: #9ca3af;
+      }
+
+      &:hover,
+      &.is-active {
+        background: #2e333c !important;
+        border-color: #4b5563 !important;
+        color: #ffffff !important;
+      }
+    }
+
+    .pmk-pipe-btn.pmk-pipe-btn--primary,
+    .pmk-cf-btn.pmk-cf-btn--save {
+      background: #334155 !important;
+      border-color: #475569 !important;
+      color: #f8fafc !important;
+
+      &:hover {
+        background: #3b4b63 !important;
+      }
+    }
+
+    .pmk-pipe-badge {
+      background: #374151;
+      color: #f3f4f6;
+    }
+
+    .pmk-pipe-active-pill,
+    .pmk-pipe-folded-pill {
+      background: #262a31;
+      border-color: #3d414a;
+      color: #e5e7eb;
+    }
+
+    .pmk-pipe-active-cnt,
+    .pmk-pipe-pill-x {
+      color: #9ca3af;
+      &:hover { color: #f3f4f6; }
+    }
+
+    .pmk-pipe-link-btn {
+      color: #93c5fd !important;
+    }
+
+    .pmk-pf-divider {
+      background: #2c313c;
+    }
+
+    .pmk-pf-item {
+      color: #d1d5db;
+      &:hover,
+      &.is-active {
+        background: rgba(255, 255, 255, 0.08);
+        color: #ffffff;
+      }
+      &.pmk-pf-item--danger .pmk-pf-ico,
+      &.pmk-pf-item--danger .pmk-pf-cnt {
+        color: #f87171;
+      }
+      &.pmk-pf-item--warn .pmk-pf-ico,
+      &.pmk-pf-item--warn .pmk-pf-cnt {
+        color: #fbbf24;
+      }
+    }
+
+    .pmk-pf-avatar {
+      background: #2e333c;
+      color: #e5e7eb;
+    }
+
+    .pmk-cf-form {
+      background: #171a21;
+      border-color: #2c313c;
+    }
+
+    .pmk-cf-check {
+      color: #d1d5db;
+    }
+
+    // Поповер «Настроить вид»
+    .pmk-pipe-customizer {
+      color: #f3f4f6;
+    }
+
+    .pmk-cust-head,
+    .pmk-cust-foot {
+      border-color: #2c313c;
+    }
+
+    .pmk-cust-title,
+    .pmk-cust-check,
+    .pmk-cust-rule,
+    .pmk-cust-stage-row,
+    .pmk-cust-stage-name {
+      color: #f3f4f6 !important;
+    }
+
+    .pmk-cust-sec-title,
+    .pmk-cust-unit,
+    .pmk-cust-stage-cnt,
+    .pmk-cust-close {
+      color: #9ca3af !important;
+      &:hover { color: #f3f4f6 !important; }
+    }
+
+    .pmk-cust-field-row:hover,
+    .pmk-cust-stage-row:hover {
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .pmk-cust-color-btn,
+    .pmk-cust-ico-btn {
+      background: #262a31 !important;
+      border-color: #3d414a !important;
+      color: #d1d5db !important;
+
+      &:hover,
+      &.is-open {
+        background: #2e333c !important;
+        border-color: #4b5563 !important;
+        color: #ffffff !important;
+      }
+    }
+
+    .pmk-cust-color-bar,
+    .pmk-cust-ico-grid {
+      background: #171a21 !important;
+      border-color: #2c313c !important;
+    }
+
+    .pmk-cust-ico-choice {
+      color: #cbd5e1 !important;
+      &:hover {
+        background: #2e333c !important;
+        color: #ffffff !important;
+      }
+      &.is-selected {
+        background: #3b4252 !important;
+        color: #ffffff !important;
+      }
+    }
+
+    .pmk-cust-num {
+      background: #262a31 !important;
+      border-color: #3d414a !important;
+      color: #f3f4f6 !important;
+    }
+
+    // Колонки и карточки канбана
+    .o_kanban_renderer.o_kanban_grouped .o_kanban_group {
+      background: #171a21 !important;
+      border-color: #2c313c !important;
+
+      &.pmk-col-folded {
+        background: #171a21 !important;
+        border-color: #2c313c !important;
+
+        &:hover {
+          background: #1e222b !important;
+        }
+      }
+    }
+
+    .pmk-col-folded-ico {
+      color: #9ca3af;
+    }
+
+    .pmk-col-folded-title {
+      color: #e5e7eb;
+    }
+
+    .o_kanban_header {
+      background: #171a21 !important;
+      border-bottom-color: #2c313c !important;
+      .o_column_title { color: #e5e7eb !important; }
+      .pmk-stage-bar { background: rgba(255, 255, 255, 0.12); }
+      > .o_kanban_counter { color: #9ca3af; }
     }
 
     .o_kanban_record {
-      border-color: rgba(255, 255, 255, 0.14) !important;
+      background: #1e222b !important;
+      border-color: #2e3440 !important;
 
-      &:hover {
-        border-color: rgba(255, 255, 255, 0.28) !important;
-      }
-
-      .pmk-kc-top { color: #80858d; }
-      .pmk-kc-age {
-        &.pmk-kc-age--warn { background: rgba(240, 160, 75, 0.16); color: #f0c48a; }
-        &.pmk-kc-age--bad { background: rgba(226, 75, 74, 0.18); color: #f3a19e; }
-      }
+      .pmk-kc-number { color: #9ca3af !important; }
       .pmk-kc-src {
-        border-color: rgba(255, 255, 255, 0.16);
-        color: #9aa0a8;
+        background: rgba(255, 255, 255, 0.06) !important;
+        border-color: rgba(255, 255, 255, 0.12) !important;
+        color: #cbd5e1 !important;
       }
-      .pmk-kc-client { color: #a3a8b0; }
-      .pmk-kc-price { color: #e6e8ec; }
+
+      .pmk-kc-title,
+      .pmk-kc-amount { color: #f3f4f6 !important; }
+      .pmk-kc-item,
+      .pmk-kc-company,
+      .pmk-kc-contact,
+      .pmk-kc-mgr-name,
+      .pmk-kc-due,
+      .pmk-kc-act { color: #cbd5e1 !important; }
+      .pmk-kc-ico { color: #9ca3af !important; }
+      .pmk-kc-phone { color: #93c5fd !important; }
+      .pmk-kc-footer { border-top-color: rgba(255, 255, 255, 0.08) !important; }
 
       .pmk-kc-chip {
-        background: rgba(255, 255, 255, 0.07);
-        color: #c9ccd2;
+        background: rgba(255, 255, 255, 0.08) !important;
+        color: #e5e7eb !important;
 
-        &.pmk-kc-chip--ok { background: rgba(97, 195, 110, 0.16); color: #8fd99a; }
-        &.pmk-kc-chip--warn { background: rgba(240, 160, 75, 0.16); color: #f0c48a; }
-        &.pmk-kc-chip--bad { background: rgba(226, 75, 74, 0.18); color: #f3a19e; }
+        &.pmk-kc-chip--ok { background: rgba(16, 185, 129, 0.16) !important; color: #6ee7b7 !important; }
+        &.pmk-kc-chip--warn { background: rgba(245, 158, 11, 0.16) !important; color: #fcd34d !important; }
+        &.pmk-kc-chip--bad { background: rgba(239, 68, 68, 0.16) !important; color: #fca5a5 !important; }
       }
 
-      .pmk-kc-due {
-        color: #a3a8b0;
+      .pmk-kc-age--warn,
+      .pmk-kc-due--today,
+      .pmk-kc-due--soon,
+      .pmk-kc-act--today {
+        background: rgba(245, 158, 11, 0.16) !important;
+        color: #fcd34d !important;
+      }
 
-        &.pmk-kc-due--over { background: rgba(226, 75, 74, 0.18); color: #f3a19e; }
-        &.pmk-kc-due--today,
-        &.pmk-kc-due--soon { background: rgba(240, 160, 75, 0.16); color: #f0c48a; }
+      .pmk-kc-age--bad,
+      .pmk-kc-rot,
+      .pmk-kc-due--over,
+      .pmk-kc-act--overdue {
+        background: rgba(239, 68, 68, 0.16) !important;
+        color: #fca5a5 !important;
+      }
+
+      .pmk-row-tone-blue {
+        background: rgba(59, 130, 246, 0.16);
+        .pmk-kc-ico, .pmk-kc-val, .pmk-kc-mgr-name { color: #93c5fd !important; }
+      }
+      .pmk-row-tone-green {
+        background: rgba(16, 185, 129, 0.16);
+        .pmk-kc-ico, .pmk-kc-val, .pmk-kc-mgr-name { color: #6ee7b7 !important; }
+      }
+      .pmk-row-tone-amber {
+        background: rgba(245, 158, 11, 0.16);
+        .pmk-kc-ico, .pmk-kc-val, .pmk-kc-mgr-name { color: #fcd34d !important; }
+      }
+      .pmk-row-tone-red {
+        background: rgba(239, 68, 68, 0.16);
+        .pmk-kc-ico, .pmk-kc-val, .pmk-kc-mgr-name { color: #fca5a5 !important; }
+      }
+      .pmk-row-tone-purple {
+        background: rgba(139, 92, 246, 0.16);
+        .pmk-kc-ico, .pmk-kc-val, .pmk-kc-mgr-name { color: #c4b5fd !important; }
+      }
+      .pmk-row-tone-cyan {
+        background: rgba(6, 182, 212, 0.16);
+        .pmk-kc-ico, .pmk-kc-val, .pmk-kc-mgr-name { color: #67e8f9 !important; }
       }
     }
   }

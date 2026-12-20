@@ -15,16 +15,23 @@
          t-attf-style="top: {{state.top}}px; left: {{state.left}}px;"
          t-on-mousedown.stop="">
       <div class="pmk-icon-picker-title">Категория изделия</div>
-      <button t-foreach="options" t-as="opt" t-key="opt.key"
+      <button t-foreach="options" t-as="opt" t-key="opt.id or opt.key"
               type="button"
-              t-attf-class="pmk-icon-picker-item {{opt.key === key ? 'is-active' : ''}}"
+              t-attf-class="pmk-icon-picker-item {{(opt.icon_key or opt.key) === key ? 'is-active' : ''}}"
               t-on-click="(ev) => this.onSelect(opt, ev)">
-        <span t-attf-class="pmk-pi-badge pmk-pi-badge--sm pmk-pi-badge--{{opt.key}}">
+        <span t-attf-class="pmk-pi-badge pmk-pi-badge--sm pmk-pi-badge--{{opt.icon_key or opt.key}}">
           <t t-call="pmk_orders.PickerIconSvg">
-            <t t-set="icon_key" t-value="opt.key"/>
+            <t t-set="icon_key" t-value="opt.icon_key or opt.key"/>
           </t>
         </span>
         <span class="pmk-icon-picker-label" t-esc="opt.label"/>
+      </button>
+      <div class="border-top my-1"/>
+      <button type="button"
+              class="pmk-icon-picker-item text-muted"
+              t-on-click="onNewCategory">
+        <i class="fa fa-plus me-1"/>
+        <span class="pmk-icon-picker-label">Новая категория…</span>
       </button>
     </div>
   </t>

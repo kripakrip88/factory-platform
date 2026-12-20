@@ -1,6 +1,6 @@
 // Современная карточка номенклатуры (product.template) в едином стиле ERP (2026-12-13).
 
-.o_form_view.o_pmk_product_form {
+.o_form_view.o_pmk_product_form:not(.o_pmk_product_card) {
   // Выравниваем ширину карточки ровно по ширине 2-го меню
   .o_form_sheet_bg {
     padding: 8px var(--pmk-edge, 16px) 24px !important;
@@ -201,7 +201,7 @@
   }
 }
 
-body.o_nexus_dark .o_form_view.o_pmk_product_form {
+body.o_nexus_dark .o_form_view.o_pmk_product_form:not(.o_pmk_product_card) {
   .o_form_sheet {
     background: #272a30 !important;
     border-color: #3d414a !important;
@@ -220,5 +220,85 @@ body.o_nexus_dark .o_form_view.o_pmk_product_form {
   .pmk-prod-pill--custom {
     background: rgba(34, 197, 94, 0.18);
     color: #86efac;
+  }
+}
+
+// ── Дерево папок и чистый список «Номенклатуры» (2026-12-13) ────────────────
+.o_list_view .o_list_table {
+  thead th[data-name="pmk_prod_type"],
+  tbody td.pmk-line-icon-col {
+    width: 36px !important;
+    min-width: 36px !important;
+    max-width: 36px !important;
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+    text-align: center !important;
+    vertical-align: middle !important;
+
+    .pmk-pi-badge {
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      width: 24px !important;
+      min-width: 24px !important;
+      height: 24px !important;
+      border-radius: 6px !important;
+
+      svg {
+        width: 15px !important;
+        height: 15px !important;
+      }
+    }
+  }
+}
+
+.o_component_with_search_panel .o_search_panel {
+  flex: 0 0 272px !important;
+  width: 272px !important;
+  background: var(--pmk-surface, #ffffff) !important;
+  border-right: 1px solid var(--pmk-border, #e5e7eb) !important;
+  padding: 12px 10px !important;
+
+  .o_search_panel_section_header {
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.04em;
+    color: var(--pmk-text-muted, #6b7280) !important;
+    margin-bottom: 6px !important;
+  }
+
+  .o_search_panel_category_value {
+    margin-bottom: 1px;
+
+    > header.list-group-item {
+      padding: 4px 8px !important;
+      border-radius: 7px !important;
+      border: none !important;
+      background: transparent !important;
+      font-size: 13px !important;
+      color: var(--pmk-text, #1f2937) !important;
+
+      &:hover {
+        background: var(--pmk-hover, #f3f4f6) !important;
+      }
+
+      &.active {
+        background: #eef0f4 !important;
+        color: #111827 !important;
+        font-weight: 600 !important;
+      }
+    }
+  }
+
+  .o_search_panel_counter {
+    font-size: 11.5px !important;
+    color: var(--pmk-text-muted, #6b7280) !important;
+  }
+}
+
+body.o_nexus_dark .o_component_with_search_panel .o_search_panel {
+  .o_search_panel_category_value > header.list-group-item.active {
+    background: rgba(255, 255, 255, 0.10) !important;
+    color: #ffffff !important;
   }
 }

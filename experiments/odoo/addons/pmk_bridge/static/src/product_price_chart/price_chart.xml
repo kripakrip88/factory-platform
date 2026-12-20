@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <t t-name="pmk_bridge.ProductPriceChart">
+    <div class="pmk-pchart">
+      <div t-if="state.loading" class="pmk-pchart__empty">Загрузка динамики цен…</div>
+      <div t-elif="!state.data or !state.data.points or !state.data.points.length" class="pmk-pchart__empty">
+        Нет загруженных цен поставщиков для построения графика.
+      </div>
+      <t t-else="">
+        <div class="pmk-pchart__head">
+          <div class="pmk-pchart__kpis">
+            <div class="pmk-pchart__kpi pmk-pchart__kpi--main">
+              <div class="pmk-pchart__kpi-lbl">Средняя за 30 дн. (в калькуляторы)</div>
+              <div class="pmk-pchart__kpi-val">
+                <t t-if="state.data.has_ton and state.data.avg_ton">
+                  <t t-esc="fmtNum(state.data.avg_ton, 0)"/> ₽/т
+                  <span class="pmk-pchart__kpi-sub">
+                    (<t t-esc="fmtNum(state.data.avg_base, 2)"/> ₽/<t t-esc="state.data.uom"/>)
+                  </span>
+                </t>
+                <t t-else="">
+                  <t t-esc="fmtNum(state.data.avg_base, 2)"/> ₽/<t t-esc="state.data.uom"/>
+                </t>
+              </div>
+            </div>
+            <div class="pmk-pchart__kpi">
+              <div class="pmk-pchart__kpi-lbl">Разброс (30 дн.)</div>
+              <div class="pmk-pchart__kpi-val">
+                <t t-if="state.data.has_ton and state.data.min_ton">
+                  <t t-esc="fmtNum(state.data.min_ton, 0)"/> — <t t-esc="fmtNum(state.data.max_ton, 0)"/> ₽/т
+                </t>
+                <t t-else="">
+                  <t t-esc="fmtNum(state.data.min_base, 2)"/> — <t t-esc="fmtNum(state.data.max_base, 2)"/> ₽
+                </t>
+              </div>
+            </div>
+            <div class="pmk-pchart__kpi">
+              <div class="pmk-pchart__kpi-lbl">Поставщиков / актуальность</div>
+              <div class="pmk-pchart__kpi-val">
+                <t t-esc="state.data.supplier_count"/> шт · <t t-esc="fmtDate(state.data.latest_date)"/>
+              </div>
+            </div>
+          </div>
+
+          <div class="pmk-pchart__controls">
+            <div class="pmk-pchart__seg">
+              <button type="button" class="pmk-pchart__seg-btn"
+                      t-att-class="{ 'is-on': state.range === '30' }"
+                      t-on-click="() => this.selectRange('30')">30 дн.</button>
+              <button type="button" class="pmk-pchart__seg-btn"
+                      t-att-class="{ 'is-on': state.range === '90' }"
+                      t-on-click="() => this.selectRange('90')">90 дн.</button>
+              <button type="button" class="pmk-pchart__seg-btn"
+                      t-att-class="{ 'is-on': state.range === 'all' }"
+                      t-on-click="() => this.selectRange('all')">Всё</button>
+            </div>
+
+            <div t-if="state.data.grades and state.data.grades.length > 1" class="pmk-pchart__grades">
+              <button type="button" class="pmk-pchart__pill"
+                      t-att-class="{ 'is-on': !state.grade }"
+                      t-on-click="() => this.selectGrade('')">Все марки</button>
+              <t t-foreach="state.data.grades" t-as="g" t-key="g">
+                <button type="button" class="pmk-pchart__pill"
+                        t-att-class="{ 'is-on': state.grade === g }"
+                        t-on-click="() => this.selectGrade(g)" t-esc="g"/>
+              </t>
+            </div>
+          </div>
+        </div>
+
+        <t t-set="ch" t-value="chart"/>
+        <div t-if="ch" class="pmk-pchart__canvas-wrap">
+          <svg class="pmk-pchart__svg" t-att-viewBox="'0 0 ' + ch.W + ' ' + ch.H">
+            <!-- Подсветка 30-дневного окна -->
+            <rect t-att-x="ch.winX" t-att-y="ch.padT" t-att-width="ch.winW" t-att-height="ch.plotH"
+                  fill="#ecfdf5" opacity="0.6"/>
+
+            <!-- Горизонтальная сетка -->
+            <t t-foreach="ch.yTicks" t-as="yt" t-key="yt_index">
+              <line t-att-x1="ch.padL" t-att-x2="ch.padL + ch.plotW" t-att-y1="yt.y" t-att-y2="yt.y"
+                    stroke="#e5e7eb" stroke-width="1"/>
+              <text t-att-x="ch.padL - 10" t-att-y="yt.y + 4" text-anchor="end"
+                    font-size="11.5" fill="#667085" t-esc="yt.label"/>
+            </t>
+
+            <!-- Ось X -->
+            <t t-foreach="ch.xTicks" t-as="xt" t-key="xt_index">
+              <text t-att-x="xt.x" t-att-y="ch.H - 8" text-anchor="middle"
+                    font-size="11.5" fill="#667085" t-esc="xt.label"/>
+            </t>
+
+            <!-- Линии по маркам (в режиме «Все марки») или общий тренд (для одной марки) -->
+            <t t-foreach="ch.series" t-as="sr" t-key="sr.key">
+              <polyline t-if="sr.coords" t-att-points="sr.coords"
+                        fill="none" t-att-stroke="sr.color" stroke-width="2"
+                        t-att-stroke-dasharray="sr.dashed ? '4,3' : null"
+                        stroke-linejoin="round"/>
+            </t>
+
+            <!-- Пунктирная линия средней за 30 дней (для конкретной марки или единого товара) -->
+            <t t-if="ch.avgY !== null">
+              <line t-att-x1="ch.padL" t-att-x2="ch.padL + ch.plotW"
+                    t-att-y1="ch.avgY" t-att-y2="ch.avgY"
+                    stroke="#059669" stroke-width="1.5" stroke-dasharray="5,4"/>
+              <rect t-att-x="ch.padL + ch.plotW + 6" t-att-y="ch.avgY - 10" width="92" height="20" rx="5" fill="#059669"/>
+              <text t-att-x="ch.padL + ch.plotW + 52" t-att-y="ch.avgY + 4" text-anchor="middle"
+                    font-size="11" font-weight="600" fill="#ffffff" t-esc="ch.avgLabel"/>
+            </t>
+
+            <!-- Точки -->
+            <t t-foreach="ch.dots" t-as="pt" t-key="pt.id">
+              <circle t-att-cx="pt.cx" t-att-cy="pt.cy"
+                      t-att-r="pt.in_window ? 5 : 3.5"
+                      t-att-fill="pt.color"
+                      t-att-opacity="pt.in_window ? 1 : 0.45"
+                      stroke="#ffffff" stroke-width="1.4"
+                      style="cursor: pointer;"
+                      t-on-mouseenter="() => this.onHover(pt)"
+                      t-on-mouseleave="() => this.onLeave()"/>
+            </t>
+          </svg>
+
+          <div class="pmk-pchart__footer">
+            <div class="pmk-pchart__legend">
+              <t t-foreach="ch.legend" t-as="lg" t-key="lg.name">
+                <span t-att-class="lg.clickable ? 'pmk-pchart__leg-item pmk-pchart__leg-item--click' : 'pmk-pchart__leg-item'"
+                      t-on-click="() => lg.clickable and this.selectGrade(lg.gradeKey)">
+                  <span class="pmk-pchart__dot" t-att-style="'background:' + lg.color"/>
+                  <span t-esc="lg.name"/>
+                  <b t-if="lg.avgFmt" class="pmk-pchart__leg-avg" t-esc="lg.avgFmt"/>
+                </span>
+              </t>
+            </div>
+            <div t-if="state.hovered" class="pmk-pchart__hover">
+              <b t-esc="state.hovered.valFmt"/>
+              <t t-if="state.hovered.grade"> · <b t-esc="state.hovered.grade"/></t>
+              · <span t-esc="state.hovered.supplier"/> · <span t-esc="state.hovered.dateFmt"/>
+            </div>
+          </div>
+        </div>
+      </t>
+    </div>
+  </t>
+</templates>

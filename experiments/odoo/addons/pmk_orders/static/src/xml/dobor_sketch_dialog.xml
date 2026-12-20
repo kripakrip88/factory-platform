@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <t t-name="pmk_orders.DoborSketchDialog">
+    <Dialog size="'fullscreen'"
+            title="props.dialogTitle || 'Эскиз доборного элемента'"
+            withBodyPadding="false"
+            contentClass="'pmk-dobor-sketch-modal'">
+      <div class="pmk-dobor-sketch-wrap">
+        <div class="pmk-dobor-grid pmk-dobor-sketch-grid">
+          <div class="pmk-dobor-grid__main">
+            <DoborBuilder t-key="state.builderKey"
+                          record="this.virtualRecord"
+                          name="'profile_snapshot_json'"
+                          readonly="false"/>
+          </div>
+
+          <div class="pmk-dobor-grid__side pmk-dobor-sketch-side">
+            <div class="pmk-ds-section">
+              <div class="pmk-ds-section__head">
+                <span class="pmk-ds-section__title">Шаблон профиля</span>
+                <button type="button" class="pmk-ds-link"
+                        title="Открыть справочник «Шаблоны доборки» (Справочники → Шаблоны доборки)"
+                        t-on-click="() => this.openTemplatesCatalog()">
+                  <i class="fa fa-cog me-1" aria-hidden="true"/>Шаблоны
+                </button>
+              </div>
+              <select class="form-select form-select-sm pmk-ds-select"
+                      t-on-change="(ev) => this.onTemplateChange(ev)">
+                <option value="" t-att-selected="!state.activeTemplateId">— Выбрать стандартный профиль —</option>
+                <t t-foreach="state.templates" t-as="tmpl" t-key="tmpl.id">
+                  <option t-att-value="tmpl.id"
+                          t-att-selected="state.activeTemplateId == tmpl.id">
+                    <t t-esc="tmpl.name"/><t t-if="tmpl.developed_width"> (<t t-esc="Math.round(tmpl.developed_width)"/> мм)</t>
+                  </option>
+                </t>
+              </select>
+              <button type="button" class="pmk-ds-save-tmpl"
+                      t-att-disabled="state.savingTemplate or !state.stats.developed"
+                      title="Сохранить текущий нарисованный профиль в «Справочники → Шаблоны доборки»"
+                      t-on-click="() => this.saveAsTemplate()">
+                <i class="fa fa-bookmark-o me-1" aria-hidden="true"/>Сохранить текущий эскиз как шаблон
+              </button>
+            </div>
+
+            <div class="pmk-ds-section">
+              <div class="pmk-ds-section__head">
+                <span class="pmk-ds-section__title">Позиция</span>
+              </div>
+              <div class="pmk-ds-field">
+                <label class="pmk-ds-label">Наименование</label>
+                <input type="text" class="form-control form-control-sm"
+                       placeholder="Отлив, Аквилон, Конёк…"
+                       t-att-value="state.title"
+                       t-on-input="(ev) => (state.title = ev.target.value)"/>
+              </div>
+              <div class="pmk-ds-field" t-if="props.sheetName">
+                <label class="pmk-ds-label">Металл (партия)</label>
+                <div class="pmk-ds-readonly" t-esc="props.sheetName"/>
+              </div>
+              <div class="pmk-ds-field">
+                <label class="pmk-ds-label">Цвет / покрытие</label>
+                <select class="form-select form-select-sm"
+                        t-on-change="(ev) => this.onCoatingChange(ev)">
+                  <option value="" t-att-selected="!state.coatingId">Как в шапке партии</option>
+                  <t t-foreach="props.coatings || []" t-as="c" t-key="c.id">
+                    <option t-att-value="c.id"
+                            t-att-selected="state.coatingId == c.id"
+                            t-esc="c.name"/>
+                  </t>
+                </select>
+              </div>
+              <div class="pmk-ds-row2">
+                <div class="pmk-ds-field">
+                  <label class="pmk-ds-label">Длина, мм</label>
+                  <input type="number" class="form-control form-control-sm" min="10" max="2500"
+                         t-att-value="state.length"
+                         t-on-input="(ev) => (state.length = ev.target.value)"/>
+                </div>
+                <div class="pmk-ds-field">
+                  <label class="pmk-ds-label">Кол-во, шт</label>
+                  <input type="number" class="form-control form-control-sm" min="1"
+                         t-att-value="state.qty"
+                         t-on-input="(ev) => (state.qty = ev.target.value)"/>
+                </div>
+              </div>
+              <div class="pmk-ds-field">
+                <label class="pmk-ds-label">Цена за шт, ₽</label>
+                <input type="text" inputmode="decimal" class="form-control form-control-sm"
+                       placeholder="Авто по коэф. или вручную"
+                       t-att-value="state.priceUnit"
+                       t-on-input="(ev) => (state.priceUnit = ev.target.value)"/>
+              </div>
+            </div>
+
+            <div class="pmk-ds-section">
+              <div class="pmk-ds-section__head">
+                <span class="pmk-ds-section__title">Результат</span>
+              </div>
+              <div class="pmk-ds-kv">
+                <span>Развёртка</span>
+                <strong><t t-esc="state.stats.developed || 0"/> мм</strong>
+              </div>
+              <div class="pmk-ds-kv">
+                <span>Гибов</span>
+                <strong t-esc="state.stats.bends || 0"/>
+              </div>
+              <div class="pmk-ds-kv" t-if="state.stats.devExpr">
+                <span>Полки</span>
+                <span class="text-muted" t-esc="state.stats.devExpr"/>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <t t-set-slot="footer">
+        <div class="pmk-dobor-sketch-foot">
+          <div class="pmk-dobor-sketch-foot__summary" t-if="state.stats.developed">
+            <span>Развёртка: <strong t-esc="state.stats.developed"/> мм</span>
+            <span class="pmk-dobor-sketch-foot__dot">·</span>
+            <span>Гибов: <strong t-esc="state.stats.bends"/></span>
+            <span class="pmk-dobor-sketch-foot__dot" t-if="state.stats.devExpr">·</span>
+            <span class="text-muted" t-if="state.stats.devExpr" t-esc="state.stats.devExpr"/>
+          </div>
+          <div class="pmk-dobor-sketch-foot__btns">
+            <button type="button" class="btn btn-primary" t-on-click="() => this.onApply()">
+              Применить эскиз
+            </button>
+            <button type="button" class="btn btn-secondary" t-on-click="() => props.close()">
+              Отмена
+            </button>
+          </div>
+        </div>
+      </t>
+    </Dialog>
+  </t>
+</templates>

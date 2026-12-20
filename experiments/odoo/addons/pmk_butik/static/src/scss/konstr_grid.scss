@@ -7,6 +7,9 @@
 .o_pmk_konstr__mode {
   margin: 2px 0 10px;
 }
+.o_pmk_butik__bar .o_pmk_konstr__mode {
+  margin: 0;
+}
 
 .tab-pane:has(.o_pmk_konstr[data-mode="table"]) .o_field_widget[name="product_ids"] {
   display: none !important;

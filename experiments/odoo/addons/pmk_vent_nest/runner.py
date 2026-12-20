@@ -38,11 +38,15 @@ def _summary(variant):
 
 
 def _procs():
-    """Сколько раскладок считать одновременно (NEST_PROCS; расчётчик ставит 3). 1 — по очереди."""
-    try:
-        return max(1, int(os.environ.get("NEST_PROCS") or 1))
-    except ValueError:
-        return 1
+    """Сколько раскладок считать одновременно: NEST_PROCS или безопасно до 4 (оставляя 2 ядра Odoo/PG)."""
+    raw = os.environ.get("NEST_PROCS")
+    if raw:
+        try:
+            return max(1, int(raw))
+        except ValueError:
+            pass
+    cpus = os.cpu_count() or 2
+    return min(4, max(1, cpus - 2))
 
 
 def _rows_from_plan(p):
@@ -71,7 +75,12 @@ _PARAMS = None
 
 def _task(sves):
     """Одна раскладка в отдельном процессе: None — раскрой при 150 (с картинкой), иначе строка свеса."""
-    from vent_nesting import api
+    try:
+        os.nice(10)
+    except OSError:
+        pass
+    from vent_nesting import api, nest as _nest
+    _nest.RES = 4.0
     gap, edge = _PARAMS
     if sves is None:
         return api.plan(_ORDER, gap=gap, edge=edge, png=True)
@@ -111,6 +120,10 @@ def _plan_and_sves(api, order, gap, edge, progress):
 
 
 def run(workdir):
+    try:
+        os.nice(10)
+    except OSError:
+        pass
     with open(os.path.join(workdir, "pid"), "w") as f:
         f.write(str(os.getpid()))
     with open(os.path.join(workdir, "input.json"), encoding="utf-8") as f:

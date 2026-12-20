@@ -1,15 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
-  <!-- Воронка, шапка колонки (приёмка 01.10.2026, R10). Логика —
-       js/pipeline_kanban.js, оформление — scss/pipeline_kanban.scss.
-       Всё наше — только в воронке (env.pmkPipeline): тот же компонент
-       рисует шапку канбана лидов, и там она остаётся штатной. -->
+  <!-- Воронка сделок (редизайн Attio + Bonsai + ClickUp + Plain).
+       Логика — js/pipeline_kanban.js, оформление — scss/pipeline_kanban.scss.
+       Всё наше — только в воронке (env.pmkPipeline). -->
 
-  <!-- Сумма и значок зависших — штатные; полоски задач в воронке нет (задачи
-       на заводе не ведутся, полоска читалась как «непонятная»). Полоска
-       скрыта условием, а не вырезана: в канбане лидов она штатная. Сумма —
-       «Цена клиенту»: доход сделки берётся из главного расчёта
-       (deal_money.py). -->
   <t t-name="pmk_deal.ColumnProgress" t-inherit="crm.ColumnProgress" t-inherit-mode="primary">
     <xpath expr="//div[hasclass('o_column_progress')]" position="attributes">
       <attribute name="t-if">!env.pmkPipeline</attribute>
@@ -19,19 +13,38 @@
     </AnimatedNumber>
   </t>
 
-  <!-- Полоса цвета этапа над названием; число сделок «(N)» в воронке —
-       всегда (ядро прятало его, когда в виде есть полоска задач; вне
-       воронки — как у ядра). -->
+  <!-- Шапка колонки: точка цвета этапа, название, счётчик, кнопка персонального
+       сворачивания (38px полоска, localStorage), тонкая полоска прогресса.
+       Штатная шестерёнка GroupConfigMenu в воронке скрыта (убираем старую модалку этапа). -->
   <t t-name="pmk_deal.KanbanHeader" t-inherit="mail.RottingKanbanHeader" t-inherit-mode="primary">
-    <!-- 15.10.2026 (прототип канбана принят): вместо полосы по верхнему
-         краю — точка цвета этапа перед названием и тонкая полоска «где этап
-         в воронке» под шапкой (pmkStageProgress, js/pipeline_kanban.js). -->
+    <xpath expr="//GroupConfigMenu" position="attributes">
+      <attribute name="t-if">!env.pmkPipeline</attribute>
+    </xpath>
+    <xpath expr="//div[hasclass('o_kanban_header')]" position="inside">
+      <div t-if="env.pmkPipeline and isPmkLocalFolded and !group.isFolded"
+           class="pmk-col-folded-strip"
+           t-att-title="'Развернуть этап «' + group.displayName + '»'"
+           t-on-click="onToggleLocalFold">
+        <i class="fa fa-angle-double-right pmk-col-folded-ico" aria-hidden="true"/>
+        <span t-if="pmkStageColor" class="pmk-stage-dot"
+              t-attf-class="o_colorlist_item_color_{{ pmkStageColor }}" aria-hidden="true"/>
+        <span class="pmk-col-folded-title" t-esc="group.displayName"/>
+        <span class="pmk-col-folded-cnt" t-esc="group.count"/>
+      </div>
+    </xpath>
     <xpath expr="//div[hasclass('o_kanban_header_title')]" position="inside">
       <span t-if="pmkStageColor" class="pmk-stage-dot order-first"
             t-attf-class="o_colorlist_item_color_{{ pmkStageColor }}" aria-hidden="true"/>
+      <button t-if="env.pmkPipeline and !group.isFolded and !env.isSmall"
+              type="button"
+              class="btn pmk-col-fold-btn d-print-none"
+              title="Свернуть колонку (только для вас)"
+              t-on-click="onToggleLocalFold">
+        <i class="fa fa-angle-double-left" aria-hidden="true"/>
+      </button>
     </xpath>
     <xpath expr="//div[hasclass('o_kanban_header_title')]" position="after">
-      <div t-if="pmkStageColor and pmkStageProgress" class="pmk-stage-bar" aria-hidden="true">
+      <div t-if="pmkStageColor and pmkStageProgress and !isPmkLocalFolded" class="pmk-stage-bar" aria-hidden="true">
         <i t-attf-class="o_colorlist_item_color_{{ pmkStageColor }}"
            t-att-style="'width:' + pmkStageProgress + '%'"/>
       </div>
@@ -39,5 +52,351 @@
     <xpath expr="//span[@t-if='!progressBar and !props.list.model.useSampleModel']" position="attributes">
       <attribute name="t-if">(env.pmkPipeline or !progressBar) and !props.list.model.useSampleModel</attribute>
     </xpath>
+  </t>
+
+  <!-- Рендерер воронки: вставляет тулбар и левую панель фильтров рядом с доской.
+       Для не-воронки (env.pmkPipeline == false) ничего не добавляет. -->
+  <t t-name="pmk_deal.CrmKanbanRenderer" t-inherit="web.KanbanRenderer" t-inherit-mode="primary">
+    <xpath expr="//div[hasclass('o_kanban_renderer')]" position="before">
+      <PmkPipelineToolbar t-if="env.pmkPipeline and pmkPipelineCtrl" ctrl="pmkPipelineCtrl"/>
+      <PmkPipelineSidebar t-if="env.pmkPipeline and pmkPipelineCtrl" ctrl="pmkPipelineCtrl"/>
+    </xpath>
+  </t>
+
+  <!-- Список быстрых фильтров, своих фильтров (+ Свой фильтр) и менеджеров -->
+  <t t-name="pmk_deal.PipelineFilterList">
+    <div class="pmk-pf-list">
+      <div class="pmk-pf-section-title">Быстрые фильтры</div>
+      <t t-foreach="filters" t-as="f" t-key="f.key">
+        <button type="button"
+                class="pmk-pf-item"
+                t-att-class="{
+                  'is-active': state.activeFilter === f.key,
+                  'pmk-pf-item--danger': f.tone === 'danger' and f.count &gt; 0,
+                  'pmk-pf-item--warn': f.tone === 'warn' and f.count &gt; 0
+                }"
+                t-on-click="() => this.selectFilter(f.key)">
+          <i t-attf-class="fa {{ f.icon }} pmk-pf-ico" aria-hidden="true"/>
+          <span class="pmk-pf-label" t-esc="f.label"/>
+          <span class="pmk-pf-cnt" t-esc="f.count"/>
+        </button>
+      </t>
+
+      <!-- Свои фильтры (localStorage) + кнопка «+ Свой фильтр» -->
+      <div class="pmk-pf-divider"/>
+      <div class="pmk-pf-sec-row">
+        <span class="pmk-pf-section-title">Свои фильтры</span>
+        <button type="button"
+                class="pmk-pf-add-btn"
+                title="Создать свой быстрый фильтр"
+                t-on-click="() => this.toggleCreateForm()">
+          <i class="fa fa-plus" aria-hidden="true"/> Свой фильтр
+        </button>
+      </div>
+
+      <!-- Мини-форма создания своего фильтра -->
+      <div t-if="form.open" class="pmk-cf-form" t-on-click.stop="">
+        <input type="text"
+               class="pmk-cf-input"
+               placeholder="Название фильтра..."
+               t-model="form.name"/>
+        <div class="pmk-cf-colors">
+          <t t-foreach="colorChoices" t-as="c" t-key="c.key">
+            <button type="button"
+                    class="pmk-color-dot"
+                    t-att-class="{ 'is-selected': form.color === c.key }"
+                    t-att-style="'background:' + c.hex"
+                    t-att-title="c.label"
+                    t-on-click="() => { this.form.color = c.key; }"/>
+          </t>
+        </div>
+        <input type="text"
+               class="pmk-cf-input"
+               placeholder="Текст (название / компания)"
+               t-model="form.text"/>
+        <select class="pmk-cf-input" t-model="form.managerId">
+          <option value="">Любой менеджер</option>
+          <t t-foreach="state.managers" t-as="mgr" t-key="mgr.id">
+            <option t-att-value="mgr.id" t-esc="mgr.name"/>
+          </t>
+        </select>
+        <div class="pmk-cf-row2">
+          <input type="number"
+                 min="0"
+                 step="50000"
+                 class="pmk-cf-input"
+                 placeholder="От ₽"
+                 t-model="form.minAmount"/>
+          <input type="number"
+                 min="0"
+                 class="pmk-cf-input"
+                 placeholder="От дн."
+                 t-model="form.minDays"/>
+        </div>
+        <label class="pmk-cf-check">
+          <input type="checkbox" t-model="form.onlyPhone"/>
+          <span>Только с телефоном</span>
+        </label>
+        <label class="pmk-cf-check">
+          <input type="checkbox" t-model="form.onlyOverdue"/>
+          <span>Только просроченные</span>
+        </label>
+        <div class="pmk-cf-actions">
+          <button type="button" class="pmk-cf-btn" t-on-click="() => this.toggleCreateForm()">Отмена</button>
+          <button type="button" class="pmk-cf-btn pmk-cf-btn--save"
+                  t-att-disabled="!form.name.trim()"
+                  t-on-click="() => this.saveCustomFilter()">Сохранить</button>
+        </div>
+      </div>
+
+      <!-- Список сохранённых своих фильтров -->
+      <t t-foreach="state.prefs.customFilters || []" t-as="cf" t-key="cf.id">
+        <div class="pmk-pf-custom-wrap">
+          <button type="button"
+                  class="pmk-pf-item pmk-pf-item--custom"
+                  t-att-class="{ 'is-active': state.activeFilter === 'custom:' + cf.id }"
+                  t-on-click="() => this.selectCustomFilter(cf.id)">
+            <span class="pmk-pf-dot" t-att-style="'background:' + this.colorHex(cf.color)"/>
+            <span class="pmk-pf-label" t-esc="cf.name"/>
+            <span class="pmk-pf-cnt" t-esc="state.customCounts[cf.id] || 0"/>
+          </button>
+          <button type="button"
+                  class="pmk-pf-del"
+                  title="Удалить фильтр"
+                  t-on-click="(ev) => this.removeCustomFilter(ev, cf.id)">×</button>
+        </div>
+      </t>
+
+      <t t-if="state.managers.length">
+        <div class="pmk-pf-divider"/>
+        <div class="pmk-pf-section-title">Менеджеры</div>
+        <t t-foreach="state.managers" t-as="mgr" t-key="mgr.id">
+          <button type="button"
+                  class="pmk-pf-item"
+                  t-att-class="{ 'is-active': state.activeManagerId === mgr.id }"
+                  t-on-click="() => this.selectManager(mgr.id)">
+            <span class="pmk-pf-avatar" t-esc="mgr.name.slice(0, 1).toUpperCase()"/>
+            <span class="pmk-pf-label" t-esc="mgr.name"/>
+            <span class="pmk-pf-cnt" t-esc="mgr.count"/>
+          </button>
+        </t>
+      </t>
+    </div>
+  </t>
+
+  <!-- Левая сворачиваемая панель фильтров (широкие экраны >= 1400px) -->
+  <t t-name="pmk_deal.PipelineSidebar">
+    <aside class="pmk-pipe-sidebar"
+           t-att-class="{ 'is-collapsed': state.prefs.sidebarCollapsed }">
+      <div class="pmk-pipe-sidebar-head">
+        <span t-if="!state.prefs.sidebarCollapsed" class="pmk-pipe-sidebar-title">Фильтры</span>
+        <button type="button"
+                class="pmk-pipe-sidebar-toggle"
+                t-att-title="state.prefs.sidebarCollapsed ? 'Развернуть панель фильтров' : 'Свернуть панель фильтров'"
+                t-on-click="() => props.ctrl.toggleSidebar()">
+          <i t-attf-class="fa {{ state.prefs.sidebarCollapsed ? 'fa-arrow-right' : 'fa-arrow-left' }}"
+             aria-hidden="true"/>
+        </button>
+      </div>
+      <div t-if="!state.prefs.sidebarCollapsed" class="pmk-pipe-sidebar-body">
+        <PmkPipelineFilterList ctrl="props.ctrl"/>
+      </div>
+    </aside>
+  </t>
+
+  <!-- Компактная шапка воронки: «Фильтры» (< 1400px), активный фильтр, «Настроить вид» -->
+  <t t-name="pmk_deal.PipelineToolbar">
+    <div class="pmk-pipe-toolbar" t-ref="toolbarRoot">
+      <div class="pmk-pipe-toolbar-l">
+        <!-- На узких экранах (< 1400px): кнопка «Фильтры» с поповером -->
+        <div class="pmk-pipe-popover-anchor pmk-pipe-narrow-filters">
+          <button type="button"
+                  class="pmk-pipe-btn"
+                  t-att-class="{ 'is-active': state.filtersOpen or !!activeFilterLabel }"
+                  t-on-click="(ev) => props.ctrl.toggleFiltersPopover(ev)">
+            <i class="fa fa-filter" aria-hidden="true"/>
+            <span>Фильтры</span>
+            <span t-if="activeFilterLabel" class="pmk-pipe-badge" t-esc="state.shownCount"/>
+          </button>
+          <div t-if="state.filtersOpen"
+               class="pmk-pipe-popover pmk-pipe-popover--left"
+               t-on-click.stop="">
+            <PmkPipelineFilterList ctrl="props.ctrl" onSelect="() => props.ctrl.closePopovers()"/>
+          </div>
+        </div>
+
+        <!-- Плашка активного быстрого фильтра -->
+        <div t-if="activeFilterLabel" class="pmk-pipe-active-pill">
+          <span t-esc="activeFilterLabel"/>
+          <span class="pmk-pipe-active-cnt">
+            (<t t-esc="state.shownCount"/> из <t t-esc="state.totalCount"/>)
+          </span>
+          <button type="button" class="pmk-pipe-pill-x" title="Сбросить фильтр"
+                  t-on-click="() => props.ctrl.resetFilters()">×</button>
+        </div>
+
+        <!-- Индикатор свёрнутых колонок -->
+        <div t-if="foldedCount &gt; 0" class="pmk-pipe-folded-pill">
+          <span>Свёрнуто колонок: <t t-esc="foldedCount"/></span>
+          <button type="button" class="pmk-pipe-link-btn"
+                  t-on-click="() => props.ctrl.unfoldAllColumns()">Развернуть все</button>
+        </div>
+      </div>
+
+      <div class="pmk-pipe-toolbar-r">
+        <div class="pmk-pipe-popover-anchor">
+          <button type="button"
+                  class="pmk-pipe-btn"
+                  t-att-class="{ 'is-active': state.customizeOpen }"
+                  t-on-click="(ev) => props.ctrl.toggleCustomize(ev)">
+            <i class="fa fa-sliders" aria-hidden="true"/>
+            <span>Настроить вид</span>
+          </button>
+
+          <!-- Поповер настройки карточки: видимость, 24 иконки, 7 цветов, подсветка, этапы -->
+          <div t-if="state.customizeOpen"
+               class="pmk-pipe-popover pmk-pipe-popover--right pmk-pipe-customizer"
+               t-on-click.stop="">
+            <div class="pmk-cust-head">
+              <span class="pmk-cust-title">Настройка вида воронки</span>
+              <button type="button" class="pmk-cust-close"
+                      t-on-click="() => props.ctrl.closePopovers()">×</button>
+            </div>
+
+            <div class="pmk-cust-section">
+              <div class="pmk-cust-sec-title">Поля, иконки и цвет строк</div>
+              <div class="pmk-cust-fields">
+                <t t-foreach="cardFields" t-as="f" t-key="f.key">
+                  <div class="pmk-cust-field-row">
+                    <label class="pmk-cust-check">
+                      <input type="checkbox"
+                             t-att-checked="state.prefs.fields[f.key]"
+                             t-on-change="() => props.ctrl.toggleField(f.key)"/>
+                      <span t-esc="f.label"/>
+                    </label>
+                    <div class="pmk-cust-row-tools">
+                      <!-- Выбор цвета подсветки строки/иконки -->
+                      <button type="button"
+                              class="pmk-cust-color-btn"
+                              t-att-class="{ 'is-open': ui.openColorField === f.key }"
+                              title="Цвет иконки и строки"
+                              t-on-click="() => this.toggleColorPicker(f.key)">
+                        <span class="pmk-color-dot-sm"
+                              t-att-style="'background:' + this.colorHex(state.prefs.fieldColors?.[f.key] || 'neutral')"/>
+                      </button>
+                      <!-- Выбор FA-иконки -->
+                      <button type="button"
+                              class="pmk-cust-ico-btn"
+                              t-att-class="{ 'is-open': ui.openIconField === f.key }"
+                              title="Выбрать иконку"
+                              t-on-click="() => this.toggleIconPicker(f.key)">
+                        <i t-attf-class="fa {{ state.prefs.icons[f.key] || f.defaultIcon }}"
+                           t-att-style="'color:' + this.colorHex(state.prefs.fieldColors?.[f.key] || 'neutral')"
+                           aria-hidden="true"/>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Палитра 7 цветов -->
+                  <div t-if="ui.openColorField === f.key" class="pmk-cust-color-bar">
+                    <t t-foreach="colorChoices" t-as="c" t-key="c.key">
+                      <button type="button"
+                              class="pmk-color-dot"
+                              t-att-class="{ 'is-selected': (state.prefs.fieldColors?.[f.key] || 'neutral') === c.key }"
+                              t-att-style="'background:' + c.hex"
+                              t-att-title="c.label"
+                              t-on-click="() => this.pickColor(f.key, c.key)"/>
+                    </t>
+                  </div>
+
+                  <!-- Сетка 24 FA-иконок (8×3) -->
+                  <div t-if="ui.openIconField === f.key" class="pmk-cust-ico-grid">
+                    <t t-foreach="iconChoices" t-as="ic" t-key="ic">
+                      <button type="button"
+                              class="pmk-cust-ico-choice"
+                              t-att-class="{ 'is-selected': state.prefs.icons[f.key] === ic }"
+                              t-att-title="ic"
+                              t-on-click="() => this.pickIcon(f.key, ic)">
+                        <i t-attf-class="fa {{ ic }}" aria-hidden="true"/>
+                      </button>
+                    </t>
+                  </div>
+                </t>
+              </div>
+            </div>
+
+            <div class="pmk-cust-section">
+              <div class="pmk-cust-sec-title">Цветная подсветка (полоска 3 px слева)</div>
+              <div class="pmk-cust-rules">
+                <label class="pmk-cust-rule">
+                  <input type="checkbox"
+                         t-att-checked="state.prefs.highlights.overdue"
+                         t-on-change="() => props.ctrl.toggleHighlight('overdue')"/>
+                  <span class="pmk-cust-swatch pmk-cust-swatch--red"/>
+                  <span>Просроченная задача / срок</span>
+                </label>
+
+                <div class="pmk-cust-rule">
+                  <label class="pmk-cust-check">
+                    <input type="checkbox"
+                           t-att-checked="state.prefs.highlights.stale"
+                           t-on-change="() => props.ctrl.toggleHighlight('stale')"/>
+                    <span class="pmk-cust-swatch pmk-cust-swatch--amber"/>
+                    <span>Без движения &gt;</span>
+                  </label>
+                  <input type="number"
+                         min="1"
+                         max="365"
+                         class="pmk-cust-num"
+                         t-att-value="state.prefs.highlights.staleDays"
+                         t-on-change="(ev) => props.ctrl.setStaleDays(ev.target.value)"/>
+                  <span class="pmk-cust-unit">дн.</span>
+                </div>
+
+                <div class="pmk-cust-rule">
+                  <label class="pmk-cust-check">
+                    <input type="checkbox"
+                           t-att-checked="state.prefs.highlights.highValue"
+                           t-on-change="() => props.ctrl.toggleHighlight('highValue')"/>
+                    <span class="pmk-cust-swatch pmk-cust-swatch--green"/>
+                    <span>Приоритет / сумма ≥</span>
+                  </label>
+                  <input type="number"
+                         min="0"
+                         step="50000"
+                         class="pmk-cust-num pmk-cust-num--wide"
+                         t-att-value="state.prefs.highlights.highValueAmount"
+                         t-on-change="(ev) => props.ctrl.setHighValueAmount(ev.target.value)"/>
+                  <span class="pmk-cust-unit">₽</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Управление этапами (показать / свернуть колонки) -->
+            <div t-if="state.stages.length" class="pmk-cust-section">
+              <div class="pmk-cust-sec-title">Этапы на доске</div>
+              <div class="pmk-cust-stages">
+                <t t-foreach="state.stages" t-as="st" t-key="st.key">
+                  <label class="pmk-cust-stage-row">
+                    <input type="checkbox"
+                           t-att-checked="!state.prefs.foldedCols?.[st.key]"
+                           t-on-change="() => props.ctrl.toggleFoldColumn(st.key)"/>
+                    <span class="pmk-cust-stage-name" t-esc="st.name"/>
+                    <span class="pmk-cust-stage-cnt" t-esc="st.count"/>
+                  </label>
+                </t>
+              </div>
+            </div>
+
+            <div class="pmk-cust-foot">
+              <button type="button" class="pmk-pipe-link-btn"
+                      t-on-click="() => props.ctrl.resetPrefs()">Сбросить по умолчанию</button>
+              <button type="button" class="pmk-pipe-btn pmk-pipe-btn--primary"
+                      t-on-click="() => props.ctrl.closePopovers()">Готово</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </t>
 </templates>

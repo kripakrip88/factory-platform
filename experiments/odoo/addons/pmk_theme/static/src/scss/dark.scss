@@ -331,7 +331,7 @@ $pmk-dark-alerts: (
   // середина между прежним тёмным лаймом и поверхностью списка (#272a30).
   // Подпись группы светлая (раздел 2, .text-black), контраст не страдает.
   body.o_nexus_dark .o_list_renderer tr.o_group_header {
-    --table-bg: #262a22;
+    --table-bg: #2a2d34;
   }
 
   body.o_nexus_dark .o_list_renderer .o_data_row:not([class*="text-"]) > td.o_pmk_zero {
@@ -783,13 +783,13 @@ $pmk-dark-alerts: (
   // выбранная строка списка без группировки выходила почти белой со светлым
   // текстом (вывод по коду). Наведение на выбранной — светлее на 7 %.
   body.o_nexus_dark .o_list_renderer .o_data_row.o_data_row_selected {
-    --table-bg: #3d451e;
+    --table-bg: #1e293b;
     --table-color: #e4e1da;
     --table-striped-bg: transparent !important;
-    --table-hover-bg: rgba(255, 255, 255, 0.07) !important;
+    --table-hover-bg: rgba(59, 130, 246, 0.12) !important;
 
     > td.o_list_record_selector {
-      box-shadow: inset 3px 0 0 #9bb52a,
+      box-shadow: inset 3px 0 0 #3b82f6,
                   inset 0 0 0 9999px var(--table-bg-state, var(--table-bg-type, var(--table-accent-bg)));
     }
   }
@@ -1464,7 +1464,7 @@ $pmk-dark-alerts: (
 @media screen and (min-width: 768px) {
 
   body.o_nexus_dark .o_action_manager .o_form_view .o_form_sheet > .pmk-doc-top,
-  body.o_nexus_dark .o_action_manager .o_form_view .o_form_sheet:has(> .pmk-doc-top) > .o_notebook > .o_notebook_content:not(:has(> .tab-pane > .o_field_widget:only-child > .o_field_x2many_list)) {
+  body.o_nexus_dark .o_action_manager .o_form_view .o_form_sheet:has(> .pmk-doc-top) > .o_notebook > .o_notebook_content:not(:has(> .tab-pane.active > .o_field_widget:only-child > .o_field_x2many_list)) {
     background: var(--pmk-surface);
     border-color: var(--pmk-border);
   }
@@ -1546,7 +1546,7 @@ $pmk-dark-alerts: (
 
   // Во вкладке одна таблица (шаг 52.4: карточки нет, рамка — сама таблица):
   // вкладка срастается с шапкой таблицы, а она в тёмной светлее карточки.
-  body.o_nexus_dark .o_action_manager .o_form_view .o_form_sheet:has(> .pmk-doc-top) > .o_notebook:has(> .o_notebook_content > .tab-pane > .o_field_widget:only-child > .o_field_x2many_list) > .o_notebook_headers {
+  body.o_nexus_dark .o_action_manager .o_form_view .o_form_sheet:has(> .pmk-doc-top) > .o_notebook:has(> .o_notebook_content > .tab-pane.active > .o_field_widget:only-child > .o_field_x2many_list) > .o_notebook_headers {
     --pmk-tab-fill: var(--pmk-surface-2, #2e3138);
   }
 }
@@ -1621,5 +1621,129 @@ $pmk-dark-alerts: (
       background: rgba(255, 255, 255, 0.08) !important;
       color: var(--pmk-ink) !important;
     }
+  }
+}
+
+// ═══ Редизайн тёмной темы (P0/P1 фиксы: модалки, Ассистент, свитчер, Почта) ═══
+@media screen {
+  // Крестик закрытия в модалках
+  body.o_nexus_dark .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%) !important;
+    opacity: 0.78;
+
+    &:hover {
+      opacity: 1;
+    }
+  }
+
+  // Кнопка «Ассистент ✦» в навбаре и сайдбаре
+  body.o_nexus_dark .o_pmk_ai__btn {
+    background: #272a30 !important;
+    border-color: #3d414a !important;
+    color: #e5e7eb !important;
+
+    .o_pmk_ai__lbl,
+    .o_pmk_ai__star {
+      color: #e5e7eb !important;
+    }
+
+    &:hover,
+    &.o_pmk_ai__btn--on {
+      background: #32363e !important;
+      color: #ffffff !important;
+
+      .o_pmk_ai__lbl,
+      .o_pmk_ai__star {
+        color: #ffffff !important;
+      }
+    }
+  }
+
+  // Переключатель видов в control panel (исправляем невидимую иконку на активной кнопке)
+  body.o_nexus_dark nav.o_cp_switch_buttons {
+    background: #1a1d24 !important;
+    border-color: #3d414a !important;
+
+    > .o_switch_view {
+      color: #9ca3af !important;
+
+      i.pmk_vi {
+        background-color: #9ca3af !important;
+      }
+
+      &:hover {
+        background: rgba(255, 255, 255, 0.08) !important;
+        color: #f3f4f6 !important;
+
+        i.pmk_vi {
+          background-color: #f3f4f6 !important;
+        }
+      }
+
+      &.active {
+        background: #2e3340 !important;
+        color: #f3f4f6 !important;
+
+        i.pmk_vi {
+          background-color: #f3f4f6 !important;
+        }
+      }
+    }
+  }
+
+  // Почта: кнопка «Написать» и пункты левого меню
+  body.o_nexus_dark .o_mail_client_topbar .btn-primary {
+    background: #2e3440 !important;
+    border-color: #4b5563 !important;
+    color: #f3f4f6 !important;
+
+    &:hover:not(:disabled) {
+      background: #3b4252 !important;
+      border-color: #6b7280 !important;
+      color: #ffffff !important;
+    }
+  }
+
+  body.o_nexus_dark .o_mail_client .o_mail_client_folder {
+    color: #d1d5db !important;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.06) !important;
+      color: #f3f4f6 !important;
+    }
+
+    &.active {
+      background: #2b303b !important;
+      color: #ffffff !important;
+    }
+  }
+
+  // Секции таблиц (tr.o_is_line_section) и пилюли подборщика (.pmk-catbar__pill)
+  body.o_nexus_dark .o_list_renderer .o_list_table tr.o_is_line_section > td,
+  body.o_nexus_dark .o_list_renderer .o_list_table tr.o_is_line_note > td {
+    background: #222630 !important;
+    color: #e5e7eb !important;
+    border-color: #3d414a !important;
+  }
+
+  body.o_nexus_dark .pmk-catbar__pill {
+    background: #262a34 !important;
+    border-color: #3d414a !important;
+    color: #e5e7eb !important;
+  }
+
+  body.o_nexus_dark .pmk-catbar__pill-x {
+    color: #9ca3af !important;
+
+    &:hover {
+      color: #f3f4f6 !important;
+    }
+  }
+
+  // Теги many2many_tags
+  body.o_nexus_dark .o_field_many2many_tags .o_tag {
+    background: #2a2e38 !important;
+    color: #e5e7eb !important;
+    border-color: #3d414a !important;
   }
 }

@@ -55,6 +55,8 @@ export class ZkInvoiceGridField extends Component {
 
         onMounted(() => {
             this._lastCoef = String(this.props.record.data.markup_coef || 0);
+        this._lastGrade = String(this.props.record.data.steel_grade_id?.[0] || this.props.record.data.steel_grade_id?.id || 0);
+        this._lastRebarGrade = String(this.props.record.data.rebar_grade_id?.[0] || this.props.record.data.rebar_grade_id?.id || 0);
             this._syncToRecord();
             this._schedulePreview(50);
             setTimeout(() => this.focusCell(0, "mark"), 40);
@@ -65,6 +67,15 @@ export class ZkInvoiceGridField extends Component {
             if (coefKey !== this._lastCoef) {
                 this._lastCoef = coefKey;
                 this._applyCoefPrices(nextProps.record.data.markup_coef);
+            }
+            const gVal = nextProps.record.data.steel_grade_id;
+            const gradeKey = String(Array.isArray(gVal) ? gVal[0] : (gVal?.id || gVal || 0));
+            const rgVal = nextProps.record.data.rebar_grade_id;
+            const rGradeKey = String(Array.isArray(rgVal) ? rgVal[0] : (rgVal?.id || rgVal || 0));
+            if (gradeKey !== this._lastGrade || rGradeKey !== this._lastRebarGrade) {
+                this._lastGrade = gradeKey;
+                this._lastRebarGrade = rGradeKey;
+                this._fetchPreview();
             }
         });
     }
@@ -141,6 +152,8 @@ export class ZkInvoiceGridField extends Component {
     async _fetchPreview() {
         const data = this.props.record.data;
         const orderId = Array.isArray(data.order_id) ? data.order_id[0] : (data.order_id?.id || data.order_id || false);
+        const gradeId = Array.isArray(data.steel_grade_id) ? data.steel_grade_id[0] : (data.steel_grade_id?.id || data.steel_grade_id || false);
+        const rebarGradeId = Array.isArray(data.rebar_grade_id) ? data.rebar_grade_id[0] : (data.rebar_grade_id?.id || data.rebar_grade_id || false);
 
         const req = this.state.rows.map((r) => ({
             uid: r.uid,
@@ -153,7 +166,7 @@ export class ZkInvoiceGridField extends Component {
             const res = await this.env.services.orm.call(
                 "pmk.zk.invoice.wizard",
                 "pmk_preview_batch",
-                [req, orderId]
+                [req, orderId, gradeId, rebarGradeId]
             );
             const byUid = new Map((res || []).map((item) => [item.uid, item]));
             let qtyChanged = false;

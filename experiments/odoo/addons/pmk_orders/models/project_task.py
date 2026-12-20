@@ -53,7 +53,7 @@ from markupsafe import Markup, escape
 from odoo import Command, _, api, fields, models
 from odoo.tools.misc import clean_context
 
-from .work_days import WEEKDAYS, add_work_days
+from .work_days import WEEKDAYS, add_work_days, count_work_days
 
 ORDERED = [("yes", "Да"), ("no", "Нет")]
 # «Получен частично» — шаг З-5 (pmk_tech, «Материал пришёл»): пришла часть
@@ -123,6 +123,9 @@ class ProjectTask(models.Model):
     pmk_paid_pct = fields.Float(
         "Оплачено, %", compute="_compute_pmk_paid_pct", store=True, digits=(6, 0),
         aggregator=None, help="Сумма оплаты от суммы заказа. Сумма 0 — 0 %.")
+    pmk_prod_start_date = fields.Date(
+        "Дата запуска в производство", copy=False,
+        help="Ставится автоматически при переходе заказа в этап «В работе / В производство».")
     pmk_ready_date = fields.Date("Дата готовности")
     pmk_ship_date = fields.Date("Дата отгрузки (факт)")
     pmk_note = fields.Text("Доп. инфо")
@@ -242,6 +245,29 @@ class ProjectTask(models.Model):
         if vals.get("pmk_date_start") and vals.get("pmk_guarantee", True):
             letter = self.filtered(lambda row: row.pmk_is_order and row.pmk_guarantee)
         res = super().write(vals)
+        # Автоматически фиксируем даты запуска в производство и готовности заказа
+        # при смене этапа — их подтягивает паспорт качества.
+        if vals.get("stage_id"):
+            today = fields.Date.context_today(self)
+            for row in self.filtered("pmk_is_order"):
+                code = row.stage_id.pmk_order_stage or ""
+                st_name = (row.stage_id.name or "").lower()
+                upd = {}
+                if (code == "work" or "производств" in st_name) and not row.pmk_prod_start_date:
+                    upd["pmk_prod_start_date"] = today
+                if (code == "ready" or "готов" in st_name) and not row.pmk_ready_date:
+                    upd["pmk_ready_date"] = today
+                if upd:
+                    super(ProjectTask, row.with_context(**{AUTO_DATES: True})).write(upd)
+                    # Если у заказа уже есть черновики паспортов без даты окончания — подставим
+                    if upd.get("pmk_ready_date") and row.pmk_sale_order_id and "pmk.quality.passport" in self.env:
+                        drafts = self.env["pmk.quality.passport"].sudo().search([
+                            ("sale_order_id", "=", row.pmk_sale_order_id.id),
+                            ("state", "=", "draft"),
+                            ("date_end", "=", False),
+                        ])
+                        if drafts:
+                            drafts.with_context(pmk_skip_versioning=True).write({"date_end": upd["pmk_ready_date"]})
         if first_paid:
             first_paid._pmk_replan_from_payment()
         for row in new_guarantee | letter:
@@ -575,3 +601,114 @@ class ProjectTask(models.Model):
                 row._pmk_write_plan(plan, prefix=prefix)
             elif always_note:
                 row._pmk_log_plan(plan, prefix=prefix)
+
+    # ─── Данные для диаграммы Ганта «Заказы в работе» ────────────────────
+    @api.model
+    def pmk_get_gantt_data(self, show_all=False):
+        """Быстрая выборка заказов в работе для OWL-диаграммы Ганта."""
+        today = fields.Date.context_today(self)
+        project = self._pmk_orders_project()
+        if not project:
+            return {"today": today.isoformat(), "tasks": []}
+
+        domain = [("project_id", "=", project.id)]
+        env_task = self
+        if show_all:
+            env_task = self.with_context(active_test=False)
+        else:
+            domain += [
+                ("stage_id.pmk_order_stage", "!=", "shipped"),
+                ("stage_id.fold", "=", False),
+            ]
+
+        tasks = env_task.search(domain, order="pmk_date_due asc, stage_id asc, id desc")
+        win_from = today - datetime.timedelta(days=180)
+        win_to = today + datetime.timedelta(days=365)
+        workdays, holidays = self._pmk_work_calendar(self.env.company, win_from, win_to)
+
+        pay_labels = {
+            "paid": "Оплачен",
+            "partial": "Предоплата",
+            "postpay": "Постоплата",
+            "unpaid": "Не оплачен",
+        }
+        stage_colors = {
+            "queue": "#98a2b3",
+            "drawings": "#2e90fa",
+            "metal": "#f79009",
+            "work": "#2e90fa",
+            "pause": "#f04438",
+            "ready": "#12b76a",
+            "shipped": "#98a2b3",
+        }
+
+        result = []
+        for task in tasks:
+            order = task.pmk_sale_order_id
+            stage_code = task.stage_id.pmk_order_stage or ""
+            is_done = stage_code in ("ready", "shipped")
+
+            start_date = task.pmk_date_start
+            start_from_create = False
+            if not start_date:
+                start_from_create = True
+                start_date = (
+                    fields.Date.context_today(task, timestamp=task.create_date)
+                    if task.create_date else today
+                )
+
+            due_date = task.pmk_date_due
+            if not due_date:
+                workdays_left = None
+                bar_status = "nodate"
+            else:
+                workdays_left = count_work_days(today, due_date, workdays, holidays)
+                if due_date < today and not is_done:
+                    bar_status = "overdue"
+                elif workdays_left <= 2 and not is_done:
+                    bar_status = "soon"
+                else:
+                    bar_status = "ok"
+
+            if order:
+                pay_status = getattr(order, "pmk_pay_status", "unpaid") or "unpaid"
+            elif task.pmk_paid_pct >= 99:
+                pay_status = "paid"
+            elif task.pmk_paid_pct > 0:
+                pay_status = "partial"
+            elif task.pmk_guarantee:
+                pay_status = "postpay"
+            else:
+                pay_status = "unpaid"
+
+            order_number = (
+                (order.name if order else "")
+                or task.pmk_invoice
+                or task.pmk_deal_number
+                or ("#%s" % task.id)
+            )
+            result.append({
+                "id": task.id,
+                "name": task.name or "",
+                "partner_name": task.partner_id.name or "",
+                "order_number": order_number,
+                "sale_order_name": order.name if order else "",
+                "deal_number": task.pmk_deal_number or "",
+                "stage_name": task.stage_id.name or "",
+                "stage_code": stage_code,
+                "stage_color": stage_colors.get(stage_code, "#98a2b3"),
+                "pay_status": pay_status,
+                "pay_label": pay_labels.get(pay_status, "Не оплачен"),
+                "date_start": start_date.isoformat(),
+                "date_start_text": date_text(start_date),
+                "date_due": due_date.isoformat() if due_date else "",
+                "date_due_text": date_text(due_date) if due_date else "",
+                "start_from_create": start_from_create,
+                "lead_text": task.pmk_lead_text or "",
+                "workdays_left": workdays_left,
+                "bar_status": bar_status,
+                "active": bool(task.active),
+            })
+
+        return {"today": today.isoformat(), "tasks": result}
+

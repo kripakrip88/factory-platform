@@ -1372,7 +1372,7 @@ $pmk-badge-ink: (
   --ListRenderer-thead-bg-color: #f3f3f3;
 
   tr.o_group_header {
-    --table-bg: #f4f8df;
+    --table-bg: #f8f9fa;
 
     .o_list_number > span.fw-bold {
       font-weight: 700 !important;
@@ -1934,50 +1934,32 @@ body.o_nexus_dark .o_dialog .o_field_widget.o_mail_composer_message {
   }
 }
 
-// ─── 30.4 Выбранные строки списка — лаймом, как открытое письмо ─────────────
-//
-// Ядро помечает выбранную строку классами table-info и o_data_row_selected
-// (web/static/src/views/list/list_renderer.js, getRowClass): голубой фон
-// Bootstrap. Тема (theme_nexus lists.scss) задаёт у .table-info подложку
-// полосатой строки #f9f9f9 с !important — а список без группировки полосатый
-// (table-striped), и подложка ложится тенью поверх фона ячейки: каждая
-// вторая выбранная строка выглядела невыбранной (вывод по коду). Здесь —
-// лайм открытого письма в почте (--mc-active-bg, раздел «Почтовый клиент:
-// выбранное — лаймом») и оливковая полоска 3 px слева, как у него же; подложка
-// полос у выбранной строки прозрачная. Три состояния различаются: под
-// курсором — серая подложка темы; выбрана — лайм, полоска и чёрная галочка;
-// выбрана и под курсором — лайм на 8 % темнее. Цвет повторён словом: над
-// списком плашка «N выбрано». Вес (0,3,0) выше .table-info темы (0,1,0).
+// ─── 30.4 Выбранные строки списка — спокойная мягкая сине-серая подсветка ────
 .o_list_renderer .o_data_row.o_data_row_selected {
-  --table-bg: #ddeb94;
-  --table-color: #16191c;
+  --table-bg: #eff6ff;
+  --table-color: #111827;
   --table-striped-bg: transparent !important;
-  --table-hover-bg: rgba(22, 25, 28, 0.08) !important;
+  --table-hover-bg: rgba(37, 99, 235, 0.06) !important;
 
-  // Вторая тень — подложка Bootstrap (наведение, полосы: ядро рисует их тенью
-  // inset 9999px, web/static/lib/bootstrap/scss/_tables.scss). Без неё у
-  // ячейки галочки пропало бы наведение.
   > td.o_list_record_selector {
-    box-shadow: inset 3px 0 0 #7f9412,
+    box-shadow: inset 3px 0 0 #2563eb,
                 inset 0 0 0 9999px var(--table-bg-state, var(--table-bg-type, var(--table-accent-bg)));
   }
 }
 
-// Плашка «N выбрано» над списком — тот же лайм вместо голубого ядра;
-// «Выбрать все» в ней — без бирюзовой заливки (btn-info ядра,
-// web/static/src/views/view_components/selection_box.xml).
+// Плашка «N выбрано» над списком — спокойный нейтральный тон вместо кислотного лайма.
 .o_selection_box .list-group-item.active {
-  background-color: #ddeb94 !important;
-  border-color: #b5c75a !important;
-  color: #16191c !important;
+  background-color: #eef2f7 !important;
+  border-color: #cbd5e1 !important;
+  color: #111827 !important;
 
   .o_select_domain.btn-info {
-    background: rgba(22, 25, 28, 0.08) !important;
+    background: rgba(17, 24, 39, 0.07) !important;
     border: 0 !important;
-    color: #16191c !important;
+    color: #111827 !important;
 
     &:hover {
-      background: rgba(22, 25, 28, 0.14) !important;
+      background: rgba(17, 24, 39, 0.13) !important;
     }
   }
 }
@@ -3141,7 +3123,7 @@ $pmk-card-line: unquote("var(--pmk-border, #cfd3dc)") !default;
     // Во вкладке одна таблица («Состав», строки счёта без итогов…) — рамкой
     // служит сама таблица: карточки нет, двойной рамки нет. Только таблица
     // (x2many_list): плитки (контакты клиента) — в карточке.
-    > .o_notebook_content:has(> .tab-pane > .o_field_widget:only-child > .o_field_x2many_list) {
+    > .o_notebook_content:has(> .tab-pane.active > .o_field_widget:only-child > .o_field_x2many_list) {
       padding: 0;
       background: transparent;
       border: 0;
@@ -3938,18 +3920,19 @@ body.o_nexus_dark .o_pmk_more_item.dropdown-item > .btn[name="button_cancel"] {
   display: none !important;
 }
 
-// ═══ Единое полотно и чёткие рамки карточек (09.12.2026) ═══
-// Убираем ступеньку фона (#f9f9f9 под шапкой vs #f3f3f3 под документом) и
-// делаем окантовку белых карточек на сером полотне чуть контрастнее (#cfd3dc).
+// ═══ Единое полотно и чёткие рамки карточек (прохладный серый #f4f6f8, 16.12.2026) ═══
 body:not(.o_nexus_dark) {
-  background-color: #f3f3f3 !important;
+  --pmk-nav-page: #f4f6f8;
+  background-color: #f4f6f8 !important;
 
   .o_web_client,
   .o_action_manager,
+  .o_content,
+  .o_form_sheet_bg,
   .o_view_controller > .o_control_panel,
   .o_list_view .o_control_panel,
   .o_kanban_view .o_control_panel {
-    background-color: #f3f3f3 !important;
+    background-color: #f4f6f8 !important;
   }
 
   .o_list_view .o_list_renderer,
@@ -3960,7 +3943,7 @@ body:not(.o_nexus_dark) {
 
   .o_pmk_home {
     --sh-border: #cfd3dc;
-    --sh-bg: #f3f3f3;
+    --sh-bg: #f4f6f8;
   }
 }
 
@@ -4156,9 +4139,12 @@ body:not(.o_nexus_dark) {
       display: none !important;
     }
 
-    // Лист начинается аккуратно сверху без лишнего зазора от снятой панели.
+    // Лист начинается аккуратно сверху без лишнего зазора от снятой панели
+    // и выровнен по боковым краям с меню второго уровня (--pmk-edge).
     .o_form_sheet_bg {
       padding-top: 12px !important;
+      padding-left: var(--pmk-edge, 16px) !important;
+      padding-right: var(--pmk-edge, 16px) !important;
     }
 
     .oe_title.o_pmk_inline_title {
@@ -4386,6 +4372,34 @@ body:not(.o_nexus_dark) {
           box-shadow: none !important;
           padding-left: 11px !important;
           padding-right: 11px !important;
+          gap: 6px !important;
+        }
+
+        // Цветовая индикация статуса внутри единой капсулы шапки (Антон 14.12.2026):
+        // мягкая заливка по тону статуса + цветная точка перед названием.
+        @each $tone, $pair in $pmk-stage-tones {
+          $dot: map-get($pmk-stage-dots, $tone);
+          .o_statusbar_status > .btn.o_pmk_stage_toggle[data-pmk-tone="#{$tone}"]:not(.d-none) {
+            background: nth($pair, 1) !important;
+            color: #14141a !important;
+
+            &:hover,
+            &.show,
+            &[aria-expanded="true"] {
+              background: nth($pair, 1) !important;
+              filter: brightness(0.96);
+            }
+
+            &::before {
+              content: "" !important;
+              display: inline-block !important;
+              width: 7px;
+              height: 7px;
+              border-radius: 50%;
+              background: $dot;
+              flex-shrink: 0;
+            }
+          }
         }
       }
 
@@ -4663,4 +4677,271 @@ body.o_nexus_dark .o_search_bar_menu {
       }
     }
   }
+}
+
+// ═══ Режим обучения (переключатель в меню аватарки, Антон 14.12.2026) ═══
+// При выключенном режиме обучения скрываем обучающие подсказки и шпаргалки,
+// оставляя подсказки только на пустых экранах (empty-state) и рабочие кнопки.
+body.o_pmk_hints_off {
+  .pmk-training-hint,
+  .pmk-lines-hint:not(:has(button:not(.o_invisible_modifier))),
+  .pmk-lines-hint .o_field_widget,
+  .pmk-inv-entry__hint,
+  .pmk-vg__hint,
+  .pmk-cat-hint,
+  .o_pmk_butik__hint,
+  .pmk-butik-modal-tip,
+  .pmk-dobor__hint,
+  .pmk-cut-head__sub {
+    display: none !important;
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Единый стандарт шапок списков / канбанов (Вариант 1, Антон 16.12.2026)
+// Высота 30px, единый радиус 8px, светлая кнопка «Создать», без дубля названия
+// и шестерёнки ⚙ на верхнем уровне, единая тонкая рамка поиска без двойного контура.
+// ══════════════════════════════════════════════════════════════════════════════
+body:not(.o_nexus_dark) .o_action_manager {
+  .o_list_view,
+  .o_kanban_view,
+  .o_calendar_view,
+  .o_pivot_view,
+  .o_graph_view,
+  .o_activity_view {
+    > .o_control_panel {
+      padding: 6px 16px 8px !important;
+      min-height: 0 !important;
+
+      .o_control_panel_main {
+        min-height: 30px !important;
+        align-items: center !important;
+        gap: 8px !important;
+      }
+
+      // На верхнем уровне списка (нет родительской крошки) скрываем дубль названия и лишнюю ⚙
+      .o_control_panel_breadcrumbs:not(:has(li.breadcrumb-item)) {
+        .o_breadcrumb .o_last_breadcrumb_item,
+        .o_cp_action_menus {
+          display: none !important;
+        }
+      }
+
+      // Спокойная светлая кнопка «Создать» (30px, 8px, без чёрной заливки)
+      .o_control_panel_main_buttons {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+
+        .o_list_button_add,
+        .o-kanban-button-new,
+        .btn.btn-primary,
+        .btn.btn-secondary,
+        .btn.btn-outline-primary {
+          height: 30px !important;
+          min-height: 30px !important;
+          padding: 0 12px !important;
+          border-radius: 8px !important;
+          border: 1px solid #d0d5dd !important;
+          background: #ffffff !important;
+          color: #111827 !important;
+          font-size: 13px !important;
+          font-weight: 500 !important;
+          line-height: 1 !important;
+          box-shadow: none !important;
+          display: inline-flex !important;
+          align-items: center !important;
+          gap: 5px;
+
+          &:hover {
+            background: #f3f4f6 !important;
+            border-color: #98a2b3 !important;
+            color: #111827 !important;
+          }
+        }
+      }
+
+      // Единая строка поиска: рамка и радиус 8px ТОЛЬКО на внешнем .o_cp_searchview (без двойного контура!)
+      .o_cp_searchview {
+        height: 30px !important;
+        min-height: 30px !important;
+        border-radius: 8px !important;
+        border: 1px solid #d0d5dd !important;
+        background: #ffffff !important;
+        box-shadow: none !important;
+        outline: none !important;
+        overflow: hidden;
+        padding: 0 !important;
+        align-items: center !important;
+
+        &:focus,
+        &:focus-within {
+          border-color: #98a2b3 !important;
+          box-shadow: none !important;
+          outline: none !important;
+        }
+
+        .o_searchview {
+          height: 28px !important;
+          min-height: 28px !important;
+          padding: 0 4px 0 10px !important;
+          border: none !important;
+          border-radius: 0 !important;
+          background: transparent !important;
+          box-shadow: none !important;
+          outline: none !important;
+          display: flex !important;
+          align-items: center !important;
+          font-size: 13px !important;
+
+          &:focus,
+          &:focus-within {
+            border: none !important;
+            box-shadow: none !important;
+            outline: none !important;
+          }
+        }
+
+        .o_searchview_input_container {
+          display: flex !important;
+          align-items: center !important;
+          flex-wrap: nowrap !important;
+          gap: 4px !important;
+          min-height: 26px !important;
+          border: none !important;
+          box-shadow: none !important;
+        }
+
+        .o_searchview_input {
+          border: none !important;
+          box-shadow: none !important;
+          outline: none !important;
+          height: 26px !important;
+          line-height: 26px !important;
+          font-size: 13px !important;
+          background: transparent !important;
+        }
+
+        .o_searchview_facet {
+          display: inline-flex !important;
+          align-items: center !important;
+          height: 22px !important;
+          margin: 0 !important;
+          padding: 0 6px !important;
+          border-radius: 6px !important;
+          border: 1px solid #e4e7ec !important;
+          background: #f2f4f7 !important;
+          color: #344054 !important;
+          font-size: 12px !important;
+          line-height: 1 !important;
+
+          .o_searchview_facet_label {
+            background: transparent !important;
+            color: #667085 !important;
+            padding: 0 4px 0 0 !important;
+          }
+        }
+
+        .o_searchview_dropdown_toggler {
+          height: 28px !important;
+          min-height: 28px !important;
+          border: none !important;
+          border-left: 1px solid #eef0f4 !important;
+          border-radius: 0 !important;
+          background: transparent !important;
+          color: #667085 !important;
+          box-shadow: none !important;
+          padding: 0 8px !important;
+
+          &:hover {
+            color: #111827 !important;
+            background: #f8fafc !important;
+          }
+        }
+      }
+
+      // Пагинатор: 30px, единый радиус 8px
+      .o_cp_pager {
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 6px;
+
+        .o_pager_counter {
+          font-size: 12.5px !important;
+          color: #475467 !important;
+          margin: 0 !important;
+        }
+
+        .btn-group {
+          display: inline-flex !important;
+          height: 30px !important;
+          border-radius: 8px !important;
+          overflow: hidden;
+          border: 1px solid #d0d5dd !important;
+          background: #ffffff !important;
+          box-shadow: none !important;
+        }
+
+        .o_pager_previous,
+        .o_pager_next {
+          height: 28px !important;
+          min-width: 28px !important;
+          padding: 0 !important;
+          border: none !important;
+          border-radius: 0 !important;
+          background: #ffffff !important;
+          color: #344054 !important;
+          box-shadow: none !important;
+
+          &:hover {
+            background: #f3f4f6 !important;
+            color: #111827 !important;
+          }
+        }
+
+        .o_pager_next {
+          border-left: 1px solid #eef0f4 !important;
+        }
+      }
+
+      // Переключатель видов (Список / Канбан / ...): 30px, 8px, нейтральный активный цвет
+      .o_cp_switch_buttons {
+        height: 30px !important;
+        padding: 2px !important;
+        border-radius: 8px !important;
+        border: 1px solid #d0d5dd !important;
+        background: #ffffff !important;
+        box-shadow: none !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 2px;
+
+        .btn {
+          height: 24px !important;
+          min-width: 26px !important;
+          padding: 0 6px !important;
+          border: none !important;
+          border-radius: 6px !important;
+          background: transparent !important;
+          color: #667085 !important;
+          box-shadow: none !important;
+
+          &:hover {
+            background: #f3f4f6 !important;
+            color: #111827 !important;
+          }
+
+          &.active {
+            background: #eef0f4 !important;
+            color: #111827 !important;
+          }
+        }
+      }
+    }
+  }
+}
+
+/* Скрываем системную кнопку RU/EN перевода полей (работаем только на русском) */
+button.o_field_translate {
+  display: none !important;
 }

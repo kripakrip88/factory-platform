@@ -270,7 +270,11 @@ export class DoborBuilder extends Component {
             return;
         }
         this.geom.start = snap.start || { x: 180, y: 300 };
-        this.geom.segs = snap.segs.map((s) => ({ ...s }));
+        this.geom.segs = snap.segs.map((s, idx) => ({
+            ...s,
+            len: Number.isFinite(Number(s?.len)) && Number(s.len) > 0 ? Number(s.len) : 100,
+            dir: Number.isFinite(Number(s?.dir)) ? Number(s.dir) : (idx % 2) * 90,
+        }));
         this.geom.hemLeftDir = snap.hemLeftDir ?? 1;
         this.geom.hemRightDir = snap.hemRightDir ?? -1;
         this.geom.paintSide = snap.paintSide ?? 1;
@@ -917,13 +921,20 @@ export class DoborBuilder extends Component {
         const i = this.dragIdx;
 
         if (i === 0) {
-            // Тянем начало: двигаем точку старта, первая полка пересчитывается.
+            // Тянем начало: фиксируем v[1] до смещения старта, чтобы менялись длина и угол первой полки, а остальной профиль стоял на месте.
+            const v1 = segs.length ? this.verts()[1] : null;
             this.geom.start = { x: w.x, y: w.y };
-            if (segs.length) {
-                const v = this.verts();
-                const dx = v[1].x - w.x, dy = -(v[1].y - w.y);
-                segs[0].len = Math.max(1, Math.round(Math.hypot(dx, dy)));
-                segs[0].dir = this.snapDir((Math.atan2(dy, dx) * 180) / Math.PI, segs[1]?.dir, true);
+            if (v1) {
+                const dx = v1.x - w.x, dy = -(v1.y - w.y);
+                const len = Math.max(1, Math.round(Math.hypot(dx, dy)));
+                const dir = this.snapDir((Math.atan2(dy, dx) * 180) / Math.PI, segs[1]?.dir, true);
+                segs[0].len = len;
+                segs[0].dir = dir;
+                const rad = (dir * Math.PI) / 180;
+                this.geom.start = {
+                    x: v1.x - len * Math.cos(rad),
+                    y: v1.y + len * Math.sin(rad),
+                };
             }
         } else {
             const v = this.verts();

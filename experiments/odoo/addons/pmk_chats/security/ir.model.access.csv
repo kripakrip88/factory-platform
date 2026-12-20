@@ -9,3 +9,9 @@ access_pmk_mail_matrix_bridge_manager,pmk.mail.matrix.bridge manager,model_pmk_m
 access_pmk_mail_matrix_bridge_sys,pmk.mail.matrix.bridge system,model_pmk_mail_matrix_bridge,base.group_system,1,1,1,1
 access_pmk_mail_matrix_room_manager,pmk.mail.matrix.room manager,model_pmk_mail_matrix_room,pmk_chats.group_chats_manager,1,1,1,1
 access_pmk_mail_matrix_room_sys,pmk.mail.matrix.room system,model_pmk_mail_matrix_room,base.group_system,1,1,1,1
+access_pmk_matrix_room_user,pmk.matrix.room user,model_pmk_matrix_room,base.group_user,1,0,0,0
+access_pmk_matrix_room_sys,pmk.matrix.room system,model_pmk_matrix_room,base.group_system,1,1,1,1
+access_pmk_access_role_user,pmk.access.role user,model_pmk_access_role,base.group_user,1,0,0,0
+access_pmk_access_role_sys,pmk.access.role system,model_pmk_access_role,base.group_system,1,1,1,1
+access_pmk_employee_access_wizard_sys,pmk.employee.access.wizard system,model_pmk_employee_access_wizard,base.group_system,1,1,1,1
+access_pmk_employee_access_wizard_mgr,pmk.employee.access.wizard manager,model_pmk_employee_access_wizard,pmk_chats.group_chats_manager,1,1,1,1

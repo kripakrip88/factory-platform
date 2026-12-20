@@ -1,0 +1,501 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="pmk_orders.InvoiceCuttingTab">
+        <div class="pmk-cut-tab">
+            <t t-if="state.loading and !state.loaded">
+                <div class="pmk-calc-state">
+                    <i class="fa fa-spinner fa-spin me-2"/>Собираем карты раскроя…
+                </div>
+            </t>
+
+            <t t-elif="state.error">
+                <div class="pmk-calc-state is-error">
+                    <i class="fa fa-exclamation-triangle me-2"/>
+                    <t t-esc="state.error"/>
+                </div>
+            </t>
+
+            <t t-elif="!state.data or totalSectionsCount === 0">
+                <div class="pmk-calc-empty">
+                    <div class="pmk-calc-empty-title">Пока нечего раскраивать</div>
+                    <div class="pmk-calc-empty-sub">
+                        Добавьте изделия во вкладке «Изделия» и заполните спецификацию металла во вкладке «Расчёт» —
+                        здесь появятся карты раскроя проката, листа, доборки и вентзонтов.
+                    </div>
+                </div>
+            </t>
+
+            <t t-else="">
+                <!-- Единая карточка в стиле вкладки «Металл»: однострочная шапка + узкий список участков -->
+                <div class="pmk-calc-section pmk-cut-sheet">
+                    <div class="pmk-metal-unified-head is-single-row">
+                        <div class="pmk-metal-unified-head__left">
+                            <span class="pmk-calc-section__title">Раскрой по станкам</span>
+                            <span class="pmk-metal-unified-head__sep">·</span>
+                            <strong t-esc="totalSectionsCount + ' уч.'"/>
+                            <span class="pmk-metal-unified-head__sep">·</span>
+                            <span class="text-muted small">выбранные форматы сразу переходят во вкладку «Металл»</span>
+                        </div>
+                        <div class="pmk-metal-unified-head__right">
+                            <div class="pmk-seg-pill is-actions">
+                                <button type="button" class="pmk-seg-pill__btn" t-on-click="toggleAllSections">
+                                    <i t-att-class="allSectionsOpen ? 'fa fa-compress' : 'fa fa-expand'"/>
+                                    <t t-esc="allSectionsOpen ? 'Свернуть все' : 'Развернуть все'"/>
+                                </button>
+                                <button type="button" class="pmk-seg-pill__btn" t-on-click="onRefresh" t-att-disabled="state.loading or state.busyAction">
+                                    <i t-att-class="state.loading ? 'fa fa-spinner fa-spin' : 'fa fa-refresh'"/>
+                                    Обновить
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pmk-cut-list">
+
+                <!-- 1. 1D · МЕТАЛЛОПРОКАТ -->
+                <t t-if="state.data.linear_items.length">
+                    <div class="pmk-cut-acc" t-att-class="{'is-open': state.openSections.linear}">
+                        <button type="button" class="pmk-cut-acc-head" t-on-click="() => this.toggleSection('linear')">
+                            <span class="pmk-cut-acc-left">
+                                <i t-att-class="state.openSections.linear ? 'fa fa-chevron-down' : 'fa fa-chevron-right'"/>
+                                <span class="pmk-metal-kind is-linear">1D · Прокат</span>
+                                <span class="pmk-cut-acc-title">Одномерный раскрой хлыстов (уголок, арматура, труба)</span>
+                            </span>
+                            <span class="pmk-cut-acc-meta">
+                                <t t-esc="state.data.linear_items.length"/> поз.
+                            </span>
+                        </button>
+
+                        <div t-if="state.openSections.linear" class="pmk-cut-acc-body">
+                            <t t-foreach="state.data.linear_items" t-as="item" t-key="item.key">
+                                <div class="pmk-cut-card">
+                                    <div class="pmk-cut-card-head">
+                                        <div>
+                                            <strong t-esc="item.name"/>
+                                            <span t-if="item.grade" class="pmk-cut-grade" t-esc="item.grade"/>
+                                        </div>
+                                        <div class="pmk-cut-card-stats">
+                                            <span class="pmk-cut-stat-main" t-esc="item.buy_main"/>
+                                            <span t-attf-class="pmk-opt-waste #{wasteClass(item.waste_pct)}">
+                                                обрезь <t t-esc="item.waste_pct"/>%
+                                            </span>
+                                            <span class="pmk-cut-stat-cost" t-esc="fmtMoney(item.cost)"/>
+                                        </div>
+                                    </div>
+
+                                    <!-- Переключатель длин хлыста -->
+                                    <div class="pmk-cut-pills" t-if="item.options.length > 1">
+                                        <t t-foreach="item.options" t-as="opt" t-key="opt.code">
+                                            <button type="button"
+                                                    class="pmk-cut-pill"
+                                                    t-att-class="{'is-active': opt.code === item.selected_code, 'is-best': opt.is_best}"
+                                                    t-att-disabled="state.busyAction"
+                                                    t-on-click="() => this.onSelectOption(item.key, opt.code)">
+                                                <span t-esc="opt.label"/>
+                                                <span class="pmk-cut-pill-sub">
+                                                    <t t-esc="opt.qty_text"/> · <t t-esc="opt.waste_pct"/>%
+                                                </span>
+                                            </button>
+                                        </t>
+                                    </div>
+
+                                    <!-- Визуальные полосы хлыстов (одинаковые заготовки сгруппированы: 1200×4) -->
+                                    <div class="pmk-bar-list">
+                                        <t t-foreach="item.patterns" t-as="pat" t-key="pat_index">
+                                            <div class="pmk-bar-row">
+                                                <div class="pmk-bar-count">
+                                                    <span class="pmk-bar-qty">× <t t-esc="pat.count"/></span>
+                                                    <span class="pmk-bar-len"><t t-esc="pat.stock_length"/> мм</span>
+                                                </div>
+                                                <div class="pmk-bar-track" t-att-title="pat.formula + ' (ост. ' + pat.leftover + ' мм)'">
+                                                    <t t-foreach="pat.segments" t-as="seg" t-key="seg_index">
+                                                        <div class="pmk-bar-seg"
+                                                             t-attf-style="width: #{seg.pct}%; background: #{seg.color};"
+                                                             t-att-title="seg.length + ' мм × ' + seg.qty + ' шт (= ' + seg.total_length + ' мм)'">
+                                                            <span t-esc="seg.label"/>
+                                                        </div>
+                                                    </t>
+                                                    <div t-if="pat.leftover > 0"
+                                                         class="pmk-bar-rem"
+                                                         t-attf-style="width: #{pat.leftover_pct}%;"
+                                                         t-att-title="'Остаток ' + pat.leftover + ' мм'">
+                                                        <span t-if="pat.leftover_pct >= 8"><t t-esc="pat.leftover"/></span>
+                                                    </div>
+                                                </div>
+                                                <div class="pmk-bar-rem-lbl">
+                                                    <span t-if="pat.has_narrow" class="pmk-bar-formula" t-esc="pat.formula + ' · '"/>
+                                                    ост. <t t-esc="pat.leftover"/> мм
+                                                </div>
+                                            </div>
+                                        </t>
+                                    </div>
+                                </div>
+                            </t>
+                        </div>
+                    </div>
+                </t>
+
+                <!-- 2. 2D · ЛИСТ И ПЛАСТИНЫ (ГИЛЬОТИНА / ЛАЗЕР) -->
+                <t t-if="state.data.sheet_items.length">
+                    <div class="pmk-cut-acc" t-att-class="{'is-open': state.openSections.sheet}">
+                        <button type="button" class="pmk-cut-acc-head" t-on-click="() => this.toggleSection('sheet')">
+                            <span class="pmk-cut-acc-left">
+                                <i t-att-class="state.openSections.sheet ? 'fa fa-chevron-down' : 'fa fa-chevron-right'"/>
+                                <span class="pmk-metal-kind is-sheet">2D · Лист / пластины</span>
+                                <span class="pmk-cut-acc-title">Раскладка пластин, закладных и лапок по листам</span>
+                            </span>
+                            <span class="pmk-cut-acc-meta">
+                                <t t-esc="state.data.sheet_items.length"/> поз.
+                            </span>
+                        </button>
+
+                        <div t-if="state.openSections.sheet" class="pmk-cut-acc-body">
+                            <t t-foreach="state.data.sheet_items" t-as="item" t-key="item.key">
+                                <div class="pmk-cut-card">
+                                    <div class="pmk-cut-card-head">
+                                        <div>
+                                            <strong t-esc="item.name"/>
+                                            <span t-if="item.grade" class="pmk-cut-grade" t-esc="item.grade"/>
+                                        </div>
+                                        <div class="pmk-cut-card-stats">
+                                            <span class="pmk-cut-stat-main" t-esc="item.buy_main"/>
+                                            <span t-attf-class="pmk-opt-waste #{wasteClass(item.waste_pct)}">
+                                                обрезь <t t-esc="item.waste_pct"/>%
+                                            </span>
+                                            <span class="pmk-cut-stat-cost" t-esc="fmtMoney(item.cost)"/>
+                                        </div>
+                                    </div>
+
+                                    <!-- Переключатель форматов листа поставщика -->
+                                    <div class="pmk-cut-pills" t-if="item.options.length > 1">
+                                        <t t-foreach="item.options" t-as="opt" t-key="opt.code">
+                                            <button type="button"
+                                                    class="pmk-cut-pill"
+                                                    t-att-class="{'is-active': opt.code === item.selected_code, 'is-best': opt.is_best}"
+                                                    t-att-disabled="state.busyAction"
+                                                    t-on-click="() => this.onSelectOption(item.key, opt.code)">
+                                                <span t-esc="opt.label"/>
+                                                <span class="pmk-cut-pill-sub">
+                                                    <t t-esc="opt.qty_text"/> · <t t-esc="opt.waste_pct"/>%
+                                                </span>
+                                            </button>
+                                        </t>
+                                    </div>
+
+                                    <!-- Легенда деталей -->
+                                    <div class="pmk-sheet-legend">
+                                        <t t-foreach="item.legend" t-as="lg" t-key="lg.key">
+                                            <span class="pmk-sheet-lg-item">
+                                                <span class="pmk-sheet-lg-dot" t-attf-style="background: #{lg.color};"/>
+                                                <t t-esc="lg.label"/> (<t t-esc="lg.size"/> мм × <t t-esc="lg.qty"/> шт)
+                                            </span>
+                                        </t>
+                                    </div>
+
+                                    <!-- SVG-карты листов (кликабельны для приближения) -->
+                                    <div class="pmk-sheet-grid">
+                                        <t t-foreach="item.drawings" t-as="drw" t-key="drw_index">
+                                            <div class="pmk-sheet-svg-card is-clickable"
+                                                 title="Нажмите, чтобы приблизить лист и посмотреть вложенные детали"
+                                                 t-on-click="() => this.openSheetModal(item, drw)">
+                                                <div class="pmk-sheet-svg-cap">
+                                                    <span>Лист <t t-esc="item.sheet_w"/>×<t t-esc="item.sheet_l"/></span>
+                                                    <span>
+                                                        <strong>× <t t-esc="drw.count"/> л.</strong>
+                                                        <i class="fa fa-search-plus ms-1 text-muted"/>
+                                                    </span>
+                                                </div>
+                                                <svg class="pmk-sheet-svg"
+                                                     t-attf-viewBox="0 0 #{item.sheet_l} #{item.sheet_w}"
+                                                     preserveAspectRatio="xMidYMid meet">
+                                                    <rect x="0" y="0" t-att-width="item.sheet_l" t-att-height="item.sheet_w"
+                                                          fill="#f8fafc" stroke="#cbd5e1" stroke-width="14"/>
+                                                    <t t-foreach="drw.rects" t-as="rc" t-key="rc_index">
+                                                        <rect t-att-x="rc.x" t-att-y="rc.y"
+                                                              t-att-width="rc.w" t-att-height="rc.h"
+                                                              t-att-fill="rc.color" fill-opacity="0.78"
+                                                              stroke="#ffffff" stroke-width="10">
+                                                            <title t-esc="rc.title"/>
+                                                        </rect>
+                                                    </t>
+                                                </svg>
+                                            </div>
+                                        </t>
+                                    </div>
+                                    <div t-if="item.more > 0" class="pmk-cut-more">
+                                        …и ещё <t t-esc="item.more"/> л. (показаны первые 8 уникальных карт)
+                                    </div>
+                                </div>
+                            </t>
+                        </div>
+                    </div>
+                </t>
+
+                <!-- 3. ГИЛЬОТИНА · ДОБОРКА (выбор Стандарт/Бухта ПО КАЖДОМУ материалу отдельно) -->
+                <t t-if="state.data.dobor_items and state.data.dobor_items.length">
+                    <div class="pmk-cut-acc" t-att-class="{'is-open': state.openSections.dobor}">
+                        <button type="button" class="pmk-cut-acc-head" t-on-click="() => this.toggleSection('dobor')">
+                            <span class="pmk-cut-acc-left">
+                                <i t-att-class="state.openSections.dobor ? 'fa fa-chevron-down' : 'fa fa-chevron-right'"/>
+                                <span class="pmk-metal-kind is-dobor_guillotine">Гильотина · доборка</span>
+                                <span class="pmk-cut-acc-title">Раскрой полос доборных элементов (лист 1250 / бухта по каждому материалу)</span>
+                            </span>
+                            <span class="pmk-cut-acc-meta">
+                                <t t-esc="state.data.dobor_items.length"/> поз.
+                            </span>
+                        </button>
+
+                        <div t-if="state.openSections.dobor" class="pmk-cut-acc-body">
+                            <t t-foreach="state.data.dobor_items" t-as="item" t-key="item.key">
+                                <div class="pmk-cut-card">
+                                    <div class="pmk-cut-card-head">
+                                        <div>
+                                            <strong t-esc="item.name"/>
+                                            <span t-if="item.grade" class="pmk-cut-grade" t-esc="item.grade"/>
+                                            <span t-if="item.note" class="pmk-cut-grade" t-esc="'· ' + item.note"/>
+                                        </div>
+                                        <div class="pmk-cut-card-stats">
+                                            <span class="pmk-cut-stat-main" t-esc="item.buy_main"/>
+                                            <span t-attf-class="pmk-opt-waste #{wasteClass(item.waste_pct)}">
+                                                обрезь <t t-esc="item.waste_pct"/>%
+                                            </span>
+                                            <span class="pmk-cut-stat-cost" t-esc="fmtMoney(item.cost)"/>
+                                        </div>
+                                    </div>
+
+                                    <!-- Независимый переключатель Стандарт / Бухта для ЭТОГО материала -->
+                                    <div class="pmk-cut-pills" t-if="item.options.length">
+                                        <t t-foreach="item.options" t-as="opt" t-key="opt.code">
+                                            <button type="button"
+                                                    class="pmk-cut-pill"
+                                                    t-att-class="{'is-active': opt.code === item.selected_code, 'is-best': opt.is_best}"
+                                                    t-att-disabled="state.busyAction"
+                                                    t-on-click="() => this.onSelectOption(item.key, opt.code)">
+                                                <span t-esc="opt.label"/>
+                                                <span class="pmk-cut-pill-sub" t-esc="opt.sub"/>
+                                            </button>
+                                        </t>
+                                    </div>
+
+                                    <!-- Карты раскроя именно для этого материала -->
+                                    <div class="pmk-dobor-cut-html">
+                                        <div class="pmk-cut-maps" t-out="item.maps_markup"/>
+                                    </div>
+                                </div>
+                            </t>
+                        </div>
+                    </div>
+                </t>
+
+                <!-- 4. ЛАЗЕР · ВЕНТЗОНТЫ (pmk_vent_nest: склад/бухта + перебор свеса) -->
+                <t t-if="state.data.vent_orders.length">
+                    <div class="pmk-cut-acc" t-att-class="{'is-open': state.openSections.vent}">
+                        <button type="button" class="pmk-cut-acc-head" t-on-click="() => this.toggleSection('vent')">
+                            <span class="pmk-cut-acc-left">
+                                <i t-att-class="state.openSections.vent ? 'fa fa-chevron-down' : 'fa fa-chevron-right'"/>
+                                <span class="pmk-metal-kind is-vent_laser">Лазер · вентзонты</span>
+                                <span class="pmk-cut-acc-title">2D-раскрой зонтов: Склад 2500 / Бухта и перебор свеса (150…125 мм)</span>
+                            </span>
+                            <span class="pmk-cut-acc-meta">
+                                <t t-esc="state.data.vent_orders.length"/> зак.
+                            </span>
+                        </button>
+
+                        <div t-if="state.openSections.vent" class="pmk-cut-acc-body">
+                            <t t-foreach="state.data.vent_orders" t-as="vo" t-key="vo.id">
+                                <div class="pmk-cut-card">
+                                    <div class="pmk-cut-card-head">
+                                        <div>
+                                            <strong t-esc="vo.name"/>
+                                            <span class="pmk-cut-grade"><t t-esc="vo.line_count"/> зонтов</span>
+                                            <div t-attf-class="pmk-vent-status is-#{vo.nest_status_kind}">
+                                                <t t-esc="vo.nest_status"/>
+                                            </div>
+                                        </div>
+                                        <div class="pmk-vent-actions">
+                                            <button t-if="vo.has_png" type="button" class="pmk-metal-btn"
+                                                    t-on-click="() => this.openLightbox(vo.png_url)">
+                                                <i class="fa fa-picture-o"/> Схема раскроя
+                                            </button>
+                                            <button type="button" class="pmk-metal-btn is-primary"
+                                                    t-att-disabled="vo.nest_busy or state.busyAction"
+                                                    t-on-click="() => this.onVentStartNest(vo.id)">
+                                                <i t-att-class="vo.nest_busy ? 'fa fa-spinner fa-spin' : 'fa fa-th-large'"/>
+                                                <t t-if="vo.nest_busy">Считается…</t>
+                                                <t t-elif="vo.materials.length">Пересчитать раскрой и свес</t>
+                                                <t t-else="">Посчитать точный раскрой и свес</t>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <!-- Точная матрица свес × склад/бухта из pmk_vent_nest -->
+                                    <t t-if="vo.materials.length">
+                                        <div class="pmk-vent-mat-list">
+                                            <t t-foreach="vo.materials" t-as="mat" t-key="mat.id">
+                                                <div class="pmk-vent-mat">
+                                                    <div class="pmk-vent-mat-head">
+                                                        <strong><t t-esc="mat.color"/> · <t t-esc="mat.thickness"/> мм</strong>
+                                                        <span class="pmk-vent-mat-chosen">
+                                                            Выбрано: <b><t t-esc="mat.choice === 'coil' ? 'Бухта' : 'Склад 2500'"/></b> · свес <b><t t-esc="mat.sves"/> мм</b>
+                                                            (<t t-esc="fmtKg(mat.choice_kg)"/> кг · <t t-esc="mat.choice_lengths"/>)
+                                                        </span>
+                                                    </div>
+                                                    <table class="pmk-sves-table">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Свес, мм</th>
+                                                                <th>Склад 1250×2500</th>
+                                                                <th>Бухта 1250 (кратно 50 мм)</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            <t t-foreach="mat.matrix" t-as="row" t-key="row.sves">
+                                                                <tr>
+                                                                    <td class="is-sves"><t t-esc="row.sves"/> мм</td>
+                                                                    <td class="pmk-sves-cell"
+                                                                        t-att-class="{'is-selected': row.stock.is_selected, 'is-best': row.stock.is_best, 'is-error': !!row.stock.error}"
+                                                                        t-on-click="() => this.onVentPickCell(mat.id, row.sves, 'stock', !!row.stock.error)">
+                                                                        <t t-if="row.stock.error">
+                                                                            <span class="pmk-sves-err" t-esc="row.stock.error"/>
+                                                                        </t>
+                                                                        <t t-else="">
+                                                                            <div class="pmk-sves-inline">
+                                                                                <strong><t t-esc="fmtKg(row.stock.kg)"/> кг</strong>
+                                                                                <span t-if="row.stock.cost" class="pmk-sves-cost" t-esc="fmtMoney(row.stock.cost)"/>
+                                                                                <span class="pmk-sves-lens" t-esc="row.stock.lengths"/>
+                                                                                <span t-if="row.stock.is_best" class="pmk-sves-best-tag">выгоднее</span>
+                                                                            </div>
+                                                                        </t>
+                                                                    </td>
+                                                                    <td class="pmk-sves-cell"
+                                                                        t-att-class="{'is-selected': row.coil.is_selected, 'is-best': row.coil.is_best, 'is-error': !!row.coil.error}"
+                                                                        t-on-click="() => this.onVentPickCell(mat.id, row.sves, 'coil', !!row.coil.error)">
+                                                                        <t t-if="row.coil.error">
+                                                                            <span class="pmk-sves-err" t-esc="row.coil.error"/>
+                                                                        </t>
+                                                                        <t t-else="">
+                                                                            <div class="pmk-sves-inline">
+                                                                                <strong><t t-esc="fmtKg(row.coil.kg)"/> кг</strong>
+                                                                                <span t-if="row.coil.cost" class="pmk-sves-cost" t-esc="fmtMoney(row.coil.cost)"/>
+                                                                                <span class="pmk-sves-lens" t-esc="row.coil.lengths"/>
+                                                                                <span t-if="row.coil.is_best" class="pmk-sves-best-tag">выгоднее</span>
+                                                                            </div>
+                                                                        </t>
+                                                                    </td>
+                                                                </tr>
+                                                            </t>
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </t>
+                                        </div>
+                                    </t>
+
+                                    <!-- Быстрая прикидка до запуска точного раскроя -->
+                                    <t t-else="">
+                                        <div class="pmk-vent-quick-note">
+                                            Ниже — быстрая совместная прикидка по деталям (свес 150 мм). Для точных длин листов с бухты,
+                                            перебора свеса 150…125 мм и схемы раскроя нажмите «Посчитать точный раскрой и свес».
+                                        </div>
+                                        <t t-foreach="vo.quick_items" t-as="qit" t-key="qit.key">
+                                            <div class="pmk-vent-quick-row">
+                                                <div>
+                                                    <strong t-esc="qit.name"/>
+                                                    <span t-if="qit.grade" class="pmk-cut-grade" t-esc="qit.grade"/>
+                                                </div>
+                                                <div class="pmk-cut-pills is-inline">
+                                                    <t t-foreach="qit.options" t-as="opt" t-key="opt.code">
+                                                        <button type="button"
+                                                                class="pmk-cut-pill"
+                                                                t-att-class="{'is-active': opt.code === qit.selected_code, 'is-best': opt.is_best}"
+                                                                t-att-disabled="state.busyAction"
+                                                                t-on-click="() => this.onSelectOption(qit.key, opt.code)">
+                                                            <span t-esc="opt.label"/>
+                                                            <span class="pmk-cut-pill-sub">
+                                                                <t t-esc="opt.qty_text"/> · <t t-esc="opt.waste_pct"/>% · <t t-esc="fmtMoney(opt.cost)"/>
+                                                            </span>
+                                                        </button>
+                                                    </t>
+                                                </div>
+                                            </div>
+                                        </t>
+                                    </t>
+                                </div>
+                            </t>
+                        </div>
+                    </div>
+                </t>
+
+                    </div>
+                </div>
+
+                <!-- Лайтбокс для картинки раскроя зонтов -->
+                <div t-if="state.lightboxUrl" class="pmk-cut-lightbox" t-on-click="closeLightbox">
+                    <div class="pmk-cut-lightbox-inner" t-on-click.stop="">
+                        <button type="button" class="pmk-cut-lightbox-close" t-on-click="closeLightbox">×</button>
+                        <img t-att-src="state.lightboxUrl" alt="Схема раскроя вентзонтов"/>
+                    </div>
+                </div>
+
+                <!-- Лайтбокс для увеличенного 2D-листа пластин/закладных -->
+                <div t-if="state.sheetModal" class="pmk-cut-lightbox" t-on-click="closeSheetModal">
+                    <div class="pmk-cut-lightbox-inner is-sheet-zoom" t-on-click.stop="">
+                        <div class="pmk-sheet-zoom-head">
+                            <div>
+                                <strong t-esc="state.sheetModal.item.name"/>
+                                <span class="ms-2 text-muted">
+                                    Лист <t t-esc="state.sheetModal.item.sheet_w"/>×<t t-esc="state.sheetModal.item.sheet_l"/> мм ·
+                                    повторить <b>× <t t-esc="state.sheetModal.drw.count"/> л.</b> ·
+                                    обрезь <t t-esc="state.sheetModal.item.waste_pct"/>%
+                                </span>
+                            </div>
+                            <button type="button" class="pmk-cut-lightbox-close is-inline" t-on-click="closeSheetModal">×</button>
+                        </div>
+                        <svg class="pmk-sheet-zoom-svg"
+                             t-attf-viewBox="0 0 #{state.sheetModal.item.sheet_l} #{state.sheetModal.item.sheet_w}"
+                             preserveAspectRatio="xMidYMid meet">
+                            <rect x="0" y="0"
+                                  t-att-width="state.sheetModal.item.sheet_l"
+                                  t-att-height="state.sheetModal.item.sheet_w"
+                                  fill="#f8fafc" stroke="#94a3b8" stroke-width="10"/>
+                            <t t-foreach="state.sheetModal.drw.rects" t-as="rc" t-key="rc_index">
+                                <g>
+                                    <rect t-att-x="rc.x" t-att-y="rc.y"
+                                          t-att-width="rc.w" t-att-height="rc.h"
+                                          t-att-fill="rc.color" fill-opacity="0.82"
+                                          stroke="#ffffff" stroke-width="6">
+                                        <title t-esc="rc.title"/>
+                                    </rect>
+                                    <text t-if="rc.show_text"
+                                          t-att-x="rc.cx" t-att-y="rc.cy"
+                                          t-att-font-size="rc.font_size"
+                                          fill="#ffffff" font-weight="600"
+                                          text-anchor="middle" dominant-baseline="central"
+                                          style="pointer-events:none;">
+                                        <t t-esc="rc.short_label"/>
+                                    </text>
+                                </g>
+                            </t>
+                        </svg>
+                        <div class="pmk-sheet-zoom-legend">
+                            <div class="pmk-sheet-zoom-legend__title">Детали на этом листе:</div>
+                            <div class="pmk-sheet-zoom-legend__rows">
+                                <t t-foreach="state.sheetModal.drw.sheet_legend" t-as="lg" t-key="lg.key">
+                                    <div class="pmk-sheet-zoom-legend__row">
+                                        <span class="pmk-sheet-lg-dot" t-attf-style="background: #{lg.color};"/>
+                                        <strong t-esc="lg.label"/>
+                                        <span class="text-muted"><t t-esc="lg.size"/> мм</span>
+                                        <span class="ms-auto fw-semibold"><t t-esc="lg.qty_on_sheet"/> шт на листе</span>
+                                        <span t-if="lg.qty_total !== lg.qty_on_sheet" class="text-muted small">(всего <t t-esc="lg.qty_total"/> шт)</span>
+                                    </div>
+                                </t>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </t>
+        </div>
+    </t>
+
+</templates>

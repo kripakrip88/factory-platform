@@ -142,6 +142,7 @@
             # Правый верхний угол без переключателя компаний и лишних
             # пунктов меню аватара (разбор UX, 28.09.2026).
             "pmk_theme/static/src/js/systray_trim.js",
+            "pmk_theme/static/src/js/training_mode.js",
             # Строка пути: номера не обрезаются, подсказки по-русски
             # (разбор UX, шаг 2, 28.09.2026).
             "pmk_theme/static/src/xml/breadcrumbs.xml",
@@ -208,6 +209,7 @@
             # Персональное «Оформление» в меню аватарки (11.12.2026):
             # Жидкое/Матовое/Шёлковое/Плоское + цветовые акценты + стеклянный блик рамок.
             "pmk_theme/static/src/js/appearance.js",
+            "pmk_theme/static/src/js/form_unsaved_guard.js",
             "pmk_theme/static/src/xml/appearance.xml",
         ],
         # ⚠️ ОТЛОЖЕННЫЙ БАНДЛ, И ЭТО НЕ ВКУСОВЩИНА.

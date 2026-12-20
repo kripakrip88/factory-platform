@@ -267,13 +267,97 @@ class SupplierInvoiceQueue(models.Model):
             })
         self.line_ids.unlink()
         self.env["pmk.supplier.invoice.line"].create(lines)
-        if not self.line_ids.filtered(lambda l: l.kind == "metal"):
-            # Перевозка, услуги, расширители — счёт, но цен металла в нём нет (Антон 25.10.2026:
-            # проверяющему в «Ждут проверки» только то, что обновляет цены).
+        self.line_ids._pmk_match()
+        has_useful = bool(
+            self.line_ids.filtered(lambda l: l.kind == "metal" or l.match_state in ("matched", "manual"))
+        )
+        if not has_useful:
+            # Перевозка, услуги, нераспознанные прочие — цен металла и типовых изделий в счёте нет.
             self.write({"state": "skipped", "reason": NO_METAL})
             return
-        self.line_ids._pmk_match()
         self.state = "review"
+        self._pmk_auto_apply_safe_prices()
+        self._pmk_auto_link_to_metal_requests()
+
+    def _pmk_auto_link_to_metal_requests(self):
+        """Кросс-канальная автопривязка распознанного счёта к открытой «Заявке на металл».
+        Неважно, по какому каналу отправляли запрос (WhatsApp / Max / Почта) и куда пришёл
+        счёт (Почта / Telegram / WhatsApp / ручная загрузка): связываем по ИНН поставщика
+        (partner_id) + совпадению позиций в открытых заявках (draft/sent).
+        """
+        if "pmk.po.quote" not in self.env:
+            return
+        import json
+        from markupsafe import escape as html_escape
+        PO = self.env["purchase.order"].sudo()
+        Quote = self.env["pmk.po.quote"].sudo()
+
+        for inv in self:
+            if not inv.partner_id or inv.state not in ("review", "applied"):
+                continue
+            inv_pids = set(inv.line_ids.filtered(lambda l: l.kind == "metal" and l.product_id).mapped("product_id").ids)
+            if not inv_pids:
+                continue
+
+            open_pos = PO.search([
+                ("state", "in", ("draft", "sent")),
+                ("pmk_tech_spec_id", "!=", False),
+            ], order="id desc", limit=25)
+            if not open_pos:
+                continue
+
+            scored = []
+            for po in open_pos:
+                # Проверяем, ждёт ли эта заявка данного поставщика (в quote или в cat_suppliers)
+                q = po.pmk_quote_ids.filtered(lambda x: x.partner_id == inv.partner_id)[:1]
+                in_cats = False
+                if not q and getattr(po, "pmk_cat_suppliers_json", False):
+                    try:
+                        cmap = json.loads(po.pmk_cat_suppliers_json or "{}")
+                        in_cats = any(inv.partner_id.id in (sids or []) for sids in cmap.values())
+                    except Exception:
+                        in_cats = False
+                if not q and not in_cats:
+                    continue
+                if q and q.supplier_invoice_id == inv:
+                    continue
+
+                po_pids = set(po.order_line.filtered(lambda l: not l.display_type and l.product_id).mapped("product_id").ids)
+                overlap = len(inv_pids & po_pids)
+                if overlap > 0:
+                    scored.append((overlap, po, q))
+
+            if not scored:
+                continue
+            # Берём лучшую по количеству совпавших позиций (при равенстве — самую свежую заявку)
+            scored.sort(key=lambda item: (item[0], item[1].id), reverse=True)
+            best_overlap, best_po, existing_q = scored[0]
+            try:
+                if existing_q:
+                    existing_q.write({
+                        "supplier_invoice_id": inv.id,
+                        "file_name": inv.file_name or inv.display_name,
+                    })
+                    quote = existing_q
+                else:
+                    quote = Quote.create({
+                        "order_id": best_po.id,
+                        "partner_id": inv.partner_id.id,
+                        "channel": "mail",
+                        "supplier_invoice_id": inv.id,
+                        "file_name": inv.file_name or inv.display_name,
+                    })
+                quote._sync_from_supplier_invoice()
+                best_po.message_post(
+                    body=(
+                        f"🤖 Счёт <b>{html_escape(inv.display_name)}</b> от "
+                        f"<b>{html_escape(inv.partner_id.display_name)}</b> автоматически подгружен "
+                        f"в «Сравнение счетов» (совпало позиций: {best_overlap})."
+                    ),
+                    subtype_xmlid="mail.mt_note",
+                )
+            except Exception as exc:
+                _logger.warning("Auto-link invoice %s to PO %s failed: %s", inv.id, best_po.name, exc)
 
     def _find_partner(self):
         """Поставщик — карточка, НА КОТОРОЙ ЛЕЖАТ ЕГО ЦЕНЫ.

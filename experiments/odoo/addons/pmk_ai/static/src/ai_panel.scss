@@ -42,28 +42,29 @@ body.o_nexus_dark .o_pmk_ai__slot {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  height: 28px;
-  padding: 0 11px;
-  border: 1px solid #d4d8e1;
-  border-radius: 7px;
-  background: #fafafa;
-  color: var(--ai-ink);
+  height: 22px;
+  padding: 2px 4px 2px 12px;
+  border: 0;
+  border-left: 1px solid #e2e5ec;
+  border-radius: 0;
+  background: transparent;
+  color: #5b616e;
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.14s ease, border-color 0.14s ease;
+  transition: color 0.14s ease;
 
   &:hover {
-    background: #f0f2f5;
-    border-color: #b4bac6;
+    background: transparent;
+    color: var(--ai-ink);
   }
 
   &.o_pmk_ai__btn--on {
-    border-color: #b9cf7a;
-    background: var(--ai-lime);
+    background: transparent;
     color: #3f571d;
+    font-weight: 600;
   }
 }
 body.o_nexus_dark .o_pmk_ai__btn {

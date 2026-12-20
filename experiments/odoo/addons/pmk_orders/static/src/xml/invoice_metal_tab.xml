@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+  <t t-name="pmk_orders.InvoiceMetalTab">
+    <div t-ref="root" class="pmk-metal-tab">
+      <t t-if="!specId">
+        <div class="pmk-calc-empty">
+          <div class="pmk-calc-empty__icon">
+            <i class="fa fa-cubes" aria-hidden="true"/>
+          </div>
+          <div class="pmk-calc-empty__body">
+            <div class="pmk-calc-empty__title">Сначала откройте вкладку «Расчёт»</div>
+            <div class="pmk-calc-empty__hint">
+              Как только по счёту будет создан расчёт <strong>СМ-…</strong>, здесь автоматически соберётся
+              сводка всего металла и комплектующих к закупке (листы, бухты, хлысты, метизы).
+            </div>
+          </div>
+        </div>
+      </t>
+
+      <t t-elif="state.loading and !state.data">
+        <div class="text-muted py-4 text-center">
+          <i class="fa fa-spinner fa-spin me-2"/>Подбираю оптимальные форматы закупа…
+        </div>
+      </t>
+
+      <t t-elif="state.data">
+        <div class="pmk-calc-canvas">
+          <!-- Подсказка об автообъединении совпавших позиций (лазер + гильотина) в заявке поставщику -->
+          <div t-if="state.data.merged_notes and state.data.merged_notes.length" class="pmk-metal-merged-box">
+            <div class="pmk-metal-merged-box__title">
+              <i class="fa fa-compress me-1"/>В «Заявке на закупку» объединятся в одну строку поставщику:
+            </div>
+            <t t-foreach="state.data.merged_notes" t-as="mn" t-key="mn_index">
+              <div class="pmk-metal-merged-box__row">
+                <strong t-esc="mn.label"/>:
+                <span t-esc="mn.breakdown"/>
+                <span class="text-muted">· итого <t t-esc="fmtNum(mn.weight_kg, 1)"/> кг · <t t-esc="fmtMoney(mn.cost)"/></span>
+              </div>
+            </t>
+          </div>
+
+          <!-- Единая карточка: однострочная шапка (итог + пилюля фильтров + пилюля действий) + компактная таблица -->
+          <div class="pmk-calc-section">
+            <div class="pmk-metal-unified-head is-single-row">
+              <div class="pmk-metal-unified-head__left">
+                <span class="pmk-calc-section__title">Металл к закупке</span>
+                <span class="pmk-metal-unified-head__sep">·</span>
+                <strong t-esc="state.data.total_items + ' поз.'"/>
+                <span class="pmk-metal-unified-head__sep">·</span>
+                <span t-att-title="fmtNum(state.data.total_weight_kg, 1) + ' кг'">
+                  <strong t-esc="fmtNum(state.data.total_weight_t, 3)"/> т
+                </span>
+                <span class="pmk-metal-unified-head__sep">·</span>
+                <strong t-esc="fmtMoney(state.data.total_cost)"/>
+                <span t-if="state.data.no_price_count" class="pmk-calc-metal__badge-warn">
+                  нет цены: <t t-esc="state.data.no_price_count"/>
+                </span>
+              </div>
+
+              <div class="pmk-metal-unified-head__right">
+                <!-- Общая пилюля фильтров -->
+                <div class="pmk-seg-pill" t-if="groupPills.length > 2">
+                  <t t-foreach="groupPills" t-as="pill" t-key="pill.key">
+                    <button type="button"
+                            class="pmk-seg-pill__btn"
+                            t-att-class="{ 'is-active': state.filterGroup === pill.key }"
+                            t-on-click="() => this.setFilter(pill.key)">
+                      <t t-esc="pill.label"/>
+                      <span class="pmk-seg-pill__cnt" t-esc="pill.count"/>
+                    </button>
+                  </t>
+                </div>
+
+                <!-- Общая пилюля действий -->
+                <div class="pmk-seg-pill is-actions">
+                  <button t-if="filteredItems.length"
+                          type="button"
+                          class="pmk-seg-pill__btn"
+                          t-on-click="toggleExpandAll"
+                          t-att-title="allExpanded ? 'Свернуть расшифровку всех позиций' : 'Развернуть расшифровку всех позиций'">
+                    <i t-att-class="allExpanded ? 'fa fa-compress' : 'fa fa-expand'"/>
+                    <t t-esc="allExpanded ? 'Свернуть все' : 'Развернуть все'"/>
+                  </button>
+                  <button type="button"
+                          class="pmk-seg-pill__btn"
+                          t-att-disabled="state.refreshing"
+                          t-on-click="onRefreshPrices">
+                    <i t-att-class="state.refreshing ? 'fa fa-spinner fa-spin' : 'fa fa-refresh'"/>
+                    Перечитать цены
+                  </button>
+                  <button type="button"
+                          class="pmk-seg-pill__btn is-primary"
+                          t-att-disabled="state.creatingReq or !items.length"
+                          t-on-click="onCreatePurchaseRequest"
+                          title="Сформировать черновик заявки на металл для снабжения">
+                    <i t-att-class="state.creatingReq ? 'fa fa-spinner fa-spin' : 'fa fa-shopping-cart'"/>
+                    Заявка на закупку
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div t-if="!filteredItems.length" class="text-muted small p-3">
+              В расчёте пока нет позиций металла — заполните состав на вкладке «Расчёт».
+            </div>
+
+            <table t-else="" class="pmk-calc-table pmk-metal-buy-table is-compact">
+              <thead>
+                <tr>
+                  <th class="col-exp"/>
+                  <th class="col-kind">Вид</th>
+                  <th>Материал</th>
+                  <th>Марка / цвет</th>
+                  <th class="col-buy">К закупке (формат и обрезь)</th>
+                  <th class="col-num">Вес, кг</th>
+                  <th class="col-num">Цена</th>
+                  <th class="col-num">Сумма</th>
+                  <th>Поставщик</th>
+                </tr>
+              </thead>
+              <tbody>
+                <t t-foreach="filteredItems" t-as="it" t-key="it.key">
+                  <tr class="pmk-calc-row"
+                      t-att-class="{ 'is-open': state.expanded[it.key], 'is-noprice': it.no_price }"
+                      t-on-click="() => this.toggleRow(it)">
+                    <td class="col-exp">
+                      <i t-att-class="state.expanded[it.key] ? 'fa fa-chevron-down pmk-calc-chev' : 'fa fa-chevron-right pmk-calc-chev'"/>
+                    </td>
+                    <td class="col-kind">
+                      <span t-att-class="'pmk-metal-kind is-' + (it.station or it.group)" t-esc="it.kind"/>
+                    </td>
+                    <td class="col-mat">
+                      <strong class="pmk-metal-name" t-esc="it.name" t-att-title="it.name"/>
+                    </td>
+                    <td class="col-grade" t-esc="it.grade || '—'" t-att-title="it.grade || ''"/>
+                    <td class="col-buy" t-on-click.stop="() => {}">
+                      <t t-if="it.options and it.options.length > 1">
+                        <button type="button"
+                                class="pmk-opt-trigger is-compact"
+                                t-att-class="{ 'is-open': state.openMenuKey === it.key }"
+                                t-att-title="(it.buy_sub ? it.buy_sub + ' · ' : '') + 'Нажмите, чтобы сравнить форматы и выбрать оптимальный'"
+                                t-on-click="(ev) => this.toggleOptionMenu(it, ev)">
+                          <span class="pmk-opt-trigger__main" t-esc="it.buy_main"/>
+                          <span t-if="shortBuySub(it.buy_sub)" class="pmk-opt-trigger__sub" t-esc="shortBuySub(it.buy_sub)"/>
+                          <span t-att-class="'pmk-waste-pill ' + wasteClass(it.waste_pct)">
+                            <t t-esc="it.waste_pct"/>%
+                          </span>
+                          <i class="fa fa-chevron-down pmk-opt-trigger__chev"/>
+                        </button>
+                      </t>
+                      <t t-else="">
+                        <span class="pmk-metal-buy-main" t-esc="it.buy_main"/>
+                        <span t-if="shortBuySub(it.buy_sub)" class="pmk-opt-trigger__sub ms-1" t-esc="shortBuySub(it.buy_sub)"/>
+                      </t>
+                    </td>
+                    <td class="col-num text-muted"
+                        t-att-title="it.buy_weight_kg and it.weight_kg and Math.abs(it.buy_weight_kg - it.weight_kg) >= 0.5 ? 'Чистый вес деталей: ' + fmtNum(it.weight_kg, 1) + ' кг' : ''">
+                      <t t-esc="fmtNum(it.buy_weight_kg || it.weight_kg, 1)"/>
+                    </td>
+                    <td class="col-num col-price">
+                      <span t-if="it.no_price" class="pmk-calc-noprice">нет цены</span>
+                      <t t-elif="it.price_unit">
+                        <t t-esc="Math.round(it.price_unit).toLocaleString('ru-RU')"/>
+                        <span class="text-muted small ms-1" t-esc="it.price_uom"/>
+                      </t>
+                      <span t-else="" class="text-muted">—</span>
+                    </td>
+                    <td class="col-num fw-semibold col-cost" t-esc="fmtMoney(it.cost)"/>
+                    <td class="col-supp text-muted small" t-esc="it.supplier || '—'" t-att-title="it.supplier || ''"/>
+                  </tr>
+
+                  <!-- Раскрытие: в какие изделия счёта идёт этот материал -->
+                  <tr t-if="state.expanded[it.key]" class="pmk-calc-detail-row">
+                    <td colspan="9">
+                      <div class="pmk-metal-usages">
+                        <div class="pmk-metal-usages__title">
+                          В какие изделия идёт
+                          <span t-if="it.buy_weight_kg and it.weight_kg and Math.abs(it.buy_weight_kg - it.weight_kg) >= 0.5" class="fw-normal text-muted ms-2">
+                            (чистый вес деталей: <t t-esc="fmtNum(it.weight_kg, 1)"/> кг · <t t-esc="it.buy_sub"/>)
+                          </span>
+                        </div>
+                        <div class="pmk-metal-usages__list">
+                          <t t-foreach="it.usages" t-as="u" t-key="u_index">
+                            <div class="pmk-metal-usage">
+                              <span class="pmk-metal-usage__prod" t-esc="u.product"/>
+                              <span t-if="u.detail" class="pmk-metal-usage__det" t-esc="'· ' + u.detail"/>
+                              <span class="pmk-metal-usage__desc" t-esc="u.desc"/>
+                              <span t-if="u.weight_kg" class="pmk-metal-usage__w" t-esc="fmtNum(u.weight_kg, 1) + ' кг'"/>
+                            </div>
+                          </t>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                </t>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </t>
+
+      <!-- Поповер сравнения форматов закупа -->
+      <div t-if="activeMenuItem" class="pmk-opt-popover" t-att-style="menuStyle">
+        <div class="pmk-opt-popover__head">
+          <strong t-esc="activeMenuItem.name"/>
+          <span class="text-muted small">Выберите оптимальный формат закупки</span>
+        </div>
+        <div class="pmk-opt-popover__list">
+          <t t-foreach="activeMenuItem.options" t-as="opt" t-key="opt.code">
+            <button type="button"
+                    class="pmk-opt-item"
+                    t-att-class="{ 'is-selected': activeMenuItem.selected_code === opt.code, 'is-best': opt.is_best }"
+                    t-on-click="() => this.pickOption(activeMenuItem, opt)">
+              <span class="pmk-opt-item__radio">
+                <i t-att-class="activeMenuItem.selected_code === opt.code ? 'fa fa-dot-circle-o' : 'fa fa-circle-o'"/>
+              </span>
+              <span class="pmk-opt-item__fmt">
+                <strong t-esc="opt.label"/>
+                <span class="pmk-opt-item__qty" t-esc="opt.qty_text"/>
+              </span>
+              <span class="pmk-opt-item__w" t-esc="fmtNum(opt.weight_kg, 1) + ' кг'"/>
+              <span t-att-class="'pmk-waste-pill ' + wasteClass(opt.waste_pct)">
+                обрезь <t t-esc="opt.waste_pct"/>%
+              </span>
+              <span class="pmk-opt-item__cost">
+                <strong t-esc="fmtMoney(opt.cost)"/>
+                <span t-if="opt.is_best" class="pmk-opt-best-tag">выгоднее</span>
+                <span t-elif="opt.delta_cost > 0" class="pmk-opt-delta">
+                  +<t t-esc="Math.round(opt.delta_cost).toLocaleString('ru-RU')"/> ₽
+                </span>
+              </span>
+            </button>
+          </t>
+        </div>
+      </div>
+    </div>
+  </t>
+
+</templates>

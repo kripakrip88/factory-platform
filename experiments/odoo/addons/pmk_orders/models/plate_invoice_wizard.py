@@ -176,6 +176,8 @@ def _ceil_rub(val):
 
 class PlateInvoiceWizard(models.TransientModel):
     _name = "pmk.plate.invoice.wizard"
+    _inherit = ["pmk.user.coef.mixin"]
+    _pmk_coef_fields = ("metal_coef", "markup_coef")
     _description = "Подбор металлических пластин (лазерная резка листа) в счёт"
 
     order_id = fields.Many2one("sale.order", "Счёт", required=True, ondelete="cascade")
@@ -537,8 +539,13 @@ class PlateInvoiceWizard(models.TransientModel):
             }
             if self.line_id:
                 self.line_id._pmk_update_from_picker(vals)
+                if self.line_id.pmk_spec_product_id and self.order_id.pmk_spec_id:
+                    self.order_id._pmk_fill_spec_product_details(
+                        self.order_id.pmk_spec_id, self.line_id, self.line_id.pmk_spec_product_id
+                    )
             else:
                 self.order_id.write({"order_line": [Command.create(vals)]})
+                self._sync_order_spec()
             return
 
         # Режим «Партия (таблица)»
@@ -575,6 +582,18 @@ class PlateInvoiceWizard(models.TransientModel):
         ]
         if cmds:
             self.order_id.write({"order_line": cmds})
+            self._sync_order_spec()
+
+    def _sync_order_spec(self):
+        """Сразу перенести добавленные пластины в расчёт счёта (или создать
+        расчёт), чтобы спецификация, раскрой и вес были готовы автоматически."""
+        order = self.order_id
+        if not order or order.pmk_is_revision or order.state == "cancel":
+            return
+        if order.pmk_spec_id:
+            order._pmk_push_unlinked_lines_to_spec(order.pmk_spec_id)
+        else:
+            order._pmk_ensure_spec_record()
 
     def action_add_to_invoice(self):
         self._save_lines()

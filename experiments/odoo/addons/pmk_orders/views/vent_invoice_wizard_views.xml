@@ -13,29 +13,30 @@
         <!-- Переключатель режимов в заголовке модалки (при редактировании одной строки скрыт) -->
         <field name="mode" widget="pmk_modal_mode_switch" nolabel="1" invisible="line_id"/>
 
+        <!-- Общие параметры (единый экземпляр полей — без дублирования в DOM Odoo 19) -->
+        <div class="pmk-vent-head">
+          <div class="pmk-vent-head__item pmk-vent-head__item--sheet">
+            <label for="sheet_id" string="Металл"/>
+            <field name="sheet_id" options="{'no_create': True, 'no_open': True}"/>
+          </div>
+          <div class="pmk-vent-head__item pmk-vent-head__item--coat">
+            <label for="coating_id" string="Цвет / покрытие"/>
+            <field name="coating_id"
+                   options="{'no_create': True, 'no_open': True}"
+                   placeholder="Цинк или RAL"/>
+          </div>
+          <div class="pmk-vent-head__item pmk-vent-head__item--sves">
+            <label for="sves" string="Свес, мм"/>
+            <field name="sves"/>
+          </div>
+          <div class="pmk-vent-head__item pmk-vent-head__item--coef">
+            <label for="markup_coef" string="Коэф."/>
+            <field name="markup_coef" placeholder="напр. 2,0"/>
+          </div>
+        </div>
+
         <!-- ── РЕЖИМ 1: ПАРТИЯ (БЫСТРАЯ ТАБЛИЦА КАК В БУТИКЕ / EXCEL) ── -->
         <div invisible="mode != 'batch'">
-          <div class="pmk-vent-head">
-            <div class="pmk-vent-head__item pmk-vent-head__item--sheet">
-              <label for="sheet_id" string="Металл"/>
-              <field name="sheet_id" options="{'no_create': True, 'no_open': True}"/>
-            </div>
-            <div class="pmk-vent-head__item pmk-vent-head__item--coat">
-              <label for="coating_id" string="Цвет / покрытие"/>
-              <field name="coating_id"
-                     options="{'no_create': True, 'no_open': True}"
-                     placeholder="Цинк или RAL (на всю партию)"/>
-            </div>
-            <div class="pmk-vent-head__item pmk-vent-head__item--sves">
-              <label for="sves" string="Свес, мм"/>
-              <field name="sves"/>
-            </div>
-            <div class="pmk-vent-head__item pmk-vent-head__item--coef">
-              <label for="markup_coef" string="Коэф."/>
-              <field name="markup_coef" placeholder="напр. 2,0"/>
-            </div>
-          </div>
-
           <field name="batch_json" widget="pmk_vent_batch_grid" nolabel="1"/>
         </div>
 
@@ -55,9 +56,6 @@
                 <span class="pmk-vent-sep">×</span>
                 <field name="length" class="pmk-vent-num"/>
               </div>
-              <field name="sves"/>
-              <field name="sheet_id" options="{'no_create': True, 'no_open': True}"/>
-              <field name="coating_id" options="{'no_create': True, 'no_open': True}"/>
               <field name="qty"/>
             </group>
             <group string="Расчёт и габариты">
@@ -71,7 +69,6 @@
                 <span class="pmk-vent-unit">кг</span>
               </div>
               <field name="metal_cost" readonly="1"/>
-              <field name="markup_coef" string="Коэффициент"/>
               <field name="price_unit" class="fw-bold"/>
               <field name="price_total" readonly="1" class="fw-bold"/>
             </group>

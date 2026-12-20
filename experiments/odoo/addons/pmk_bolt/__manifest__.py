@@ -30,6 +30,8 @@
             "pmk_bolt/static/src/scss/bolt_grid.scss",
             "pmk_bolt/static/src/js/spec_bolt.js",
             "pmk_bolt/static/src/xml/spec_bolt.xml",
+            "pmk_bolt/static/src/js/bolt_batch_grid.js",
+            "pmk_bolt/static/src/xml/bolt_batch_grid.xml",
         ],
     },
     "installable": True,

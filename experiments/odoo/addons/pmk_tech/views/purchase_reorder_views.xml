@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <!-- Wizard оформления дозаказа -->
+  <record id="view_pmk_po_reorder_wizard_form" model="ir.ui.view">
+    <field name="name">pmk.po.reorder.wizard.form</field>
+    <field name="model">pmk.po.reorder.wizard</field>
+    <field name="arch" type="xml">
+      <form string="Оформить дозаказ">
+        <group>
+          <group>
+            <field name="parent_po_id"/>
+            <field name="reason"/>
+            <field name="partner_id"/>
+            <field name="note" placeholder="Например: поцарапали лист при гибке (смена №2)"/>
+          </group>
+          <group>
+            <field name="source_line_id" options="{'no_create': True, 'no_open': True}"/>
+            <field name="product_id" options="{'no_create': True}"/>
+            <field name="pmk_format" placeholder="Например: 1 л. 1250×2500"/>
+            <label for="product_qty" string="Количество"/>
+            <div class="o_row">
+              <field name="product_qty"/>
+              <field name="product_uom_id" options="{'no_create': True, 'no_open': True}"/>
+            </div>
+            <field name="price_unit"/>
+          </group>
+        </group>
+        <footer>
+          <button name="action_create_reorder" type="object" string="Создать дозаказ" class="btn-primary"/>
+          <button string="Отмена" class="btn-secondary" special="cancel"/>
+        </footer>
+      </form>
+    </field>
+  </record>
+
+  <!-- Кнопка «+ Дозаказ», плашка дозаказа и вкладка «Дозаказы» в форме Заявки на металл -->
+  <record id="purchase_order_form_pmk_reorders" model="ir.ui.view">
+    <field name="name">purchase.order.form.pmk.reorders</field>
+    <field name="model">purchase.order</field>
+    <field name="inherit_id" ref="purchase.purchase_order_form"/>
+    <field name="priority">115</field>
+    <field name="active" eval="True"/>
+    <field name="arch" type="xml">
+      <xpath expr="//header" position="inside">
+        <button name="action_open_reorder_wizard" type="object" string="+ Дозаказ"
+                class="btn-secondary"
+                invisible="(not pmk_tech_spec_id and not pmk_sale_order_id) or pmk_is_supply or pmk_parent_po_id or state == 'cancel'"
+                title="Оформить дозаказ (брак, нехватка, ошибка расчёта) с привязкой к этой заявке"/>
+      </xpath>
+
+      <!-- Если сама карточка является дозаказом — показываем основную заявку и причину -->
+      <xpath expr="//field[@name='partner_ref']" position="after">
+        <field name="pmk_parent_po_id" readonly="1" invisible="not pmk_parent_po_id"/>
+        <field name="pmk_reorder_reason" invisible="not pmk_parent_po_id"/>
+        <field name="pmk_reorder_note" invisible="not pmk_parent_po_id"/>
+      </xpath>
+
+      <!-- Вкладка «Дозаказы» -->
+      <xpath expr="//notebook" position="inside">
+        <page string="Дозаказы" name="pmk_reorders"
+              invisible="(not pmk_tech_spec_id and not pmk_sale_order_id) or pmk_is_supply or pmk_parent_po_id">
+          <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 p-2 rounded border bg-light">
+            <div class="d-flex align-items-center gap-3 flex-wrap">
+              <span>Дозаказов: <strong><field name="pmk_reorder_count" class="d-inline" readonly="1"/></strong></span>
+              <span>·</span>
+              <span>Сумма дозаказов: <strong class="text-danger"><field name="pmk_reorder_total" class="d-inline" widget="monetary" readonly="1"/></strong></span>
+              <span>·</span>
+              <span>Итого по заказу с дозаказами: <strong><field name="pmk_total_with_reorders" class="d-inline" widget="monetary" readonly="1"/></strong></span>
+            </div>
+            <button name="action_open_reorder_wizard" type="object"
+                    string="+ Оформить дозаказ" class="btn btn-primary btn-sm"
+                    invisible="state == 'cancel'"/>
+          </div>
+          <field name="pmk_reorder_ids" readonly="1" nolabel="1">
+            <list string="Дозаказы" create="0" delete="0">
+              <field name="currency_id" column_invisible="1"/>
+              <field name="state" column_invisible="1"/>
+              <field name="name" string="№ дозаказа" width="110px"/>
+              <field name="date_order" string="Дата" widget="date" width="105px"/>
+              <field name="pmk_reorder_reason" string="Причина" widget="badge" width="150px"
+                     decoration-danger="pmk_reorder_reason in ('defect_shop', 'defect_supplier')"
+                     decoration-warning="pmk_reorder_reason in ('calc_error', 'shortage')"
+                     decoration-info="pmk_reorder_reason == 'client_change'"/>
+              <field name="pmk_reorder_items_summary" string="Позиции"/>
+              <field name="pmk_reorder_note" string="Комментарий"/>
+              <field name="amount_total" string="Сумма" widget="monetary" sum="Итого дозаказы"/>
+              <field name="pmk_request_state_label" string="Статус" widget="badge"
+                     decoration-muted="state == 'draft'"
+                     decoration-info="state == 'sent'"
+                     decoration-warning="state == 'to approve'"
+                     decoration-success="state in ('purchase', 'done')"/>
+            </list>
+          </field>
+        </page>
+      </xpath>
+    </field>
+  </record>
+</odoo>

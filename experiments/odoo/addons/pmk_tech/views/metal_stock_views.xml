@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <!-- Список «Закупки → Свои остатки и обрезки» -->
+  <record id="view_pmk_metal_stock_list" model="ir.ui.view">
+    <field name="name">pmk.metal.stock.list</field>
+    <field name="model">pmk.metal.stock</field>
+    <field name="arch" type="xml">
+      <list string="Свои остатки и деловые обрезки" editable="bottom"
+            decoration-muted="state == 'used'">
+        <field name="product_id" string="Материал" options="{'no_create': True}"/>
+        <field name="stock_kind" string="Тип" widget="badge" width="145px"
+               decoration-info="stock_kind == 'whole'"
+               decoration-warning="stock_kind == 'remnant'"/>
+        <field name="dimensions" string="Формат / размер" placeholder="1250×2500 · Цинк"/>
+        <field name="qty" string="Кол-во" widget="pmk_qty" width="85px"/>
+        <field name="uom_id" string="Ед." width="65px" options="{'no_create': True, 'no_open': True}"/>
+        <field name="weight_kg" string="Вес, кг" width="85px" optional="show"/>
+        <field name="location_note" string="Место / стеллаж" optional="show" placeholder="Стеллаж 2"/>
+        <field name="source_order_id" string="С заказа" optional="show" options="{'no_create': True}"/>
+        <field name="reserved_po_id" string="Резерв под заявку" readonly="1" optional="show"/>
+        <field name="state" string="Статус" widget="badge" width="135px"
+               decoration-success="state == 'available'"
+               decoration-warning="state == 'reserved'"
+               decoration-muted="state == 'used'"/>
+        <field name="note" string="Комментарий" optional="hide"/>
+        <button name="action_mark_used" type="object" string="Списать" class="btn-link"
+                invisible="state == 'used'"/>
+        <button name="action_release" type="object" string="Освободить" class="btn-link"
+                invisible="state != 'reserved'"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="view_pmk_metal_stock_search" model="ir.ui.view">
+    <field name="name">pmk.metal.stock.search</field>
+    <field name="model">pmk.metal.stock</field>
+    <field name="arch" type="xml">
+      <search string="Свои остатки и обрезки">
+        <field name="product_id" string="Материал"/>
+        <field name="dimensions" string="Формат / размер"/>
+        <field name="location_note" string="Место"/>
+        <field name="source_order_id" string="С заказа"/>
+        <filter name="stock_free" string="Свободные" domain="[('state', '=', 'available')]"/>
+        <filter name="stock_reserved" string="В резерве" domain="[('state', '=', 'reserved')]"/>
+        <filter name="stock_active" string="Не списаны" domain="[('state', '!=', 'used')]"/>
+        <separator/>
+        <filter name="kind_whole" string="Целый металл" domain="[('stock_kind', '=', 'whole')]"/>
+        <filter name="kind_remnant" string="Деловые обрезки" domain="[('stock_kind', '=', 'remnant')]"/>
+      </search>
+    </field>
+  </record>
+
+  <record id="action_pmk_metal_stock" model="ir.actions.act_window">
+    <field name="name">Свои остатки и обрезки</field>
+    <field name="res_model">pmk.metal.stock</field>
+    <field name="path">metal-stock</field>
+    <field name="view_mode">list</field>
+    <field name="context">{'search_default_stock_active': 1}</field>
+    <field name="search_view_id" ref="view_pmk_metal_stock_search"/>
+    <field name="help" type="html">
+      <p class="o_view_nocontent_smiling_face">Свои остатки и деловые обрезки</p>
+      <p>Занесите сюда целые листы, хлысты и деловые обрезки со склада — они будут автоматически подсвечиваться в заявках на металл, чтобы не покупать лишнее.</p>
+    </field>
+  </record>
+</odoo>

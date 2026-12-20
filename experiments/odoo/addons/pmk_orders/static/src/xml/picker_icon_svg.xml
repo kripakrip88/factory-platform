@@ -88,6 +88,38 @@
       <circle cx="7.5" cy="17.5" r="1.8" stroke="var(--pi-acc)"/>
       <circle cx="17.5" cy="17.5" r="1.8" stroke="var(--pi-acc)"/>
     </svg>
+    <!-- 11. Арматурный каркас / сетка -->
+    <svg t-elif="icon_key == 'rebar'" viewBox="0 0 24 24" fill="none" stroke="var(--pi-stroke)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="4.5" y="4.5" width="15" height="15" rx="1.5" fill="var(--pi-fill)" fill-opacity="var(--pi-fill-op)" stroke="none"/>
+      <path d="M7 3.5v17M12 3.5v17M17 3.5v17"/>
+      <path d="M3.5 7h17M3.5 12h17M3.5 17h17" stroke="var(--pi-acc)"/>
+    </svg>
+    <!-- 12. Ферма / балка -->
+    <svg t-elif="icon_key == 'truss'" viewBox="0 0 24 24" fill="none" stroke="var(--pi-stroke)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 7h18M3 17h18"/>
+      <path d="M4 17L8.5 7L13 17L17.5 7L20 17" stroke="var(--pi-acc)"/>
+    </svg>
+    <!-- 13. Лестница / площадка -->
+    <svg t-elif="icon_key == 'ladder'" viewBox="0 0 24 24" fill="none" stroke="var(--pi-stroke)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M7 3.5v17M17 3.5v17"/>
+      <path d="M7 7h10M7 11.5h10M7 16h10" stroke="var(--pi-acc)"/>
+    </svg>
+    <!-- 14. Ворота / калитка -->
+    <svg t-elif="icon_key == 'gate'" viewBox="0 0 24 24" fill="none" stroke="var(--pi-stroke)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="4" y="5" width="7" height="14" rx="1"/>
+      <rect x="13" y="5" width="7" height="14" rx="1"/>
+      <path d="M9 12h1M14 12h1" stroke="var(--pi-acc)"/>
+    </svg>
+    <!-- 15. Кронштейн / опора -->
+    <svg t-elif="icon_key == 'bracket'" viewBox="0 0 24 24" fill="none" stroke="var(--pi-stroke)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 4v15h15"/>
+      <path d="M5 12l7 7" stroke="var(--pi-acc)"/>
+    </svg>
+    <!-- 16. Труба / отвод -->
+    <svg t-elif="icon_key == 'pipe'" viewBox="0 0 24 24" fill="none" stroke="var(--pi-stroke)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="7.5" fill="var(--pi-fill)" fill-opacity="var(--pi-fill-op)"/>
+      <circle cx="12" cy="12" r="3.5" stroke="var(--pi-acc)"/>
+    </svg>
     <!-- 10. Прочее изделие / металлоконструкция -->
     <svg t-elif="icon_key == 'metal'" viewBox="0 0 24 24" fill="none" stroke="var(--pi-stroke)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
       <path d="M12 3.5L20 8v8l-8 4.5L4 16V8l8-4.5z" fill="var(--pi-fill)" fill-opacity="var(--pi-fill-op)" stroke="none"/>

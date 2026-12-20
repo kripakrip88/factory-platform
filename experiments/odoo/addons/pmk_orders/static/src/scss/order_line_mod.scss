@@ -1,0 +1,235 @@
+/* Мгновенные чекбоксы, мини-кнопка Модификации и поповер ±% в таблице строк счёта */
+.o_field_one2many[name="order_line"] {
+    th.o_handle_cell,
+    td.o_handle_cell {
+        width: 60px !important;
+        min-width: 60px !important;
+        max-width: 60px !important;
+        padding-left: 8px !important;
+        padding-right: 10px !important;
+        text-align: left !important;
+        white-space: nowrap;
+
+        .o_row_handle {
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            width: 16px !important;
+            min-width: 16px !important;
+            max-width: 16px !important;
+            height: 22px !important;
+            line-height: 1 !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            vertical-align: middle !important;
+
+            &::before {
+                display: block !important;
+                line-height: 1 !important;
+            }
+        }
+    }
+
+    button.pmk-line-picker-btn {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 24px !important;
+        height: 24px !important;
+        padding: 0 !important;
+        line-height: 1 !important;
+        vertical-align: middle !important;
+
+        i,
+        span {
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            line-height: 1 !important;
+            margin: 0 !important;
+            transform: translateY(0.5px);
+        }
+    }
+
+    input.pmk-row-sel-cb,
+    input.pmk-all-sel-cb {
+        position: relative;
+        top: 0;
+        width: 15px;
+        height: 15px;
+        margin: 0 4px 0 0 !important;
+        vertical-align: middle !important;
+        cursor: pointer;
+        border-color: #adb5bd;
+        flex-shrink: 0;
+
+        &:checked,
+        &:indeterminate {
+            background-color: #101828 !important;
+            border-color: #101828 !important;
+        }
+    }
+
+    tr.o_data_row.pmk-row-selected {
+        background-color: rgba(37, 99, 235, 0.05) !important;
+    }
+
+    button.pmk-hdr-mod-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        height: 24px;
+        min-width: 26px;
+        padding: 0 5px;
+        margin: 0 auto;
+        border: 1px solid #d0d5dd;
+        border-radius: 6px;
+        background: #ffffff;
+        color: #475467;
+        font-size: 11.5px;
+        line-height: 1;
+        cursor: pointer;
+        transition: background 0.12s, color 0.12s, border-color 0.12s;
+
+        &:hover {
+            border-color: #344054;
+            color: #101828;
+            background: #f9fafb;
+        }
+
+        &.is-active {
+            background: #101828;
+            border-color: #101828;
+            color: #ffffff;
+        }
+
+        .pmk-hdr-mod-cnt {
+            font-weight: 600;
+            font-size: 10.5px;
+            &:empty {
+                display: none;
+            }
+        }
+    }
+
+    th.pmk-pct-hdr {
+        cursor: pointer;
+        user-select: none;
+        &:hover {
+            color: #101828 !important;
+            text-decoration: underline;
+        }
+    }
+
+    /* Убираем лишнюю кнопку «≡» и пустое поле «Введите описание» (не трогая реальные названия закладных!) */
+    .o_field_sol_product_many2one {
+        .fa-bars,
+        button:has(.fa-bars),
+        a:has(.fa-bars),
+        textarea[placeholder*="описание"]:placeholder-shown,
+        textarea[placeholder*="Описание"]:placeholder-shown {
+            display: none !important;
+        }
+    }
+}
+
+.pmk-pct-popover {
+    position: fixed;
+    z-index: 1080;
+    width: 248px;
+    padding: 10px 12px;
+    background: #ffffff;
+    border: 1px solid #d0d5dd;
+    border-radius: 8px;
+    box-shadow: 0 10px 28px rgba(16, 24, 40, 0.14);
+    font-size: 12.5px;
+
+    .pmk-pct-pop-title {
+        font-weight: 600;
+        color: #101828;
+        margin-bottom: 8px;
+    }
+
+    .pmk-pct-pop-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 8px;
+        .pmk-pct-unit {
+            font-weight: 600;
+            color: #475467;
+        }
+    }
+
+    .pmk-pct-pop-presets {
+        display: flex;
+        gap: 4px;
+        margin-bottom: 10px;
+        button {
+            flex: 1;
+            border: 1px solid #e4e7ec;
+            background: #f9fafb;
+            border-radius: 4px;
+            padding: 2px 0;
+            font-size: 11px;
+            color: #344054;
+            cursor: pointer;
+            &:hover {
+                background: #eef2f6;
+                border-color: #cbd5e1;
+            }
+        }
+    }
+
+    .pmk-pct-pop-actions {
+        display: flex;
+        gap: 6px;
+        button {
+            flex: 1;
+            font-size: 11.5px;
+            padding: 4px 6px;
+        }
+    }
+}
+
+/* Заголовки колонок таблиц не переносятся по слогам («Ко-ли-че-ство») при сужении */
+.o_list_table thead th[data-name] > div > span.text-truncate,
+.o_list_table thead th[data-name] > div > span.d-block {
+    white-space: nowrap !important;
+    hyphens: none !important;
+    word-break: normal !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+
+/* Аккуратная ручка ресайза колонки (как в МойСклад / Xero) */
+.o_list_table thead th .o_resize {
+    width: 7px !important;
+    padding: 0 !important;
+    background: transparent !important;
+    opacity: 1 !important;
+    cursor: col-resize !important;
+
+    &::after {
+        content: "";
+        position: absolute;
+        top: 22%;
+        bottom: 22%;
+        right: 1px;
+        width: 2px;
+        border-radius: 1px;
+        background: transparent;
+        transition: background-color 0.12s ease;
+    }
+
+    &:hover::after {
+        background: #94a3b8;
+    }
+}
+
+.o_list_table thead th.pmk-resizing-col .o_resize::after {
+    background: #2563eb !important;
+    top: 10%;
+    bottom: 10%;
+}

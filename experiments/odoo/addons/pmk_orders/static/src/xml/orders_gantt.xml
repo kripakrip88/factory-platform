@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+  <!-- Кнопка переключения на Гант в шапке Списка и Канбана «Заказов в работе» -->
+  <t t-inherit="web.ControlPanel" t-inherit-mode="extension">
+    <xpath expr="//nav[hasclass('o_cp_switch_buttons')]" position="inside">
+      <button t-if="pmkIsOrdersAction"
+              type="button"
+              class="btn btn-secondary o_switch_view o_pmk_gantt_switch"
+              data-tooltip="График (Гант)"
+              aria-label="График (Гант)"
+              t-on-click="pmkOpenGantt">
+        <i class="fa fa-align-left oi-fw"/>
+      </button>
+    </xpath>
+  </t>
+
+  <!-- Основной шаблон диаграммы Ганта -->
+  <t t-name="pmk_orders.OrdersGanttView">
+    <div class="pmk-gantt-page">
+      <!-- Карточка тулбара -->
+      <div class="pmk-gantt-toolbar">
+        <div class="pmk-gantt-toolbar-left">
+          <div class="pmk-gantt-title">
+            <span>График заказов</span>
+            <span class="pmk-gantt-count" t-esc="filteredTasks.length"/>
+          </div>
+
+          <div class="pmk-gantt-seg" role="group" aria-label="Фильтр заказов">
+            <button type="button"
+                    t-attf-class="pmk-seg-btn {{!state.showAll ? 'active' : ''}}"
+                    t-on-click="() => this.toggleShowAll(false)">
+              Только в работе
+            </button>
+            <button type="button"
+                    t-attf-class="pmk-seg-btn {{state.showAll ? 'active' : ''}}"
+                    t-on-click="() => this.toggleShowAll(true)">
+              Все
+            </button>
+          </div>
+
+          <div class="pmk-gantt-search">
+            <i class="fa fa-search"/>
+            <input type="text"
+                   placeholder="Поиск по клиенту или № заказа..."
+                   t-att-value="state.search"
+                   t-on-input="onSearchInput"/>
+            <button t-if="state.search"
+                    type="button"
+                    class="pmk-search-clear"
+                    t-on-click="() => { this.state.search = ''; }">
+              <i class="fa fa-times"/>
+            </button>
+          </div>
+        </div>
+
+        <div class="pmk-gantt-toolbar-right">
+          <div class="pmk-gantt-seg" role="group" aria-label="Масштаб">
+            <button type="button"
+                    t-attf-class="pmk-seg-btn {{state.scale === 'day' ? 'active' : ''}}"
+                    t-on-click="() => this.setScale('day')">
+              Дни
+            </button>
+            <button type="button"
+                    t-attf-class="pmk-seg-btn {{state.scale === 'week' ? 'active' : ''}}"
+                    t-on-click="() => this.setScale('week')">
+              Недели
+            </button>
+            <button type="button"
+                    t-attf-class="pmk-seg-btn {{state.scale === 'month' ? 'active' : ''}}"
+                    t-on-click="() => this.setScale('month')">
+              Месяц
+            </button>
+          </div>
+
+          <button type="button" class="pmk-gantt-btn" t-on-click="() => this.scrollToToday(true)">
+            <i class="fa fa-crosshairs"/>
+            <span>Сегодня</span>
+          </button>
+
+          <div class="pmk-gantt-views btn-group" role="group" aria-label="Переключение вида">
+            <button type="button" class="pmk-view-btn" data-tooltip="Список"
+                    t-on-click="() => this.switchToView('list')">
+              <i class="oi oi-view-list"/>
+            </button>
+            <button type="button" class="pmk-view-btn" data-tooltip="Канбан"
+                    t-on-click="() => this.switchToView('kanban')">
+              <i class="oi oi-view-kanban"/>
+            </button>
+            <button type="button" class="pmk-view-btn active" data-tooltip="График (Гант)">
+              <i class="fa fa-align-left"/>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Рабочая область: две скруглённые карточки с зазором 12px -->
+      <div t-if="state.loading" class="pmk-gantt-empty">
+        <i class="fa fa-spinner fa-spin me-2"/>Загрузка графика заказов...
+      </div>
+
+      <div t-elif="!filteredTasks.length" class="pmk-gantt-empty">
+        <span>Заказов по текущему фильтру не найдено</span>
+      </div>
+
+      <div t-else="" class="pmk-gantt-board">
+        <!-- Левая фиксированная таблица -->
+        <div class="pmk-gantt-left">
+          <div class="pmk-gantt-left-head">
+            <div class="pmk-col-order">Заказ / Контрагент</div>
+            <div class="pmk-col-pay">Оплата</div>
+            <div class="pmk-col-due">Сдача</div>
+          </div>
+          <div class="pmk-gantt-left-body" t-ref="leftBody" t-on-scroll="onLeftScroll">
+            <t t-foreach="filteredTasks" t-as="task" t-key="task.id">
+              <div t-attf-class="pmk-left-row {{!task.active ? 'is-archived' : ''}}"
+                   t-on-click="() => this.openTask(task)">
+                <div class="pmk-col-order">
+                  <span class="pmk-stage-dot"
+                        t-attf-style="background-color: {{task.stage_color}};"
+                        t-att-title="task.stage_name"/>
+                  <div class="pmk-order-meta">
+                    <div class="pmk-order-num" t-esc="task.order_number"/>
+                    <div class="pmk-order-partner" t-esc="task.partner_name || task.name"/>
+                  </div>
+                </div>
+                <div class="pmk-col-pay">
+                  <span t-attf-class="pmk-pay-badge pmk-pay-{{task.pay_status}}"
+                        t-esc="task.pay_label"/>
+                </div>
+                <div t-attf-class="pmk-col-due {{task.bar_status === 'overdue' ? 'is-overdue' : ''}}"
+                     t-esc="task.date_due_text || '—'"/>
+              </div>
+            </t>
+          </div>
+        </div>
+
+        <!-- Правая календарная шкала -->
+        <div class="pmk-gantt-right">
+          <div class="pmk-gantt-timeline-scroll" t-ref="timeline">
+            <div class="pmk-gantt-timeline-inner" t-attf-style="width: {{timeline.totalWidth}}px;">
+              <!-- Шапка шкалы -->
+              <div class="pmk-gantt-right-head">
+                <div class="pmk-months-row">
+                  <t t-foreach="timeline.months" t-as="m" t-key="m.key">
+                    <div class="pmk-month-cell"
+                         t-attf-style="left: {{m.leftPx}}px; width: {{m.widthPx}}px;">
+                      <span t-esc="m.widthPx &gt; 85 ? m.label : m.shortLabel"/>
+                    </div>
+                  </t>
+                </div>
+                <div class="pmk-ticks-row">
+                  <t t-foreach="timeline.ticks" t-as="tk" t-key="tk.key">
+                    <div t-attf-class="pmk-tick-cell {{tk.isWeekend ? 'is-weekend' : ''}} {{tk.isToday ? 'is-today' : ''}}"
+                         t-attf-style="left: {{tk.leftPx}}px; width: {{tk.widthPx}}px;">
+                      <span class="pmk-tick-top" t-esc="tk.top"/>
+                      <span t-if="tk.sub" class="pmk-tick-sub" t-esc="tk.sub"/>
+                    </div>
+                  </t>
+                </div>
+                <div class="pmk-today-badge" t-attf-style="left: {{timeline.todayLeft}}px;">Сегодня</div>
+              </div>
+
+              <!-- Тело шкалы -->
+              <div class="pmk-gantt-right-body" t-ref="rightBody" t-on-scroll="onRightScroll">
+                <!-- Выходные -->
+                <t t-foreach="timeline.weekends" t-as="w" t-key="w.key">
+                  <div class="pmk-weekend-col"
+                       t-attf-style="left: {{w.leftPx}}px; width: {{w.widthPx}}px;"/>
+                </t>
+
+                <!-- Вертикальная линия Сегодня -->
+                <div class="pmk-today-line" t-attf-style="left: {{timeline.todayLeft}}px;"/>
+
+                <!-- Строки с полосами -->
+                <t t-foreach="filteredTasks" t-as="task" t-key="task.id">
+                  <t t-set="bar" t-value="getBarMetrics(task)"/>
+                  <div class="pmk-right-row">
+                    <div t-attf-class="pmk-gantt-bar pmk-bar-{{task.bar_status}}"
+                         t-att-style="bar.style"
+                         t-on-mouseenter="(ev) => this.onBarMouseEnter(task, ev)"
+                         t-on-mouseleave="onBarMouseLeave"
+                         t-on-click="() => this.openTask(task)">
+                      <span class="pmk-bar-label"
+                            t-esc="task.bar_status === 'nodate' ? (task.order_number + ' · без срока') : task.order_number"/>
+                    </div>
+                  </div>
+                </t>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Всплывающая подсказка при наведении на полосу -->
+      <div t-if="state.hoveredTask" class="pmk-gantt-tooltip" t-att-style="state.tooltipStyle">
+        <div class="pmk-tt-head">
+          <strong t-esc="state.hoveredTask.order_number"/>
+          <span class="pmk-tt-stage">
+            <span class="pmk-stage-dot" t-attf-style="background-color: {{state.hoveredTask.stage_color}};"/>
+            <t t-esc="state.hoveredTask.stage_name"/>
+          </span>
+        </div>
+        <div class="pmk-tt-title" t-esc="state.hoveredTask.name"/>
+        <div t-if="state.hoveredTask.partner_name" class="pmk-tt-row">
+          <span>Контрагент:</span>
+          <strong t-esc="state.hoveredTask.partner_name"/>
+        </div>
+        <div class="pmk-tt-row">
+          <span>Оплата:</span>
+          <strong t-esc="state.hoveredTask.pay_label"/>
+        </div>
+        <div class="pmk-tt-row">
+          <span>Срок:</span>
+          <strong>
+            <t t-esc="state.hoveredTask.date_start_text"/> → <t t-esc="state.hoveredTask.date_due_text || 'не задан'"/>
+          </strong>
+        </div>
+        <div t-attf-class="pmk-tt-left pmk-tt-{{state.hoveredTask.bar_status}}"
+             t-esc="formatWorkdaysLeft(state.hoveredTask)"/>
+      </div>
+    </div>
+  </t>
+
+</templates>

@@ -90,6 +90,8 @@
         # материалов» (разбор UX, 28.09.2026).
         "views/product_stat_buttons.xml",
         "views/product_specs_views.xml",
+        "views/product_card_design.xml",
+        "views/catalog_page_views.xml",
     ],
     # Разовое заполнение связи «справочник → карточка» при установке: готовое
     # соответствие уже лежит в ir_model_data, хук переносит его в поле.
@@ -118,6 +120,13 @@
             "pmk_bridge/static/src/catalog/catalog_dialog.scss",
             "pmk_bridge/static/src/catalog/catalog_dialog.js",
             "pmk_bridge/static/src/catalog/catalog_dialog.xml",
+            # Полноэкранный справочник «Номенклатура» в стиле Каталога материалов.
+            "pmk_bridge/static/src/catalog/catalog_page.scss",
+            "pmk_bridge/static/src/catalog/catalog_page.js",
+            "pmk_bridge/static/src/catalog/catalog_page.xml",
+            "pmk_bridge/static/src/product_price_chart/price_chart.js",
+            "pmk_bridge/static/src/product_price_chart/price_chart.xml",
+            "pmk_bridge/static/src/product_price_chart/price_chart.scss",
         ],
     },
     "installable": True,

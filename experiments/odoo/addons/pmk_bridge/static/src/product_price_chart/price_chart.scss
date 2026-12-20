@@ -1,0 +1,394 @@
+.pmk-pchart {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 4px 0 0;
+    margin: 0;
+}
+.pmk-pchart__empty {
+    color: #667085;
+    font-size: 13px;
+    padding: 8px 0;
+}
+.pmk-pchart__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+.pmk-pchart__kpis {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+}
+.pmk-pchart__kpi-lbl {
+    font-size: 11.5px;
+    color: #667085;
+    line-height: 16px;
+}
+.pmk-pchart__kpi-val {
+    font-size: 15px;
+    font-weight: 600;
+    color: #111827;
+}
+.pmk-pchart__kpi--main .pmk-pchart__kpi-val {
+    color: #047857;
+    font-size: 17px;
+}
+.pmk-pchart__kpi-sub {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #475467;
+    margin-left: 4px;
+}
+.pmk-pchart__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+.pmk-pchart__seg {
+    display: inline-flex;
+    background: #f4f6f8;
+    border: 1px solid #e4e7ec;
+    border-radius: 8px;
+    padding: 2px;
+    gap: 2px;
+}
+.pmk-pchart__seg-btn {
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    color: #475467;
+    font-size: 12px;
+    cursor: pointer;
+    line-height: 24px;
+}
+.pmk-pchart__seg-btn.is-on {
+    background: #ffffff;
+    color: #111827;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+}
+.pmk-pchart__grades {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+.pmk-pchart__pill {
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 7px;
+    border: 1px solid #d0d5dd;
+    background: #ffffff;
+    color: #344054;
+    font-size: 12px;
+    cursor: pointer;
+}
+.pmk-pchart__pill.is-on {
+    background: #eef0f4;
+    border-color: #98a2b3;
+    color: #111827;
+    font-weight: 600;
+}
+.pmk-pchart__canvas-wrap {
+    width: 100%;
+}
+.pmk-pchart__svg {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+.pmk-pchart__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #f2f4f7;
+    font-size: 12px;
+    color: #667085;
+}
+.pmk-pchart__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+}
+.pmk-pchart__leg-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+.pmk-pchart__leg-item--click {
+    cursor: pointer;
+    padding: 2px 7px;
+    border-radius: 6px;
+    transition: background 0.12s;
+}
+.pmk-pchart__leg-item--click:hover {
+    background: #f2f4f7;
+    color: #111827;
+}
+.pmk-pchart__leg-avg {
+    color: #111827;
+    font-weight: 600;
+    margin-left: 2px;
+}
+.pmk-pchart__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+}
+.pmk-pchart__hover {
+    color: #111827;
+    background: #f8fafc;
+    border: 1px solid #e4e7ec;
+    border-radius: 6px;
+    padding: 2px 10px;
+    font-size: 12px;
+}
+
+/* Единый стандарт карточки товара (anton-rules.md п. 1.1) */
+.o_pmk_product_card .pmk-doc-top .oe_title.pmk-inv-title {
+    max-width: none !important;
+    width: auto !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+}
+.o_pmk_product_card .pmk-doc-top .oe_title.pmk-inv-title h1 {
+    display: flex !important;
+    align-items: center !important;
+    margin: 0 !important;
+    width: 100% !important;
+}
+.o_pmk_product_card .pmk-doc-top .oe_title.pmk-inv-title h1 .o_field_char,
+.o_pmk_product_card .pmk-doc-top .oe_title.pmk-inv-title h1 input,
+.o_pmk_product_card .pmk-doc-top .oe_title.pmk-inv-title h1 textarea {
+    border: none !important;
+    border-bottom: 1px dashed transparent !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    font-size: 19px !important;
+    font-weight: 600 !important;
+    color: #111827 !important;
+    width: 100% !important;
+    min-height: 28px !important;
+    border-radius: 0 !important;
+}
+.o_pmk_product_card .pmk-doc-top .oe_title.pmk-inv-title h1 input:hover,
+.o_pmk_product_card .pmk-doc-top .oe_title.pmk-inv-title h1 input:focus {
+    border-bottom-color: #98a2b3 !important;
+}
+
+.pmk-prod-main-row {
+    display: grid;
+    grid-template-columns: 2fr 0.85fr 0.75fr 1.65fr 1.15fr;
+    gap: 12px;
+    padding-top: 10px;
+    align-items: start;
+}
+@media (max-width: 1100px) {
+    .pmk-prod-main-row {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+.pmk-prod-f {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+.pmk-prod-f > label {
+    font-size: 11.5px !important;
+    line-height: 18px !important;
+    color: #667085 !important;
+    font-weight: 500 !important;
+    margin: 0 !important;
+}
+.pmk-prod-f .o_field_widget:not(.o_field_many2many_tags) input.o_input,
+.pmk-prod-f .o_field_widget:not(.o_field_many2many_tags) select.o_input,
+.pmk-prod-f .o_field_widget:not(.o_field_many2many_tags) .o_input_dropdown input {
+    height: 26px !important;
+    min-height: 26px !important;
+    border-radius: 7px !important;
+    border: 1px solid #d9dde4 !important;
+    padding: 2px 8px !important;
+    font-size: 13px !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+}
+.pmk-prod-f .o_field_many2many_tags {
+    min-height: 26px !important;
+    border: 1px solid #d9dde4 !important;
+    border-radius: 7px !important;
+    background: #ffffff !important;
+    padding: 2px 6px !important;
+    display: flex !important;
+    align-items: center !important;
+}
+.pmk-prod-f .o_field_many2many_tags > .d-flex,
+.pmk-prod-f .o_field_many2many_tags .o_field_tags {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 4px !important;
+    min-height: 20px !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    background: transparent !important;
+}
+.pmk-prod-f .o_field_many2many_tags .o_many2one,
+.pmk-prod-f .o_field_many2many_tags .o_input_dropdown {
+    flex: 1 1 28px !important;
+    min-width: 28px !important;
+    border: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+}
+.pmk-prod-f .o_field_many2many_tags input,
+.pmk-prod-f .o_field_many2many_tags input.o_input {
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    height: 20px !important;
+    min-height: 20px !important;
+    padding: 0 2px !important;
+    margin: 0 !important;
+    font-size: 12.5px !important;
+}
+.pmk-prod-f .o_field_many2many_tags .o_tag,
+.pmk-prod-f .o_field_many2many_tags .badge {
+    height: 20px !important;
+    line-height: 18px !important;
+    padding: 0 7px !important;
+    margin: 0 !important;
+    border-radius: 5px !important;
+    background: #eef0f4 !important;
+    color: #344054 !important;
+    border: 1px solid #d9dde4 !important;
+    font-size: 11.5px !important;
+    font-weight: 500 !important;
+    box-shadow: none !important;
+}
+
+@media screen {
+    body.o_nexus_dark {
+        .pmk-pchart__empty,
+        .pmk-pchart__kpi-lbl,
+        .pmk-pchart__kpi-sub {
+            color: #9ca3af;
+        }
+
+        .pmk-pchart__kpi-val {
+            color: #f3f4f6;
+        }
+
+        .pmk-pchart__kpi--main .pmk-pchart__kpi-val {
+            color: #34d399;
+        }
+
+        .pmk-pchart__seg {
+            background: #171a21;
+            border-color: #2c313c;
+        }
+
+        .pmk-pchart__seg-btn {
+            color: #9ca3af;
+
+            &.is-on {
+                background: #2b303b;
+                color: #f3f4f6;
+                box-shadow: none;
+            }
+        }
+
+        .pmk-pchart__pill {
+            background: #222630;
+            border-color: #3d414a;
+            color: #d1d5db;
+
+            &.is-on {
+                background: #323846;
+                border-color: #6b7280;
+                color: #ffffff;
+            }
+        }
+
+        .pmk-pchart__footer {
+            border-top-color: #2c313c;
+            color: #9ca3af;
+        }
+
+        .pmk-pchart__leg-item--click:hover {
+            background: rgba(255, 255, 255, 0.06);
+            color: #f3f4f6;
+        }
+
+        .pmk-pchart__leg-avg {
+            color: #f3f4f6;
+        }
+
+        .pmk-pchart__hover {
+            background: #1f2227;
+            border-color: #3d414a;
+            color: #f3f4f6;
+        }
+
+        .pmk-pchart__svg {
+            text {
+                fill: #9ca3af;
+            }
+            line[stroke="#f2f4f7"],
+            line[stroke="#e4e7ec"] {
+                stroke: #2c313c;
+            }
+        }
+
+        .o_pmk_product_card .pmk-doc-top .oe_title.pmk-inv-title h1 .o_field_char,
+        .o_pmk_product_card .pmk-doc-top .oe_title.pmk-inv-title h1 input,
+        .o_pmk_product_card .pmk-doc-top .oe_title.pmk-inv-title h1 textarea {
+            color: #f3f4f6 !important;
+        }
+
+        .pmk-prod-f > label {
+            color: #9ca3af !important;
+        }
+
+        .pmk-prod-f .o_field_widget:not(.o_field_many2many_tags) input.o_input,
+        .pmk-prod-f .o_field_widget:not(.o_field_many2many_tags) select.o_input,
+        .pmk-prod-f .o_field_widget:not(.o_field_many2many_tags) .o_input_dropdown input {
+            background: #1b1e24 !important;
+            border-color: #3d414a !important;
+            color: #e5e7eb !important;
+        }
+
+        .pmk-prod-f .o_field_many2many_tags {
+            background: #1b1e24 !important;
+            border-color: #3d414a !important;
+        }
+
+        .pmk-prod-f .o_field_many2many_tags input,
+        .pmk-prod-f .o_field_many2many_tags input.o_input {
+            color: #e5e7eb !important;
+        }
+
+        .pmk-prod-f .o_field_many2many_tags .o_tag,
+        .pmk-prod-f .o_field_many2many_tags .badge {
+            background: #2a2e38 !important;
+            color: #e5e7eb !important;
+            border-color: #3d414a !important;
+        }
+    }
+}

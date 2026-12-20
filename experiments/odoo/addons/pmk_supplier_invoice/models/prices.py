@@ -64,12 +64,141 @@ class SupplierInvoiceLinePrices(models.Model):
     _inherit = "pmk.supplier.invoice.line"
 
     # ─── сопоставление ───────────────────────────────────────────────────
+    def _pmk_match_typical(self):
+        """Сопоставление покупных типовых изделий (водосточка, 3D-заборы) по справочнику product.template."""
+        self.ensure_one()
+        key = _key(self.name)
+        if not key:
+            return None
+        cats = self.env["product.category"].sudo().search([
+            "|",
+            ("complete_name", "ilike", "Водосточные системы / Типовые"),
+            ("complete_name", "ilike", "Заборы 3D и ограждения / Типовые"),
+        ])
+        if not cats:
+            return None
+        tmpls = self.env["product.template"].sudo().search([
+            ("categ_id", "in", cats.ids),
+            ("active", "=", True),
+        ])
+        if not tmpls:
+            return None
+
+        def _gutter_sig(text):
+            s = (text or "").lower().replace("ё", "е")
+            kind_w = None
+            if "гофроколено" in s:
+                kind_w = "гофроколено_90" if re.search(r"(?:<\s*|уг\w*\s*|x|х|\s)90\b", s) else "гофроколено"
+            elif "гофроотмет" in s:
+                kind_w = "гофроотмет"
+            elif re.search(r"колено\s+(?:отводн|обводн|катан)", s):
+                kind_w = "колено_кат_90" if re.search(r"(?:<\s*|уг\w*\s*|x|х|\s)90\b", s) else "колено_кат_45"
+            elif re.search(r"отмет\s+катан", s):
+                kind_w = "отмет_кат"
+            elif re.search(r"угол\s+(?:круглого\s+)?желоб", s):
+                kind_w = "угол_желоба"
+            elif "воротничок" in s:
+                kind_w = "воротничок"
+            elif "заглушка" in s and "желоб" in s:
+                kind_w = "заглушка"
+            elif "воронка" in s and "желоб" in s:
+                kind_w = "воронка_желоба"
+            elif "воронка" in s:
+                kind_w = "воронка"
+            if not kind_w:
+                return None
+            if re.search(r"\bral\b|полимер|порошк|окраш", s):
+                coat = "ral"
+            elif re.search(r"оцинк|цинк", s):
+                coat = "zinc"
+            else:
+                coat = None
+            m_d = re.search(r"(?:ø|ф|d\s*=?\s*)\s*(\d{2,3})", s)
+            diam = m_d.group(1) if m_d else None
+            if kind_w and coat and diam:
+                return (kind_w, coat, diam)
+            return None
+
+        def _fence3d_sig(text):
+            s = (text or "").lower().replace("ё", "е").replace(",", ".")
+            if not re.search(r"50\s*[*x×х]\s*200", s):
+                return None
+            if not re.search(r"3d|3д|заборн|панел|сетка\s+сварная", s):
+                return None
+            m_w = re.search(r"(?:ø|ф|д\.?\s*|d\s*=?\s*|200\s*[*x×х]\s*|\s)([34]\.5)\b", s)
+            if not m_w:
+                m_w = re.search(r"([34]\.5)", s)
+            wire = m_w.group(1) if m_w else None
+            m_sz = re.search(r"(\d{4})\s*[*x×х]\s*(\d{4})", s)
+            size = ("%sx%s" % (m_sz.group(1), m_sz.group(2))) if m_sz else None
+            if re.search(r"без\s+реб", s):
+                ribs = "0"
+            elif re.search(r"3\s*реб", s):
+                ribs = "3"
+            else:
+                ribs = "4"
+            if wire and size:
+                return ("50x200", wire, size, ribs)
+            return None
+
+        src_gutter = _gutter_sig(self.name)
+        if src_gutter:
+            for t in tmpls:
+                if _gutter_sig(t.name) == src_gutter:
+                    return t
+            return None
+
+        src_fence = _fence3d_sig(self.name)
+        if src_fence:
+            for t in tmpls:
+                if _fence3d_sig(t.name) == src_fence:
+                    return t
+            return None
+
+        # Фолбэк: точное или токенное совпадение (сохраняем токен ral и нормализуем цинк)
+        def norm_tokens(s):
+            s = (s or "").lower().replace("ё", "е")
+            s = re.sub(r"\bral\s*\d{3,4}\b", " ral ", s)
+            s = re.sub(r"оцинкованн\w*|оцинковк\w*", " цинк ", s)
+            s = re.sub(r"[^a-zа-я0-9]+", " ", s)
+            return {w for w in s.split() if len(w) >= 2}
+        src_toks = norm_tokens(self.name)
+        best_tmpl, best_score = None, 0.0
+        for t in tmpls:
+            if _key(t.name) == key:
+                return t
+            t_toks = norm_tokens(t.name)
+            if not t_toks:
+                continue
+            inter = len(src_toks & t_toks)
+            score = inter / max(len(t_toks), 1)
+            if inter >= 2 and score >= 0.70 and score > best_score:
+                best_tmpl, best_score = t, score
+        return best_tmpl
+
     def _pmk_match(self):
         matcher = None
         for line in self:
+            if line.kind == "service":
+                line.write({"match_state": "skip", "apply": False, "match_note": _("услуга")})
+                continue
             if line.kind != "metal":
-                line.write({"match_state": "skip", "apply": False, "match_note": _("услуга") if
-                            line.kind == "service" else _("не металл")})
+                # Проверяем запомненный алиас или типовое покупное изделие (водосточка / 3D-заборы)
+                alias = self.env["pmk.supplier.invoice.alias"].sudo().search([
+                    ("partner_id", "=", line.invoice_id.partner_id.id), ("key", "=", _key(line.name))], limit=1) \
+                    if line.invoice_id.partner_id else False
+                if alias:
+                    line.write({"product_tmpl_id": alias.product_tmpl_id.id, "product_id": alias.product_id.id,
+                                "match_state": "manual", "match_note": _("как в прошлый раз")})
+                    line._pmk_price()
+                    continue
+                typ_tmpl = line._pmk_match_typical()
+                if typ_tmpl:
+                    line.write({"product_tmpl_id": typ_tmpl.id, "product_id": typ_tmpl.product_variant_id.id,
+                                "match_state": "matched", "match_note": _("типовое изделие")})
+                    line._pmk_price()
+                    continue
+                line.write({"match_state": "skip", "apply": False, "match_note": _("не металл")})
                 continue
             if SECOND_GRADE_RE.search("%s %s" % (line.name, line.grade_text or "")):
                 line.write({"match_state": "skip", "apply": False,
@@ -90,6 +219,12 @@ class SupplierInvoiceLinePrices(models.Model):
                 variant, uom = line._pmk_target(found["tmpl"], invoice_grade(line.grade_text) or found["grade"],
                                                 found["is_sheet"], found["item"])
             except M.MatchError as exc:
+                typ_tmpl = line._pmk_match_typical()
+                if typ_tmpl:
+                    line.write({"product_tmpl_id": typ_tmpl.id, "product_id": typ_tmpl.product_variant_id.id,
+                                "match_state": "matched", "match_note": _("типовое изделие")})
+                    line._pmk_price()
+                    continue
                 line.write({"match_state": "none", "product_tmpl_id": False, "product_id": False,
                             "apply": False, "match_note": "%s%s" % (exc.kind, (": " + exc.detail) if exc.detail else "")})
                 continue
@@ -148,8 +283,16 @@ class SupplierInvoiceLinePrices(models.Model):
         return variant, uom
 
     def _pmk_gabarit(self):
+        noise_re = re.compile(r"\b(?:RAL\s*\d{3,4}|(?:ГОСТ(?:\s+Р)?|ТУ)\s*[\d.\-]+)", re.I)
+        # Явный габарит листа или нарезки с бухты: 1250*313, 1250x500, 1500×6000 (ширина >= 500, длина >= 100)
+        pair_re = re.compile(r"(\d{3,4})\s*[*x×х]\s*(\d{3,4})")
         for text in (self.catalog_name, self.name):
-            nums = re.findall(r"\d+(?:[.,]\d+)?", (text or "").replace(",", "."))
+            cleaned = noise_re.sub(" ", (text or "").replace(",", "."))
+            for m in pair_re.finditer(cleaned):
+                a, b = int(m.group(1)), int(m.group(2))
+                if max(a, b) >= 500 and min(a, b) >= 100:
+                    return "%dx%d" % (a, b)
+            nums = re.findall(r"\d+(?:\.\d+)?", cleaned)
             big = [n for n in nums if float(n) >= 500]
             if len(big) >= 2:
                 return "%dx%d" % (float(big[0]), float(big[1]))
@@ -183,8 +326,31 @@ class SupplierInvoiceLinePrices(models.Model):
         for line in self:
             tmpl = line.product_tmpl_id
             ref = line._pmk_reference() if tmpl else None
-            if not tmpl or not ref:
-                line.write({"apply": False, "warning": _("позиция не из справочника проката и листа")})
+            if not tmpl:
+                line.write({"apply": False, "warning": _("позиция не выбрана")})
+                continue
+            if not ref:
+                # Покупное типовое изделие (водосточка, 3D-заборы и т.п.): цена напрямую за единицу карточки
+                new_price = float(line.price or 0.0)
+                if new_price <= 0:
+                    line.write({"apply": False, "warning": _("нулевая цена")})
+                    continue
+                inv = line.invoice_id
+                date = inv.date or fields.Date.context_today(line)
+                seller = tmpl._pmk_find_seller(date, supplier=inv.partner_id or None) if inv.partner_id else line.env["product.supplierinfo"]
+                current = seller.price * (1 - (seller.discount or 0.0) / 100.0) if seller else 0.0
+                diff = (new_price / current - 1.0) * 100.0 if current else 0.0
+                warn = []
+                if current and abs(diff) > DIFF_WARN_PCT:
+                    warn.append(_("цена отличается от текущей на %+.0f %%") % diff)
+                if not inv.partner_id:
+                    warn.append(_("поставщик не определён"))
+                line.write({
+                    "price_ton": 0.0, "mass_unit": 0.0, "new_price": new_price, "uom_id": tmpl.uom_id.id,
+                    "current_price": current, "current_date": seller.date_start if seller else False,
+                    "current_price_ton": 0.0, "diff_pct": diff,
+                    "warning": "; ".join(warn) or False, "apply": not warn,
+                })
                 continue
             is_sheet = ref._name == "pmk.metal.sheet"
             unit = _unit(line.unit)
@@ -286,6 +452,11 @@ class SupplierInvoiceLinePrices(models.Model):
                         line._pmk_price()
                     except M.MatchError as exc:
                         line.write({"apply": False, "warning": "%s: %s" % (exc.kind, exc.detail)})
+                elif line.kind == "other":
+                    if not line.product_id:
+                        line.product_id = line.product_tmpl_id.product_variant_id
+                    line.write({"match_state": "manual", "match_note": _("выбрано вручную")})
+                    line._pmk_price()
         return res
 
 
@@ -314,7 +485,7 @@ class SupplierInvoicePrices(models.Model):
             raise UserError(_("Укажите поставщика — без него цену записать некуда."))
         if not self.date:
             raise UserError(_("Укажите дату счёта — с неё действует цена."))
-        lines = self.line_ids.filtered(lambda l: l.apply and l.kind == "metal")
+        lines = self.line_ids.filtered(lambda l: l.apply and l.kind != "service")
         if not lines:
             raise UserError(_("Нет строк с галочкой «Записать»."))
         bad = lines.filtered(lambda l: not l.product_tmpl_id or not l.new_price)
@@ -350,6 +521,71 @@ class SupplierInvoicePrices(models.Model):
                 "params": {"message": _("Цены записаны — позиций: %d.") % len(done), "type": "success",
                            "next": {"type": "ir.actions.client", "tag": "soft_reload"}}}
 
+    def _pmk_auto_apply_safe_prices(self):
+        """Автопилот (15.12.2026): строки с точным совпадением и без предупреждений
+        (включая отсутствие подозрительного скачка цены > ±15%) сразу записываются
+        в общую базу цен поставщиков. Строки со скачком или сомнительным сопоставлением
+        остаются в статусе «На проверке» (требуют внимания)."""
+        for inv in self:
+            if inv.state != "review" or not inv.partner_id or not inv.date:
+                continue
+            target_lines = inv.line_ids.filtered(lambda l: l.kind == "metal" or l.match_state in ("matched", "manual"))
+            if not target_lines:
+                continue
+            safe_lines = target_lines.filtered(
+                lambda l: l.match_state == "matched"
+                and l.apply
+                and not l.warning
+                and l.product_tmpl_id
+                and l.new_price
+                and not l.supplierinfo_id
+            )
+            problem_lines = target_lines - safe_lines - target_lines.filtered(lambda l: l.supplierinfo_id)
+            done = []
+            for line in safe_lines:
+                tmpl, variant = line.product_tmpl_id, line.product_id
+                grade = invoice_grade(line.grade_text)
+                if not variant and grade and BASE_GRADE not in grade_family(grade) \
+                        and tmpl._pmk_grade_value_exists(grade):
+                    variant = tmpl._pmk_grade_variant(grade, create=True)
+                    line.product_id = variant
+                rec = inv._pmk_upsert(tmpl, variant, line)
+                line.supplierinfo_id = rec
+                done.append(line)
+
+            if done:
+                rows = Markup("").join(Markup("<li>%s — %s ₽ (%s)</li>") % (
+                    l.product_tmpl_id.display_name,
+                    ("%.2f" % l.new_price).replace(".", ","),
+                    ("%+.1f %%" % l.diff_pct).replace(".", ",") if l.current_price else _("новая"),
+                ) for l in done)
+                if not problem_lines:
+                    inv.write({
+                        "state": "applied",
+                        "applied_on": fields.Datetime.now(),
+                        "applied_by": self.env.uid,
+                    })
+                    inv.message_post(
+                        body=Markup("%s<ul>%s</ul>") % (
+                            escape(_("Автоматически записаны цены с %s:") % inv.date.strftime("%d.%m.%Y")),
+                            rows,
+                        ),
+                        subtype_xmlid="mail.mt_note",
+                    )
+                else:
+                    warn_rows = Markup("").join(Markup("<li>%s — <b>%s</b></li>") % (
+                        l.name, l.warning or _("не сопоставлено"),
+                    ) for l in problem_lines)
+                    inv.message_post(
+                        body=Markup("%s<ul>%s</ul><p><b>%s</b></p><ul>%s</ul>") % (
+                            escape(_("Автоматически записаны безопасные цены (%d поз.):") % len(done)),
+                            rows,
+                            escape(_("Требуют внимания (не записаны автоматически):")),
+                            warn_rows,
+                        ),
+                        subtype_xmlid="mail.mt_note",
+                    )
+
     def _pmk_upsert(self, tmpl, variant, line):
         """Ряд цен поставщика (как load_prices.upsert_supplierinfo): уровень 1, дата счёта.
         Счёт старше последней цены ряда — встаёт в свой период, не перекрывая новую."""
@@ -358,6 +594,13 @@ class SupplierInvoicePrices(models.Model):
                   ("product_id", "=", variant.id if variant else False), ("sequence", "=", 1)]
         if line.uom_id:
             domain.append(("product_uom_id", "=", line.uom_id.id))
+        grade_id = False
+        if "pmk_grade_id" in SI._fields and hasattr(SI, "_pmk_detect_grade"):
+            grade_id = SI._pmk_detect_grade(line.name)
+            if grade_id:
+                domain.append(("pmk_grade_id", "=", grade_id))
+            else:
+                domain.append(("pmk_grade_id", "=", False))
         series = SI.search(domain, order="date_start")
         date = self.date
         vals = {
@@ -367,6 +610,8 @@ class SupplierInvoicePrices(models.Model):
             "currency_id": self.env.company.currency_id.id,
             "product_uom_id": (line.uom_id or (variant or tmpl).uom_id).id,
         }
+        if grade_id:
+            vals["pmk_grade_id"] = grade_id
         if "pmk_bar_length_mm" in SI._fields:
             length = line.length_mm or M.bar_length_mm(line.name)
             if length:

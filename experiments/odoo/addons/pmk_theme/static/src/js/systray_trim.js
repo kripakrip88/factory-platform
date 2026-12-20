@@ -20,8 +20,34 @@
 import { patch } from "@web/core/utils/patch";
 import { registry } from "@web/core/registry";
 
+import { Component, xml } from "@odoo/owl";
+import { useService } from "@web/core/utils/hooks";
+
+class PmkChatsSystray extends Component {
+    static template = xml`
+        <div class="o_nav_entry pmk-chats-systray">
+            <button type="button"
+                    class="btn btn-link p-0 border-0 d-flex align-items-center justify-content-center"
+                    style="width: 28px; height: 28px;"
+                    title="Чаты"
+                    aria-label="Чаты"
+                    t-on-click="openChats">
+                <i class="fa fa-comments-o" style="font-size: 15px;" aria-hidden="true"/>
+            </button>
+        </div>
+    `;
+    setup() {
+        this.action = useService("action");
+    }
+    openChats() {
+        this.action.doAction(869, { clearBreadcrumbs: true });
+    }
+}
+
+
 const systray = registry.category("systray");
-for (const key of ["SwitchCompanyMenu", "mail.messaging_menu", "discuss.CallMenu"]) {
+systray.add("pmk.chats_systray", { Component: PmkChatsSystray }, { sequence: 2, force: true });
+for (const key of ["SwitchCompanyMenu", "mail.messaging_menu", "discuss.CallMenu", "mail.activity_menu"]) {
     if (systray.contains(key)) {
         systray.remove(key);
     }

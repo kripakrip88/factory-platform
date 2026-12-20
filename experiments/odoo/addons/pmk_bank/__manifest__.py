@@ -21,7 +21,7 @@
     "license": "LGPL-3",
     # pmk_org — наши организации (ИНН — отличать переводы между своими
     # счетами); sale — счета покупателям; pmk_telegram — отправка в группу.
-    "depends": ["sale", "pmk_org", "pmk_telegram"],
+    "depends": ["sale", "pmk_org", "pmk_orders", "pmk_telegram"],
     "external_dependencies": {"python": ["requests"]},
     "data": [
         "security/ir.model.access.csv",
@@ -29,5 +29,5 @@
         "views/bank_views.xml",
     ],
     "installable": True,
-    "application": False,
+    "application": True,
 }

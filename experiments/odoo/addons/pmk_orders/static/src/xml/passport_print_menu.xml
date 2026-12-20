@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="pmk_orders.PassportPrintMenu">
+        <div class="o_pmk_doc_menu d-inline-flex">
+            <Dropdown>
+                <button type="button" class="btn btn-secondary" title="Документ о качестве (ГОСТ 23118-2019)">
+                    <i class="fa fa-print me-1"/>ДОК<i class="fa fa-caret-down ms-1"/>
+                </button>
+                <t t-set-slot="content">
+                    <DropdownItem onSelected="() => this.printForm('quality_doc', 'pdf')">
+                        <i class="fa fa-fw fa-file-pdf-o me-2"/>PDF
+                    </DropdownItem>
+                    <DropdownItem onSelected="() => this.printForm('quality_doc', 'pdf_bundle')">
+                        <i class="fa fa-fw fa-files-o me-2"/>PDF + сертификаты
+                    </DropdownItem>
+                    <DropdownItem onSelected="() => this.printForm('quality_doc', 'docx')">
+                        <i class="fa fa-fw fa-file-word-o me-2"/>DOCX (Word)
+                    </DropdownItem>
+                </t>
+            </Dropdown>
+            <Dropdown>
+                <button type="button" class="btn btn-secondary" title="Паспорт изделия (ГОСТ Р 2.601-2019)">
+                    <i class="fa fa-print me-1"/>Паспорт<i class="fa fa-caret-down ms-1"/>
+                </button>
+                <t t-set-slot="content">
+                    <DropdownItem onSelected="() => this.printForm('passport', 'pdf')">
+                        <i class="fa fa-fw fa-file-pdf-o me-2"/>PDF
+                    </DropdownItem>
+                    <DropdownItem onSelected="() => this.printForm('passport', 'pdf_bundle')">
+                        <i class="fa fa-fw fa-files-o me-2"/>PDF + сертификаты
+                    </DropdownItem>
+                    <DropdownItem onSelected="() => this.printForm('passport', 'docx')">
+                        <i class="fa fa-fw fa-file-word-o me-2"/>DOCX (Word)
+                    </DropdownItem>
+                </t>
+            </Dropdown>
+        </div>
+    </t>
+</templates>

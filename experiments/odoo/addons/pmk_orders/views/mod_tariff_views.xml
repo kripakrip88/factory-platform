@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <!-- ═══ Тарифы гибки (Справочники → Нормативы расчётов) ═══ -->
+  <record id="view_pmk_bend_tariff_form" model="ir.ui.view">
+    <field name="name">pmk.bend.tariff.form</field>
+    <field name="model">pmk.bend.tariff</field>
+    <field name="arch" type="xml">
+      <form string="Тарифы гибки">
+        <header>
+          <button name="action_new_version" type="object" string="Новая версия" class="btn-secondary"/>
+        </header>
+        <sheet>
+          <div class="oe_title">
+            <h1><field name="name" placeholder="Тарифы гибки от 01.01.2026"/></h1>
+          </div>
+          <group>
+            <group string="Период действия">
+              <field name="date_from" options="{'numeric': True}"/>
+              <field name="date_to" options="{'numeric': True}"/>
+              <field name="active" widget="boolean_toggle"/>
+            </group>
+            <group string="По умолчанию">
+              <field name="default_setup_fee"/>
+            </group>
+          </group>
+          <notebook>
+            <page string="Цены по толщинам" name="lines">
+              <field name="line_ids" nolabel="1">
+                <list editable="bottom">
+                  <field name="thickness_mm"/>
+                  <field name="price_per_bend"/>
+                  <field name="price_per_m"/>
+                  <field name="note"/>
+                </list>
+              </field>
+            </page>
+            <page string="Заметка" name="note">
+              <field name="note" placeholder="Комментарий к версии тарифов гибки"/>
+            </page>
+          </notebook>
+        </sheet>
+      </form>
+    </field>
+  </record>
+
+  <record id="view_pmk_bend_tariff_list" model="ir.ui.view">
+    <field name="name">pmk.bend.tariff.list</field>
+    <field name="model">pmk.bend.tariff</field>
+    <field name="arch" type="xml">
+      <list string="Тарифы гибки">
+        <field name="name"/>
+        <field name="date_from" options="{'numeric': True}"/>
+        <field name="date_to" options="{'numeric': True}"/>
+        <field name="default_setup_fee"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="action_pmk_bend_tariff" model="ir.actions.act_window">
+    <field name="name">Тарифы гибки</field>
+    <field name="res_model">pmk.bend.tariff</field>
+    <field name="view_mode">list,form</field>
+  </record>
+
+  <menuitem id="menu_pmk_bend_tariff" name="Тарифы гибки"
+            parent="pmk_calc.menu_pmk_calc_reference"
+            action="action_pmk_bend_tariff" sequence="57"/>
+
+  <!-- ═══ Тарифы покраски (Справочники → Нормативы расчётов) ═══ -->
+  <record id="view_pmk_paint_tariff_form" model="ir.ui.view">
+    <field name="name">pmk.paint.tariff.form</field>
+    <field name="model">pmk.paint.tariff</field>
+    <field name="arch" type="xml">
+      <form string="Тарифы покраски">
+        <header>
+          <button name="action_new_version" type="object" string="Новая версия" class="btn-secondary"/>
+        </header>
+        <sheet>
+          <div class="oe_title">
+            <h1><field name="name" placeholder="Тарифы покраски от 01.01.2026"/></h1>
+          </div>
+          <group>
+            <group string="Период действия">
+              <field name="date_from" options="{'numeric': True}"/>
+              <field name="date_to" options="{'numeric': True}"/>
+              <field name="active" widget="boolean_toggle"/>
+            </group>
+            <group string="По умолчанию">
+              <field name="default_setup_fee"/>
+            </group>
+          </group>
+          <notebook>
+            <page string="Ставки покраски" name="lines">
+              <field name="line_ids" nolabel="1">
+                <list editable="bottom">
+                  <field name="paint_kind"/>
+                  <field name="name"/>
+                  <field name="price_per_sqm"/>
+                  <field name="min_price_unit"/>
+                  <field name="note"/>
+                </list>
+              </field>
+            </page>
+            <page string="Заметка" name="note">
+              <field name="note" placeholder="Комментарий к версии тарифов покраски"/>
+            </page>
+          </notebook>
+        </sheet>
+      </form>
+    </field>
+  </record>
+
+  <record id="view_pmk_paint_tariff_list" model="ir.ui.view">
+    <field name="name">pmk.paint.tariff.list</field>
+    <field name="model">pmk.paint.tariff</field>
+    <field name="arch" type="xml">
+      <list string="Тарифы покраски">
+        <field name="name"/>
+        <field name="date_from" options="{'numeric': True}"/>
+        <field name="date_to" options="{'numeric': True}"/>
+        <field name="default_setup_fee"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="action_pmk_paint_tariff" model="ir.actions.act_window">
+    <field name="name">Тарифы покраски</field>
+    <field name="res_model">pmk.paint.tariff</field>
+    <field name="view_mode">list,form</field>
+  </record>
+
+  <menuitem id="menu_pmk_paint_tariff" name="Тарифы покраски"
+            parent="pmk_calc.menu_pmk_calc_reference"
+            action="action_pmk_paint_tariff" sequence="58"/>
+</odoo>

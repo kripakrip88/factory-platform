@@ -122,6 +122,9 @@ patch(StatusBarField.prototype, {
     },
 
     pmkTone(item) {
+        if (item.value === "postpay") {
+            return "yellow";
+        }
         if (Number.isInteger(item.pmkColor)) {
             return TONES[item.pmkColor] || "grey";
         }

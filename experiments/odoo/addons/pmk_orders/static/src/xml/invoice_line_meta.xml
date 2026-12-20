@@ -31,7 +31,7 @@
                placeholder="№ РД / чертежа…"
                t-att-value="pmkDocRef"
                t-on-change="onPmkDocRefChange"
-               t-on-keydown.enter.prevent="onPmkDocRefChange"
+               t-on-keydown="(ev) => ev.key === 'Enter' and (ev.preventDefault(), this.onPmkDocRefChange(ev))"
                title="Номер рабочей документации / чертежа"/>
       </div>
     </xpath>

@@ -1,69 +1,88 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <odoo>
-  <!-- Модальное окно подбора фундаментного болта прямо из счёта -->
   <record id="view_pmk_bolt_invoice_wizard_form" model="ir.ui.view">
     <field name="name">pmk.bolt.invoice.wizard.form</field>
     <field name="model">pmk.bolt.invoice.wizard</field>
     <field name="arch" type="xml">
-      <form string="Подобрать фундаментный болт">
+      <form string="Фундаментные болты (ГОСТ 24379.1)">
         <field name="order_id" invisible="1"/>
         <field name="line_id" invisible="1"/>
         <field name="currency_id" invisible="1"/>
-        <group>
-          <field name="quick_text"
-                 placeholder="Быстрый ввод: бф 2.1 м30 600 09г2с 16шт"/>
-          <field name="parse_error" invisible="not parse_error"
-                 class="text-danger" nolabel="1" colspan="2"/>
-        </group>
-        <group>
-          <group string="Параметры ГОСТ 24379.1">
-            <field name="bolt_type"/>
-            <field name="diameter"/>
-            <field name="length"/>
-            <field name="thread_len"/>
+
+        <field name="mode" widget="pmk_modal_mode_switch" nolabel="1" invisible="line_id"/>
+
+        <!-- Общие параметры (единый блок — без дублирования полей) -->
+        <div class="pmk-vent-head mb-2">
+          <div class="pmk-vent-head__item">
+            <label for="steel" string="Сталь"/>
             <field name="steel"/>
+          </div>
+          <div class="pmk-vent-head__item">
+            <label for="nut_kind" string="Гайки"/>
             <field name="nut_kind"/>
-            <field name="qty"/>
+          </div>
+          <div class="pmk-vent-head__item">
+            <label for="markup_pct" string="Наценка, %"/>
+            <field name="markup_pct"/>
+          </div>
+        </div>
+
+        <!-- РЕЖИМ 1: ПАРТИЯ (ТАБЛИЦА) -->
+        <div invisible="mode != 'batch' or line_id">
+          <field name="batch_json" widget="pmk_bolt_batch_grid" nolabel="1"/>
+        </div>
+
+        <!-- РЕЖИМ 2: ОДИН БОЛТ (ПОДРОБНО) -->
+        <div invisible="mode != 'single' and not line_id">
+          <group>
+            <field name="quick_text"
+                   placeholder="Быстрый ввод: бф 2.1 м30 600 09г2с 16шт"/>
+            <field name="parse_error" invisible="not parse_error"
+                   class="text-danger" nolabel="1" colspan="2"/>
           </group>
-          <group string="Расчёт цены">
-            <field name="stud_cost" readonly="1"/>
-            <field name="plate_cost" readonly="1" invisible="not plate_cost"/>
-            <label for="nut_price" string="Гайка / шайба, ₽"/>
-            <div class="d-flex align-items-center gap-2">
-              <field name="nut_price" class="oe_inline" style="max-width: 80px;"/>
-              <span class="text-muted">/</span>
-              <field name="washer_price" class="oe_inline" style="max-width: 80px;"/>
-            </div>
-            <label for="cost_one" string="Себест. / наценка"/>
-            <div class="d-flex align-items-center gap-2">
-              <field name="cost_one" readonly="1" class="oe_inline"/>
-              <span class="text-muted">₽ · +</span>
-              <field name="markup_pct" class="oe_inline" style="max-width: 64px;"/>
-              <span class="text-muted">%</span>
-            </div>
-            <field name="price_unit" class="fw-bold"/>
-            <field name="price_total" readonly="1" class="fw-bold"/>
-            <label for="mass_one" string="Масса шт / всего"/>
-            <div class="d-flex align-items-center gap-1">
-              <field name="mass_one" readonly="1" class="oe_inline"/>
-              <span class="text-muted">кг · всего</span>
-              <field name="mass_total" readonly="1" class="oe_inline"/>
-              <span class="text-muted">кг</span>
-            </div>
+          <group>
+            <group string="Параметры ГОСТ 24379.1">
+              <field name="bolt_type"/>
+              <field name="diameter"/>
+              <field name="length"/>
+              <field name="thread_len"/>
+              <field name="qty"/>
+            </group>
+            <group string="Расчёт цены">
+              <field name="stud_cost" readonly="1"/>
+              <field name="plate_cost" readonly="1" invisible="not plate_cost"/>
+              <label for="nut_price" string="Гайка / шайба, ₽"/>
+              <div class="d-flex align-items-center gap-2">
+                <field name="nut_price" class="oe_inline" style="max-width: 80px;"/>
+                <span class="text-muted">/</span>
+                <field name="washer_price" class="oe_inline" style="max-width: 80px;"/>
+              </div>
+              <field name="cost_one" readonly="1"/>
+              <field name="price_unit" class="fw-bold"/>
+              <field name="price_total" readonly="1" class="fw-bold"/>
+              <label for="mass_one" string="Масса шт / всего"/>
+              <div class="d-flex align-items-center gap-1">
+                <field name="mass_one" readonly="1" class="oe_inline"/>
+                <span class="text-muted">кг · всего</span>
+                <field name="mass_total" readonly="1" class="oe_inline"/>
+                <span class="text-muted">кг</span>
+              </div>
+            </group>
           </group>
-        </group>
-        <group>
-          <field name="name" readonly="1"/>
-          <field name="history" readonly="1" invisible="not history"/>
-          <field name="warning" readonly="1" invisible="not warning" class="text-warning"/>
-        </group>
+          <group>
+            <field name="name" readonly="1"/>
+            <field name="history" readonly="1" invisible="not history"/>
+            <field name="warning" readonly="1" invisible="not warning" class="text-warning"/>
+          </group>
+        </div>
+
         <footer>
           <button name="action_add_to_invoice" string="Добавить в счёт"
                   type="object" class="btn-primary" invisible="line_id"/>
           <button name="action_add_to_invoice" string="Обновить строку"
                   type="object" class="btn-primary" invisible="not line_id"/>
           <button name="action_add_and_next" string="Добавить и ещё болт"
-                  type="object" class="btn-secondary" invisible="line_id"/>
+                  type="object" class="btn-secondary" invisible="line_id or mode != 'single'"/>
           <button string="Отмена" class="btn-secondary" special="cancel"/>
         </footer>
       </form>

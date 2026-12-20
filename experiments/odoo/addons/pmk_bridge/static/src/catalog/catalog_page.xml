@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <t t-name="pmk_bridge.CatalogPage">
+    <div class="o_pmk_catalog o_pmk_catalog_page">
+      <div class="o_pmk_catalog_page__header">
+        <div class="o_pmk_catalog_page__title">Номенклатура</div>
+        <div class="o_pmk_catalog_page__actions">
+          <button type="button" class="btn btn-primary btn-sm" t-on-click="createProduct">
+            <i class="fa fa-plus me-1"/>Создать
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" t-on-click="openCertificates"
+                  title="Открыть справочник сертификатов качества на металл">
+            <i class="fa fa-certificate me-1"/>Сертификаты
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" t-on-click="openClassicList"
+                  title="Открыть стандартный список Odoo для массовых действий и экспорта">
+            <i class="fa fa-table me-1"/>Таблица Odoo
+          </button>
+        </div>
+      </div>
+
+      <div class="o_pmk_catalog__body o_pmk_catalog_page__body">
+        <nav class="o_pmk_catalog__tree">
+          <div class="o_pmk_catalog__kind o_pmk_catalog__all"
+               t-att-class="{ 'o_pmk_catalog__kind--on': state.section === 'all' }"
+               t-on-click="() => this.selectKind('all', null)">
+            <span><i class="fa fa-search me-1"/>Искать везде</span>
+          </div>
+          <t t-foreach="state.tree" t-as="sec" t-key="sec.key">
+            <div class="o_pmk_catalog__sec o_pmk_catalog_page__sec_toggle"
+                 t-on-click="() => this.toggleSection(sec.key)">
+              <span>
+                <i t-att-class="state.collapsed[sec.key] ? 'fa fa-caret-right me-1' : 'fa fa-caret-down me-1'"/>
+                <t t-esc="sec.label"/>
+              </span>
+              <span class="o_pmk_catalog__count" t-esc="sectionTotal(sec)"/>
+            </div>
+            <t t-if="!state.collapsed[sec.key]">
+              <div class="o_pmk_catalog__kind"
+                   t-att-class="{ 'o_pmk_catalog__kind--on': state.section === sec.key and !state.kind }"
+                   t-on-click="() => this.selectKind(sec.key, null)">Все</div>
+              <t t-foreach="sec.kinds" t-as="k" t-key="k.key">
+                <div class="o_pmk_catalog__kind"
+                     t-att-class="{ 'o_pmk_catalog__kind--on': state.section === sec.key and state.kind === k.key }"
+                     t-on-click="() => this.selectKind(sec.key, k.key)">
+                  <span class="o_pmk_catalog__label">
+                    <t t-call="pmk_bridge.CatalogIcon"><t t-set="icon" t-value="k.icon"/></t>
+                    <t t-esc="k.label"/>
+                  </span>
+                  <span class="o_pmk_catalog__count" t-esc="k.count"/>
+                </div>
+              </t>
+            </t>
+          </t>
+        </nav>
+
+        <section class="o_pmk_catalog__main">
+          <div class="o_pmk_catalog__filters">
+            <input class="o_input o_pmk_catalog__q"
+                   placeholder="Размер или название: 20х60, 63х5, 4 мм"
+                   t-att-value="state.query"
+                   t-on-input="onQuery"/>
+            <t t-if="isProducts">
+              <div class="o_pmk_catalog_page__seg">
+                <button type="button" t-att-class="{ 'is-on': !state.subtype }"
+                        t-on-click="() => this.setSubtype('')">Все</button>
+                <button type="button" t-att-class="{ 'is-on': state.subtype === 'typical' }"
+                        t-on-click="() => this.setSubtype('typical')">Типовые</button>
+                <button type="button" t-att-class="{ 'is-on': state.subtype === 'custom' }"
+                        t-on-click="() => this.setSubtype('custom')">Индивидуальные</button>
+              </div>
+            </t>
+            <t t-if="isFastener">
+              <select class="o_input o_pmk_catalog__sel" title="Диаметр резьбы"
+                      t-on-change="(ev) => this.onFilter('diameter', ev)">
+                <option value="" t-att-selected="!state.diameter">Ø</option>
+                <t t-foreach="diameters" t-as="d" t-key="d">
+                  <option t-att-value="d" t-att-selected="state.diameter === d"
+                          t-esc="(state.kind === 'screw' ? '' : 'М') + d.replace('.', ',')"/>
+                </t>
+              </select>
+              <select t-if="state.kind !== 'washer' and state.kind !== 'screw' and state.kind !== 'anchor'"
+                      class="o_input o_pmk_catalog__sel" title="Класс прочности"
+                      t-on-change="(ev) => this.onFilter('strength_class', ev)">
+                <option value="" t-att-selected="!state.strength_class">Класс</option>
+                <t t-foreach="classes" t-as="c" t-key="c">
+                  <option t-att-value="c" t-att-selected="state.strength_class === c" t-esc="'кл. ' + c"/>
+                </t>
+              </select>
+              <select class="o_input o_pmk_catalog__sel" title="Покрытие"
+                      t-on-change="(ev) => this.onFilter('coating', ev)">
+                <option value="" t-att-selected="!state.coating">Покрытие</option>
+                <option value="black" t-att-selected="state.coating === 'black'">Без покрытия</option>
+                <option value="zinc" t-att-selected="state.coating === 'zinc'">Цинк</option>
+                <option value="hot_zinc" t-att-selected="state.coating === 'hot_zinc'">Горячий цинк</option>
+                <option value="painted" t-att-selected="state.coating === 'painted'">RAL</option>
+              </select>
+            </t>
+            <label class="o_pmk_catalog__priced">
+              <input type="checkbox" t-att-checked="state.priced"
+                     t-on-change="(ev) => this.onFilter('priced', ev)"/>
+              только с ценой
+            </label>
+          </div>
+
+          <div class="o_pmk_catalog__table">
+            <table class="table table-sm">
+              <thead>
+                <tr>
+                  <th style="width:28px;"/>
+                  <th>Позиция</th>
+                  <th class="o_pmk_catalog__mass">Масса</th>
+                  <th class="text-end">Цена</th>
+                  <th class="text-end">₽/т</th>
+                  <th>Поставщик</th>
+                  <th class="text-end">Прайс от</th>
+                </tr>
+              </thead>
+              <tbody>
+                <t t-foreach="state.rows" t-as="row" t-key="row.key">
+                  <tr class="o_pmk_catalog_page__row"
+                      t-att-class="{ 'is-expanded': state.expanded[row.key] }"
+                      t-on-click="(ev) => this.toggleExpand(row, ev)">
+                    <td class="o_pmk_catalog_page__exp_cell">
+                      <button t-if="row.product_tmpl_id" type="button"
+                              class="o_pmk_catalog_page__exp_btn"
+                              title="Развернуть цены по размерам и поставщикам">
+                        <i t-att-class="state.expanded[row.key] ? 'fa fa-chevron-down' : 'fa fa-chevron-right'"/>
+                      </button>
+                    </td>
+                    <td>
+                      <a href="#" class="o_pmk_catalog_page__name"
+                         t-on-click.prevent="(ev) => this.openRow(row, ev)"
+                         t-esc="row.name"/>
+                      <span t-if="row.pending" class="o_pmk_catalog__pending">на разнос</span>
+                      <span t-if="row.gost and !isFastener" class="o_pmk_catalog__gost" t-esc="row.gost"/>
+                    </td>
+                    <td class="o_pmk_catalog__mass" t-esc="row.mass"/>
+                    <td class="text-end text-nowrap">
+                      <t t-if="row.price">
+                        <span class="fw-medium" t-esc="priceText(row)"/> ₽/<t t-esc="row.unit"/>
+                      </t>
+                      <span t-else="" class="o_pmk_catalog__noprice">нет цены</span>
+                    </td>
+                    <td class="text-end text-nowrap o_pmk_catalog__sup" t-esc="tonText(row)"/>
+                    <td class="o_pmk_catalog__sup" t-esc="row.supplier or '—'"/>
+                    <td class="text-end text-nowrap o_pmk_catalog__sup">
+                      <span t-esc="dateShort(row.date) or '—'"/>
+                      <button t-if="row.cert_count > 0" type="button" class="o_pmk_catalog_page__cert-badge"
+                              t-att-title="'Сертификаты (' + row.cert_count + ')' + (row.cert_grades ? ': ' + row.cert_grades : '') + ' — открыть карточку'"
+                              t-on-click.stop="(ev) => this.openRow(row, ev)">
+                        <span class="cert-dot"/>
+                        <span t-esc="row.cert_count"/>
+                      </button>
+                      <span t-else="" class="o_pmk_catalog_page__cert-badge is-empty" title="Сертификата нет">
+                        <span class="cert-dot"/>
+                      </span>
+                    </td>
+                  </tr>
+                  <tr t-if="state.expanded[row.key]" class="o_pmk_catalog_page__subrow">
+                    <td colspan="7">
+                      <div class="o_pmk_catalog_page__subbox">
+                        <div t-if="state.detailsLoading[row.key]" class="o_pmk_catalog_page__subempty">
+                          Загрузка цен…
+                        </div>
+                        <div t-elif="!(state.details[row.key] and state.details[row.key].length)"
+                             class="o_pmk_catalog_page__subempty">
+                          Нет сохранённых цен поставщиков по форматам.
+                        </div>
+                        <table t-else="" class="o_pmk_catalog_page__subtable">
+                          <tbody>
+                            <tr t-foreach="state.details[row.key]" t-as="d" t-key="d.id"
+                                t-att-class="{ 'is-best': d.is_best }">
+                              <td class="sub-fmt" t-esc="d.format"/>
+                              <td class="sub-grade">
+                                <span t-if="d.grade" class="sub-grade-pill" t-esc="d.grade"/>
+                                <span t-else="" class="sub-grade-empty">—</span>
+                              </td>
+                              <td class="sub-price">
+                                <span class="fw-medium" t-esc="fmtMoney(d.price)"/> ₽
+                                <span t-if="d.price_per_sqm" class="sub-sqm">
+                                  (<t t-esc="fmtMoney(d.price_per_sqm)"/> ₽/м²)
+                                </span>
+                                <span t-if="d.price_per_ton" class="sub-sqm ms-1 fw-medium" style="color: #475467;">
+                                  · <t t-esc="tonText(d)"/>
+                                </span>
+                              </td>
+                              <td class="sub-sup" t-esc="d.supplier"/>
+                              <td class="sub-date" t-esc="dateShort(d.date) or '—'"/>
+                            </tr>
+                          </tbody>
+                        </table>
+                        <div t-if="state.certs[row.key] and state.certs[row.key].length"
+                             class="o_pmk_catalog_page__subcerts">
+                          <span class="subcerts-label"><i class="fa fa-certificate me-1"/>Сертификаты:</span>
+                          <button t-foreach="state.certs[row.key]" t-as="c" t-key="c.id"
+                                  type="button" class="subcert-pill"
+                                  t-att-title="(c.manufacturer ? c.manufacturer + ' · ' : '') + (c.cert_date || '')"
+                                  t-on-click.stop="() => this.openCert(c.id)">
+                            <span t-if="c.steel_grade" class="fw-medium" t-esc="c.steel_grade"/>
+                            <span t-if="c.steel_grade &amp;&amp; c.cert_number"> · </span>
+                            <span t-esc="'№ ' + c.cert_number"/>
+                          </button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                </t>
+                <tr t-if="!state.rows.length and !state.loading">
+                  <td colspan="7" class="o_pmk_catalog__empty">
+                    <t t-if="state.section === 'all' and !state.query">
+                      Наберите размер или название — поиск по всему справочнику.
+                    </t>
+                    <t t-else="">
+                      Ничего не найдено. Уберите фильтр или поищите «везде».
+                    </t>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <div t-if="state.more" class="o_pmk_catalog__more">
+              Показаны первые 80 позиций — уточните поиск или выберите категорию.
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </t>
+</templates>

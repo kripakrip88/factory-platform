@@ -51,6 +51,8 @@ export class ZkCatalogPickerField extends Component {
 
         onMounted(async () => {
             this._lastCoef = String(this.props.record.data.markup_coef || 0);
+        this._lastGrade = String(this.props.record.data.steel_grade_id?.[0] || this.props.record.data.steel_grade_id?.id || 0);
+        this._lastRebarGrade = String(this.props.record.data.rebar_grade_id?.[0] || this.props.record.data.rebar_grade_id?.id || 0);
             this._loadFromProp(this.props.record.data[this.props.name]);
             if (!_cachedGroups) {
                 try {
@@ -72,6 +74,19 @@ export class ZkCatalogPickerField extends Component {
             if (coefKey !== this._lastCoef) {
                 this._lastCoef = coefKey;
                 this._applyCoefPrices(nextProps.record.data.markup_coef);
+            }
+            const gVal = nextProps.record.data.steel_grade_id;
+            const gradeKey = String(Array.isArray(gVal) ? gVal[0] : (gVal?.id || gVal || 0));
+            const rgVal = nextProps.record.data.rebar_grade_id;
+            const rGradeKey = String(Array.isArray(rgVal) ? rgVal[0] : (rgVal?.id || rgVal || 0));
+            if (gradeKey !== this._lastGrade || rGradeKey !== this._lastRebarGrade) {
+                this._lastGrade = gradeKey;
+                this._lastRebarGrade = rGradeKey;
+                this._loadedCostMarks.clear();
+                const openGroup = (this.state.groups || []).find((g) => g.code === this.state.openCode);
+                if (openGroup) {
+                    this._fetchGroupCosts(openGroup.items);
+                }
             }
         });
     }
@@ -148,12 +163,14 @@ export class ZkCatalogPickerField extends Component {
         }
         const data = this.props.record.data;
         const orderId = Array.isArray(data.order_id) ? data.order_id[0] : (data.order_id?.id || data.order_id || false);
+        const gradeId = Array.isArray(data.steel_grade_id) ? data.steel_grade_id[0] : (data.steel_grade_id?.id || data.steel_grade_id || false);
+        const rebarGradeId = Array.isArray(data.rebar_grade_id) ? data.rebar_grade_id[0] : (data.rebar_grade_id?.id || data.rebar_grade_id || false);
         const req = todo.map((it) => ({ uid: it.mark, mark: it.mark }));
         try {
             const res = await this.env.services.orm.call(
                 "pmk.zk.invoice.wizard",
                 "pmk_preview_batch",
-                [req, orderId]
+                [req, orderId, gradeId, rebarGradeId]
             );
             const coef = parseNum(this.props.record.data.markup_coef);
             let changed = false;

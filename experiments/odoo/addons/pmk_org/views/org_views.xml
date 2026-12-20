@@ -96,6 +96,8 @@
               <field name="signer_name" placeholder="Фамилия Имя Отчество"/>
               <field name="signer_position" placeholder="Директор"/>
               <field name="accountant_name"/>
+              <field name="requisites_filename" invisible="1"/>
+              <field name="requisites_file" filename="requisites_filename"/>
               <field name="active" invisible="1"/>
             </group>
           </group>

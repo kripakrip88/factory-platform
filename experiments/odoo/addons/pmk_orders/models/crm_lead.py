@@ -272,6 +272,29 @@ class CrmLead(models.Model):
                 raise UserError(_("Заводить счета покупателям вам нельзя по правам — скажите руководителю."))
             partner = self.partner_id.commercial_partner_id
             if not partner:
+                pname = (self.partner_name or self.contact_name or "").strip()
+                pemail = (self.email_from or "").strip()
+                Partner = self.env["res.partner"].sudo()
+                found = Partner
+                if pname:
+                    found = Partner.search([("name", "=ilike", pname), ("is_company", "=", True)], limit=1)
+                    if not found:
+                        found = Partner.search([("name", "=ilike", pname)], limit=1)
+                if not found and pemail:
+                    found = Partner.search([("email", "=ilike", pemail)], limit=1)
+                if found:
+                    partner = found.commercial_partner_id
+                    lead.write({"partner_id": partner.id})
+                elif pname:
+                    partner = Partner.create({
+                        "name": pname,
+                        "is_company": True,
+                        "email": pemail or False,
+                        "phone": (self.phone or "").strip() or False,
+                        "customer_rank": 1,
+                    })
+                    lead.write({"partner_id": partner.id})
+            if not partner:
                 raise UserError(_("Укажите клиента в сделке — без него счёт не собрать."))
             org = self.pmk_org_id if "pmk_org_id" in self._fields else self.env["pmk.org"]
             invoice = Order._pmk_create_blank(lead, partner, org)

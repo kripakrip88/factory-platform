@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <!-- Вкладка «Сравнение счетов» внутри Заявки на металл -->
+  <record id="purchase_order_form_pmk_compare" model="ir.ui.view">
+    <field name="name">purchase.order.form.pmk.compare</field>
+    <field name="model">purchase.order</field>
+    <field name="inherit_id" ref="purchase.purchase_order_form"/>
+    <field name="priority">112</field>
+    <field name="active" eval="True"/>
+    <field name="arch" type="xml">
+      <xpath expr="//notebook/page[@name='products']" position="after">
+        <page string="Сравнение счетов" name="pmk_compare"
+              invisible="(not pmk_tech_spec_id and not pmk_sale_order_id) or pmk_is_supply or pmk_parent_po_id">
+          <widget name="pmk_po_compare"/>
+        </page>
+      </xpath>
+    </field>
+  </record>
+</odoo>

@@ -16,7 +16,7 @@ import re
 
 from markupsafe import Markup, escape
 
-from odoo import api, fields, models
+from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 from odoo.addons.pmk_calc.tools import dobor_cut as C
@@ -26,8 +26,11 @@ VENT_RX = r"зонт|\bвш\b|дефлектор"
 RAL_RX = re.compile(r"ral\s*-?\s*(\d{4})", re.I)
 # «500х1000», «550мм x700мм»; у зонта из МоегоСклада — «Зонт 850мм x 1000мм (шахта: 550мм
 # x700мм)»: в калькуляторе размер — шахты, его и берём, если он назван.
-SIZE_RX = re.compile(r"(\d{2,4})\s*(?:мм)?\s*[хx×*]\s*(\d{2,4})", re.I)
-SHAFT_RX = re.compile(r"шахт\w*\s*:?\s*(\d{2,4})\s*(?:мм)?\s*[хx×*]\s*(\d{2,4})", re.I)
+SIZE_PATTERN = r"(?<![\d.,])(\d{2,5})\s*(?:мм|mm)?\s*[хx×*]\s*(\d{2,5})(?!\d)\s*(?:мм|mm)?"
+SIZE_RX = re.compile(SIZE_PATTERN, re.I)
+SHAFT_MARK = r"\b(?:шахт[а-яё]*|вш)\b"
+SHAFT_RX = re.compile(SHAFT_MARK + r"\s*:?\s*" + SIZE_PATTERN, re.I)
+VENT_THICK_RX = re.compile(r"(?<![\d.,])(\d[.,]\d{1,2})\s*(?:мм|mm)?(?![\d.,])", re.I)
 LEN_RX = re.compile(r"(?:\bl\s*=?\s*|длин\w*\s*)(\d{3,4})|(\d{3,4})\s*мм", re.I)
 
 
@@ -46,8 +49,11 @@ def parse_ral(name):
 
 
 def parse_size(name):
-    m = SHAFT_RX.search(name or "") or SIZE_RX.search(name or "")
-    return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+    text = name or ""
+    matches = list(SHAFT_RX.finditer(text))
+    if not matches and not re.search(SHAFT_MARK, text, re.I):
+        matches = list(SIZE_RX.finditer(text))
+    return tuple(map(int, matches[0].groups())) if len(matches) == 1 else (0, 0)
 
 
 def parse_length(name):
@@ -123,6 +129,142 @@ class MetalSpecMove(models.Model):
             notes.append("%s — цвет %s (в названии не найден, проверьте)" % (name, coating.name))
         return coating
 
+    def _pmk_vent_values(self, item, notes, *, require_coating=False):
+        """Один разбор для быстрого ввода, предпросмотра и переноса."""
+        name = item["name"]
+        width, length = item.get("width"), item.get("shaft_length")
+        if not width or not length:
+            width, length = parse_size(name)
+        if not width or not length:
+            raise UserError(_("нет однозначного размера шахты — укажите, например, «шахта: 500×1000 мм»"))
+        if not SHAFT_RX.search(name) and not item.get("width"):
+            notes.append(_("Проверьте размер шахты: в названии она не подписана."))
+
+        # Убираем обе пары размеров, чтобы длину не принять за номер RAL.
+        rest = SIZE_RX.sub(" ", name).lower().replace("ё", "е")
+        thickness_text = item.get("thickness_override")
+        if thickness_text is not None and not re.fullmatch(r"\d[.,]\d{1,2}", str(thickness_text).strip()):
+            raise UserError(_("Укажите толщину листа в мм, например 0,65."))
+        thickness = VENT_THICK_RX.search(thickness_text if thickness_text is not None else rest)
+        if thickness:
+            thick = float(thickness.group(1).replace(",", "."))
+            if thickness_text is None:
+                rest = rest[:thickness.start()] + " " + rest[thickness.end():]
+            Sheet = self.env["pmk.metal.sheet"]
+            limits = [
+                ("thickness_mm", ">=", thick - 0.001), ("thickness_mm", "<=", thick + 0.001),
+            ]
+            sheet = Sheet.search([("sheet_type", "=", "Оцинкованный"), *limits], limit=1)
+            if not sheet:
+                sheet = Sheet.search([("sheet_type", "=", "Окрашенный"), *limits], limit=1)
+            if not sheet:
+                raise UserError(_("лист толщиной %s мм не найден в справочнике", thickness.group(1)))
+        else:
+            Hood = self.env["pmk.vent.hood"]
+            sheet = self.env["pmk.metal.sheet"].browse(Hood._default_sheet())
+            if not sheet:
+                raise UserError(_("не найден лист стандартной толщины 0,65 мм"))
+            notes.append(_("Толщина не указана, выбран стандартный лист 0,65 мм."))
+        coating = item.get("coating")
+        if not coating and hasattr(self, "_pmk_entry_coating"):
+            coating, _unused = self._pmk_entry_coating(rest)
+        if not coating:
+            if require_coating:
+                raise UserError(_("нет цвета — допишите, например, «8017» или «цинк»"))
+            coating = self._pmk_coating(name, notes)
+        if not coating:
+            raise UserError(_("выберите покрытие"))
+        return {
+            "width": min(width, length), "length": max(width, length), "qty": item["qty"],
+            "price_unit": item["price"], "coating_id": coating.id,
+            "sheet_id": sheet._pmk_for_coating(coating).id,
+        }
+
+    def _pmk_vent_preview_row(self, record, item, source, edit):
+        """Подсказки разбора и проверенные значения для одного изделия."""
+        name = item["name"]
+        pairs = ["%s × %s" % match.groups() for match in SIZE_RX.finditer(name)]
+        shaft = edit.get("shaft") if edit else None
+        if shaft is None:
+            parsed = (item.get("width"), item.get("shaft_length"))
+            if not all(parsed):
+                parsed = parse_size(name)
+            shaft = "%s × %s" % parsed if all(parsed) else ""
+        thickness = edit.get("thickness") if edit else None
+        if thickness is None:
+            rest = SIZE_RX.sub(" ", name)
+            found = VENT_THICK_RX.search(rest)
+            thickness = found.group(1) if found else ""
+            if not thickness and source == "vent" and record.sheet_id:
+                thickness = str(record.sheet_id.thickness_mm).replace(".", ",")
+        coating = edit.get("coating") if edit else None
+        if coating is None:
+            coating = ("RAL %s" % parse_ral(name)) if parse_ral(name) else (
+                "цинк" if re.search(r"цинк|оцинк", name, re.I) else "")
+            if not coating and item.get("coating"):
+                coating = item["coating"].name
+            if not coating and hasattr(self, "_pmk_entry_coating"):
+                try:
+                    detected, _unused = self._pmk_entry_coating(name.lower())
+                except UserError:
+                    detected = False
+                coating = detected.name if detected else ""
+        row = {"id": record.id, "name": name, "qty": item["qty"], "price": item["price"],
+               "shaft_input": shaft, "thickness_input": thickness, "coating_input": coating,
+               "candidates": pairs}
+        notes = []
+        try:
+            if source == "metal" and record.line_ids:
+                raise UserError(_("У изделия уже есть детали — перенос невозможен."))
+            if source == "dobor" and record.developed_width:
+                raise UserError(_("У доборки уже нарисован профиль — перенос невозможен."))
+            match = SIZE_RX.fullmatch(str(shaft).strip())
+            if not match:
+                raise UserError(_("Выберите размер шахты или введите его в мм."))
+            if not thickness:
+                raise UserError(_("Укажите толщину листа по счёту или чертежу."))
+            if not coating:
+                raise UserError(_("Укажите покрытие: RAL 8017 или цинк."))
+            coating_rec = False
+            ral = parse_ral(coating)
+            Coating = self.env["pmk.dobor.coating"]
+            if ral:
+                coating_rec = Coating.search([("ral_code", "=", ral)], limit=1)
+            elif re.fullmatch(r"\s*(?:цинк|оцинк\w*)\s*", coating, re.I):
+                coating_rec = Coating.search([("ral_code", "in", (False, "")),
+                                               ("name", "ilike", "цинк")], limit=1)
+            elif hasattr(self, "_pmk_entry_coating"):
+                coating_rec, _unused = self._pmk_entry_coating(coating.lower())
+            if not coating_rec:
+                raise UserError(_("Покрытие не найдено. Укажите RAL из справочника или цинк."))
+            checked = {**item, "width": int(match.group(1)), "shaft_length": int(match.group(2)),
+                       "thickness_override": str(thickness).strip(), "coating": coating_rec}
+            vals = self._pmk_vent_values(checked, notes, require_coating=True)
+        except UserError as error:
+            row["error"] = str(error)
+        else:
+            sheet = self.env["pmk.metal.sheet"].browse(vals["sheet_id"])
+            coating_rec = self.env["pmk.dobor.coating"].browse(vals["coating_id"])
+            row.update(vals, thickness=sheet.thickness_mm, coating=coating_rec.name, notes=notes)
+        return row
+
+    def pmk_vent_move_preview(self, source, ids, edits=None):
+        """Данные для подтверждения. Не создаёт заказ и не меняет счёт."""
+        self.ensure_one()
+        self.check_access("write")
+        if source not in ("metal", "dobor"):
+            raise UserError(_("Выберите позиции для переноса в вентзонты."))
+        lines = self._pmk_lines(source)
+        records = lines.browse(ids or []) & lines
+        if not records or set(records.ids) != set(ids):
+            raise UserError(_("Список позиций изменился. Обновите расчёт."))
+        records.check_access("read")
+        edits = edits or {}
+        result = []
+        for record, item in zip(records, self._pmk_items(source, records)):
+            result.append(self._pmk_vent_preview_row(record, item, source, edits.get(str(record.id))))
+        return result
+
     def _pmk_log_move(self, what, picked_names, notes):
         body = Markup("Перенесено в %s: %s.") % (what, ", ".join(picked_names))
         if notes:
@@ -176,12 +318,13 @@ class MetalSpecMove(models.Model):
                               "price": rec.price_unit, "length": rec.plank_length,
                               "coating": rec.coating_id})
             else:
-                name = "Зонт %s×%s, %s" % (rec.width or "?", rec.length or "?", rec.coating_id.name or "")
+                name = rec.pmk_source_name or "Зонт %s×%s, %s" % (
+                    rec.width or "?", rec.length or "?", rec.coating_id.name or "")
                 items.append({"name": name.strip(", "), "qty": rec.qty or 1, "price": rec.price_unit,
                               "width": rec.width, "shaft_length": rec.length, "coating": rec.coating_id})
         return items
 
-    def _pmk_put(self, target, items, notes):
+    def _pmk_put(self, target, items, notes, vent_rows=None):
         """Позиции — в калькулятор target этого расчёта (категория включается сама)."""
         self.ensure_one()
         if target == "metal":
@@ -216,24 +359,25 @@ class MetalSpecMove(models.Model):
             notes.append("Профиль доборки — нарисовать в калькуляторе %s." % order.name)
             return "доборку %s" % order.name
         if target == "vent":
+            lines = []
+            for index, item in enumerate(items):
+                row_notes = []
+                vals = ({key: vent_rows[index][key] for key in
+                         ("width", "length", "qty", "price_unit", "coating_id", "sheet_id")}
+                        if vent_rows is not None else self._pmk_vent_values(item, row_notes))
+                if "pmk_entry_text" in self.env["pmk.vent.hood"]._fields:
+                    vals["pmk_entry_text"] = item["name"][:250]
+                vals["pmk_source_name"] = item["name"][:250]
+                lines.append((0, 0, vals))
+                notes.extend("%s — %s" % (item["name"], note) for note in row_notes)
             if not self.cat_vent:
                 self.cat_vent = True
             order = self.vent_order_ids[:1]
-            lines = []
-            for it in items:
-                width, length = it.get("width"), it.get("shaft_length")
-                if not width:
-                    width, length = parse_size(it["name"])
-                if not width:
-                    notes.append("%s — размер шахты не найден, впишите" % it["name"])
-                coating = it.get("coating") or self._pmk_coating(it["name"], notes)
-                lines.append((0, 0, {"width": width, "length": length, "qty": it["qty"],
-                                     "price_unit": it["price"], "coating_id": coating.id}))
             order.write({"line_ids": lines})
             return "вентзонты %s" % order.name
         raise UserError("Неизвестный калькулятор: %s" % target)
 
-    def pmk_bulk(self, source, action, target=None, ids=None):
+    def pmk_bulk(self, source, action, target=None, ids=None, vent_preview=None):
         """Действие над отмеченными строками списка source (действия в заголовке колонки галочек, pick_bar.js):
         move (в target), copy, delete. ids — отмеченные строки; нет — по pmk_pick."""
         self.ensure_one()
@@ -249,9 +393,21 @@ class MetalSpecMove(models.Model):
         elif action == "move":
             if target == source or target not in self.PMK_SOURCES:
                 raise UserError("Куда переносить?")
+            if target == "vent":
+                edits = ({str(row["id"]): {"shaft": row.get("shaft_input", ""),
+                                          "thickness": row.get("thickness_input", ""),
+                                          "coating": row.get("coating_input", "")}
+                         for row in vent_preview} if vent_preview is not None else None)
+                preview = self.pmk_vent_move_preview(source, recs.ids if ids is None else ids, edits)
+                if vent_preview is not None and preview != vent_preview:
+                    raise UserError(_("Позиции изменились. Откройте предпросмотр заново."))
+                for row in preview:
+                    if row.get("error"):
+                        raise UserError("%s — %s" % (row["name"], row["error"]))
             notes = []
             names = [it["name"] for it in self._pmk_items(source, recs)]
-            what = self._pmk_put(target, self._pmk_items(source, recs), notes)
+            what = self._pmk_put(target, self._pmk_items(source, recs), notes,
+                                 vent_rows=preview if target == "vent" else None)
             recs.unlink()
             self._pmk_log_move(what, names, notes)
         else:
@@ -346,7 +502,8 @@ class VentLineBack(models.Model):
             spec = line.order_id.spec_id
             if not spec:
                 raise UserError("Заказ вентзонтов не привязан к расчёту — возвращать некуда.")
-            name = "Зонт %s×%s, %s" % (line.width or "?", line.length or "?", line.coating_id.name or "")
+            name = line.pmk_source_name or "Зонт %s×%s, %s" % (
+                line.width or "?", line.length or "?", line.coating_id.name or "")
             vals = {"name": name.strip(", "), "qty": line.qty or 1}
             if "price_customer_unit" in self.env["pmk.metal.spec.product"]._fields:
                 vals["price_customer_unit"] = line.price_unit

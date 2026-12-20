@@ -9,8 +9,11 @@
  *   поправить количество, цену или удалить строку ×, а в конце нажать «Готово»
  *   (или «Отменить добавленное»).
  */
-import { Component, onMounted, status, useChildSubEnv, useState } from "@odoo/owl";
+import { Component, onMounted, onWillUnmount, status, useChildSubEnv, useRef, useState } from "@odoo/owl";
+
+const CATALOG_SIZE_KEY = "pmk_catalog_dlg_size_v1";
 import { Dialog } from "@web/core/dialog/dialog";
+import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { View } from "@web/views/view";
 
 const CATEGORIES = [
@@ -103,17 +106,20 @@ export class InvoiceCatalogDialog extends Component {
     };
 
     setup() {
+        this.dlgRoot = useRef("dlgRoot");
         this.categories = CATEGORIES;
         this.servicePresets = SERVICE_PRESETS;
         this.initialLineIds = (this.props.initialLineIds || []).slice();
         this._catTimer = null;
         this._refreshing = false;
+        this._resizeCleanup = null;
 
         this.state = useState({
             activeCat: "zk",
             wizardNonce: 1,
             sessionLines: [],
             busy: false,
+            isFullscreen: false,
             // Услуги
             customServiceName: "",
             customServiceQty: "1",
@@ -126,8 +132,111 @@ export class InvoiceCatalogDialog extends Component {
         });
 
         onMounted(() => {
+            this._restoreDialogSize();
             this.loadCatalog("");
         });
+
+        onWillUnmount(() => {
+            if (this._resizeCleanup) {
+                this._resizeCleanup();
+                this._resizeCleanup = null;
+            }
+        });
+    }
+
+    _getModalEls() {
+        const el = this.dlgRoot.el;
+        if (!el) return {};
+        return {
+            modalDialog: el.closest(".modal-dialog"),
+            modalContent: el.closest(".modal-content"),
+        };
+    }
+
+    _applyDialogSize(widthPx, heightPx) {
+        const { modalDialog, modalContent } = this._getModalEls();
+        if (!modalDialog || !modalContent) return;
+        modalDialog.style.maxWidth = "96vw";
+        modalDialog.style.width = widthPx ? `${widthPx}px` : "";
+        modalContent.style.height = heightPx ? `${heightPx}px` : "";
+    }
+
+    _restoreDialogSize() {
+        try {
+            const raw = window.localStorage.getItem(CATALOG_SIZE_KEY);
+            if (!raw) return;
+            const saved = JSON.parse(raw);
+            if (saved && saved.width && saved.height) {
+                const maxW = Math.floor(window.innerWidth * 0.96);
+                const maxH = Math.floor(window.innerHeight * 0.94);
+                const w = Math.min(maxW, Math.max(720, Number(saved.width)));
+                const h = Math.min(maxH, Math.max(480, Number(saved.height)));
+                this._applyDialogSize(w, h);
+            }
+        } catch {
+            // ignore
+        }
+    }
+
+    toggleFullscreen() {
+        const { modalDialog, modalContent } = this._getModalEls();
+        if (!modalDialog || !modalContent) return;
+        const next = !this.state.isFullscreen;
+        this.state.isFullscreen = next;
+        if (next) {
+            modalDialog.style.maxWidth = "96vw";
+            modalDialog.style.width = "94vw";
+            modalContent.style.height = "90vh";
+        } else {
+            this._applyDialogSize(0, 0);
+            this._restoreDialogSize();
+        }
+    }
+
+    onResizeStart(ev) {
+        if (ev.button !== 0) return;
+        ev.preventDefault();
+        const { modalDialog, modalContent } = this._getModalEls();
+        if (!modalDialog || !modalContent) return;
+        this.state.isFullscreen = false;
+        const rect = modalContent.getBoundingClientRect();
+        const startX = ev.clientX;
+        const startY = ev.clientY;
+        const startW = rect.width;
+        const startH = rect.height;
+
+        const onMove = (moveEv) => {
+            const maxW = Math.floor(window.innerWidth * 0.96);
+            const maxH = Math.floor(window.innerHeight * 0.94);
+            const w = Math.round(Math.min(maxW, Math.max(720, startW + (moveEv.clientX - startX))));
+            const h = Math.round(Math.min(maxH, Math.max(480, startH + (moveEv.clientY - startY))));
+            this._applyDialogSize(w, h);
+        };
+
+        const onUp = () => {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            this._resizeCleanup = null;
+            const finalRect = modalContent.getBoundingClientRect();
+            try {
+                window.localStorage.setItem(
+                    CATALOG_SIZE_KEY,
+                    JSON.stringify({
+                        width: Math.round(finalRect.width),
+                        height: Math.round(finalRect.height),
+                    })
+                );
+            } catch {
+                // ignore
+            }
+        };
+
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        this._resizeCleanup = () => {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+        };
     }
 
     get currentCategory() {
@@ -218,6 +327,65 @@ export class InvoiceCatalogDialog extends Component {
             line.price_total = res.price_total;
             await this.props.onAdded();
         }
+    }
+
+    _hasUncommittedCalcRows() {
+        const root = this.dlgRoot?.el;
+        if (!root) return false;
+        const embed = root.querySelector(".pmk-cat-embed");
+        if (!embed) return false;
+        const addBtn = embed.querySelector(".pmk-cat-embed-footer button.btn-primary, .pmk-cat-embed-footer button[name='action_add_to_invoice']");
+        if (!addBtn || addBtn.disabled) return false;
+        // Проверяем заполненные строки в batch-гридах (доборки, зонты, болты, закладные и т.д.)
+        const batchInputs = embed.querySelectorAll(
+            ".pmk-vg__tbl tbody input[data-col='title'], " +
+            ".pmk-vg__tbl tbody input[data-col='dev_expr'], " +
+            ".pmk-vg__tbl tbody input[data-col='mark'], " +
+            ".pmk-vg__tbl tbody input[data-col='name'], " +
+            ".pmk-zk-grid tbody input[data-col='mark']"
+        );
+        for (const inp of batchInputs) {
+            if (String(inp.value || "").trim().length > 0) {
+                return true;
+            }
+        }
+        // Каталог закладных: введённое количество > 0
+        const catInputs = embed.querySelectorAll(".pmk-zk-cat input[type='number'], .pmk-zk-cat input.pmk-zk-cat__qty");
+        for (const inp of catInputs) {
+            if (parseFloat(inp.value || "0") > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    tryClose() {
+        if (!this._hasUncommittedCalcRows()) {
+            this.props.close();
+            return;
+        }
+        this.env.services.dialog.add(ConfirmationDialog, {
+            title: "Есть недобавленные позиции",
+            body: "Вы ввели позиции в калькуляторе, но не нажали «Добавить в счёт». Добавить их перед закрытием?",
+            confirmLabel: "Добавить в счёт и закрыть",
+            cancelLabel: "Закрыть без добавления",
+            confirm: async () => {
+                const root = this.dlgRoot?.el;
+                const addBtn = root?.querySelector(".pmk-cat-embed-footer button.btn-primary, .pmk-cat-embed-footer button[name='action_add_to_invoice']");
+                if (addBtn) {
+                    addBtn.click();
+                    await new Promise((r) => setTimeout(r, 600));
+                }
+                if (status(this) !== "destroyed") {
+                    this.props.close();
+                }
+            },
+            cancel: () => {
+                if (status(this) !== "destroyed") {
+                    this.props.close();
+                }
+            },
+        });
     }
 
     async removeSessionLine(line) {

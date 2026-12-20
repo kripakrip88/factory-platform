@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <record id="view_pmk_contract_list" model="ir.ui.view">
+    <field name="name">pmk.contract.list</field>
+    <field name="model">pmk.contract</field>
+    <field name="arch" type="xml">
+      <list string="Договоры" default_order="date desc, id desc">
+        <field name="name"/>
+        <field name="date"/>
+        <field name="partner_id"/>
+        <field name="org_id"/>
+        <field name="payment_note" optional="show"/>
+        <field name="date_end" optional="show"/>
+        <field name="state" widget="badge"
+               decoration-success="state == 'active'"
+               decoration-muted="state == 'closed'"/>
+      </list>
+    </field>
+  </record>
+
+  <record id="view_pmk_contract_form" model="ir.ui.view">
+    <field name="name">pmk.contract.form</field>
+    <field name="model">pmk.contract</field>
+    <field name="arch" type="xml">
+      <form string="Договор">
+        <header>
+          <field name="state" widget="statusbar" options="{'clickable': '1'}"/>
+        </header>
+        <sheet>
+          <div class="oe_title">
+            <label for="name" string="Номер договора"/>
+            <h1>
+              <field name="name" placeholder="например: № 14-П/2026"/>
+            </h1>
+          </div>
+          <group>
+            <group>
+              <field name="partner_id"/>
+              <field name="org_id"/>
+            </group>
+            <group>
+              <field name="date"/>
+              <field name="date_end"/>
+            </group>
+          </group>
+          <group string="Условия по умолчанию для счетов">
+            <group>
+              <field name="payment_note" placeholder="100% предоплата / 50% аванс"/>
+              <field name="payment_term_id"/>
+            </group>
+            <group>
+              <field name="note" placeholder="Особые условия договора"/>
+            </group>
+          </group>
+        </sheet>
+        <chatter/>
+      </form>
+    </field>
+  </record>
+
+  <record id="view_pmk_contract_search" model="ir.ui.view">
+    <field name="name">pmk.contract.search</field>
+    <field name="model">pmk.contract</field>
+    <field name="arch" type="xml">
+      <search string="Поиск договоров">
+        <field name="name"/>
+        <field name="partner_id"/>
+        <field name="org_id"/>
+        <filter name="active_contracts" string="Действующие" domain="[('state', '=', 'active')]"/>
+        <filter name="closed_contracts" string="Закрытые" domain="[('state', '=', 'closed')]"/>
+      </search>
+    </field>
+  </record>
+
+  <record id="action_pmk_contracts" model="ir.actions.act_window">
+    <field name="name">Договоры</field>
+    <field name="res_model">pmk.contract</field>
+    <field name="view_mode">list,form</field>
+    <field name="context">{'search_default_active_contracts': 1}</field>
+  </record>
+
+  <menuitem id="menu_pmk_contracts"
+            name="Договоры"
+            parent="pmk_theme.menu_pmk_people"
+            action="action_pmk_contracts"
+            sequence="25"/>
+</odoo>

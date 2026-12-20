@@ -609,7 +609,7 @@ export class NextMailInbox extends MailClientInbox {
         const folders = account.folders || [];
         const inbox = folders.find((f) => f.role === "inbox") || folders[0];
         if (inbox) {
-            await this.onSelectFolder(inbox.id);
+            await this.selectFolder(inbox.id);
         }
     }
 

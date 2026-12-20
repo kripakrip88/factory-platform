@@ -111,6 +111,7 @@ patch(ListRenderer.prototype, {
         super.setup(...arguments);
         this.pmkKey = this.pmkComputeKey();
         this.pmkWidthsDirty = false;
+        this.pmkLockedWidths = null;
 
         // Объект хука ширин — обычный литерал; свойства подменяем до первой
         // отрисовки, шаблон берёт их при отрисовке.
@@ -118,8 +119,10 @@ patch(ListRenderer.prototype, {
         const coreStartResize = widthsApi.onStartResize;
         const coreResetWidths = widthsApi.resetWidths;
         widthsApi.onStartResize = (ev) => {
-            coreStartResize(ev);
-            this.pmkWatchResize(ev);
+            if (!this.pmkStartProportionalResize(ev)) {
+                coreStartResize(ev);
+                this.pmkWatchResize(ev);
+            }
         };
         widthsApi.resetWidths = (...args) => {
             if (!this.pmkDropWidths()) {
@@ -131,12 +134,25 @@ patch(ListRenderer.prototype, {
         // же, — пересчитать после отрисовки. Эффект зарегистрирован после
         // эффекта ядра и идёт следом за ним.
         useEffect(() => {
-            if (!this.pmkWidthsDirty) {
+            if (this.pmkWidthsDirty) {
+                this.pmkWidthsDirty = false;
+                this.pmkLockedWidths = null;
+                const table = this.tableRef.el;
+                if (table) {
+                    table.style.removeProperty("table-layout");
+                    for (const th of table.querySelectorAll(":scope > thead > tr > th")) {
+                        th.style.removeProperty("min-width");
+                        th.style.removeProperty("max-width");
+                        th.style.removeProperty("width");
+                    }
+                }
+                if (table && this.constructor.useMagicColumnWidths) {
+                    coreResetWidths();
+                }
                 return;
             }
-            this.pmkWidthsDirty = false;
-            if (this.tableRef.el && this.constructor.useMagicColumnWidths) {
-                coreResetWidths();
+            if (this.pmkLockedWidths && this.tableRef.el && this.constructor.useMagicColumnWidths) {
+                this.pmkApplyLockedWidths();
             }
         });
         if (HEADER_DRAG) {
@@ -349,7 +365,7 @@ patch(ListRenderer.prototype, {
      * плюс правка; чистка по разметке; запись в фоне. Возвращает false, если
      * ничего не поменялось.
      */
-    pmkChange(change) {
+    pmkChange(change, opts = {}) {
         const own = listPrefsStore.own(this.pmkKey);
         const common = listPrefsStore.common(this.pmkKey);
         const seed = own || common ? null : { ...emptyPrefs(), visible: visibleDiff(this.pmkRows()) };
@@ -357,7 +373,7 @@ patch(ListRenderer.prototype, {
         if (own && samePrefs(own, next)) {
             return false;
         }
-        this.pmkSave(next, change);
+        this.pmkSave(next, change, opts);
         return true;
     },
 
@@ -368,11 +384,11 @@ patch(ListRenderer.prototype, {
      * затирает её целиком. Ответ сервера — то, что теперь хранится; не
      * совпало с экраном — перерисовать.
      */
-    pmkSave(next, change) {
+    pmkSave(next, change, opts = {}) {
         listPrefsStore
             .saveOwn(this.env, this.pmkKey, this.props.list.resModel, next, change)
             .then((saved) => {
-                if (saved && saved !== next && !samePrefs(saved, next)) {
+                if (!opts.skipRerender && saved && saved !== next && !samePrefs(saved, next)) {
                     this.pmkRerender(true);
                 }
             });
@@ -446,10 +462,7 @@ patch(ListRenderer.prototype, {
         }
         return arranged.map((column) => {
             const saved = widths.get(column.id);
-            // Не уже минимума ядра: со старой записью или после «Сделать так
-            // у всех» номер и дата не обрезаются (ширина из настройки снимает
-            // минимум ядра, getWidthSpecs).
-            const width = saved ? floorWidth(saved, this.pmkCoreMinWidth(column)) : null;
+            const width = saved ? floorWidth(saved, 44) : null;
             if (!width) {
                 return column;
             }
@@ -628,6 +641,223 @@ patch(ListRenderer.prototype, {
      * ячейки), и пишем ширину только этой колонки. Esc или правая кнопка —
      * ядро оставляет ширину до перезагрузки, мы не пишем.
      */
+    /**
+     * Живой пропорциональный ресайз колонок по модели МойСклад (60 FPS через rAF):
+     *   - геометрия читается 1 раз на pointerdown (0 getBoundingClientRect во время drag);
+     *   - колонки плавно меняются прямо под курсором в каждом кадре rAF;
+     *   - освободившаяся / занятая ширина распределяется ПРОПОРЦИОНАЛЬНО между всеми
+     *     гибкими колонками справа (как в МойСклад: таблица никогда не вылезает за экран
+     *     и не раздувает/не плющит одного-единственного соседа);
+     *   - у каждой колонки есть минимум по ширине её заголовка (заголовок не режется в «Ко...»).
+     */
+    pmkStartProportionalResize(ev) {
+        if (this.env.isSmall || !this.constructor.useMagicColumnWidths) {
+            return false;
+        }
+        const table = this.tableRef.el;
+        const thA = ev.target && ev.target.closest("th");
+        if (!table || !thA || !thA.parentElement) {
+            return false;
+        }
+        const allThs = Array.from(thA.parentElement.children);
+        const domIdxA = allThs.indexOf(thA);
+        if (domIdxA < 0) {
+            return false;
+        }
+        // Однократное чтение геометрии ДО начала движения (0 reflow во время drag!)
+        const allRects = allThs.map((th) => th.getBoundingClientRect());
+        const initWidths = allRects.map((r) => r.width);
+        const tblRect = table.getBoundingClientRect();
+        const offset = this.hasSelectors ? 1 : 0;
+
+        // Все гибкие колонки справа от A (исключая ⚙ optional и узкие иконочные колонки)
+        const rightFlex = [];
+        for (let i = domIdxA + 1; i < allThs.length; i++) {
+            const cand = allThs[i];
+            if (
+                cand.classList.contains("o_list_actions_header") ||
+                cand.classList.contains("o_handle_cell") ||
+                cand.classList.contains("o_list_button") ||
+                !cand.dataset.name
+            ) {
+                continue;
+            }
+            if (initWidths[i] > 24) {
+                rightFlex.push(i);
+            }
+        }
+        if (!rightFlex.length) {
+            return false;
+        }
+
+        ev.preventDefault();
+        ev.stopPropagation();
+
+        // Разумный минимум для каждой колонки: текст заголовка + отступы (нельзя раздавить в «Ко...»)
+        const titleId = this.pmkInfo().titleId;
+        const measureMin = (idx) => {
+            const th = allThs[idx];
+            const col = this.columns[idx - offset];
+            const wCur = initWidths[idx];
+            if (col && col.id === titleId) {
+                return Math.min(wCur, 180);
+            }
+            const labelEl = th.querySelector("span.text-truncate, span.d-block");
+            const textLen = labelEl ? (labelEl.textContent || "").trim().length : 0;
+            // ~7.2px на символ + 26px отступы/иконки, но не ниже 48px и не выше 120px
+            const byHeader = textLen > 0 ? Math.min(120, Math.max(48, Math.ceil(textLen * 7.2) + 26)) : 48;
+            const byCore = col ? Math.min(100, Math.max(48, Math.round(this.pmkCoreMinWidth(col) * 0.72))) : 48;
+            return Math.min(wCur, Math.max(byHeader, byCore));
+        };
+
+        const minWidths = allThs.map((_, i) => (i === domIdxA || rightFlex.includes(i) ? measureMin(i) : initWidths[i]));
+        const wA = initWidths[domIdxA];
+        const minA = minWidths[domIdxA];
+        const rightInitSum = rightFlex.reduce((acc, i) => acc + initWidths[i], 0);
+        const rightSlacks = rightFlex.map((i) => Math.max(0, initWidths[i] - minWidths[i]));
+        const totalRightSlack = rightSlacks.reduce((acc, s) => acc + s, 0);
+
+        const minDx = -(wA - minA);
+        const maxDx = totalRightSlack;
+
+        // Фиксируем базовые ширины 1 раз на старте, чтобы иконочные колонки не дёргались
+        table.style.setProperty("table-layout", "fixed", "important");
+        for (let i = 0; i < allThs.length; i++) {
+            if (initWidths[i] > 0) {
+                allThs[i].style.setProperty("min-width", "0px", "important");
+                allThs[i].style.setProperty("max-width", "none", "important");
+                allThs[i].style.setProperty("width", `${initWidths[i].toFixed(1)}px`, "important");
+            }
+        }
+
+        const startX = ev.clientX;
+        const curWidths = initWidths.slice();
+        let pendingDx = 0;
+        let lastAppliedDx = 0;
+        let rafId = 0;
+
+        thA.classList.add("pmk-resizing-col");
+        document.body.style.userSelect = "none";
+        document.body.style.cursor = "col-resize";
+
+        const applyFrame = () => {
+            rafId = 0;
+            const dx = Math.max(minDx, Math.min(maxDx, pendingDx));
+            if (Math.abs(dx - lastAppliedDx) < 0.25) {
+                return;
+            }
+            lastAppliedDx = dx;
+            const newWA = wA + dx;
+            curWidths[domIdxA] = newWA;
+            thA.style.setProperty("width", `${newWA.toFixed(1)}px`, "important");
+
+            if (dx < 0 && rightInitSum > 0) {
+                // Сужаем A → освободившиеся |dx| распределяем пропорционально всем правым колонкам (как в МойСклад)
+                const gain = -dx;
+                let distributed = 0;
+                for (let k = 0; k < rightFlex.length; k++) {
+                    const idx = rightFlex[k];
+                    const share =
+                        k === rightFlex.length - 1
+                            ? gain - distributed
+                            : (gain * initWidths[idx]) / rightInitSum;
+                    distributed += share;
+                    const nw = initWidths[idx] + share;
+                    curWidths[idx] = nw;
+                    allThs[idx].style.setProperty("width", `${nw.toFixed(1)}px`, "important");
+                }
+            } else if (dx > 0 && totalRightSlack > 0) {
+                // Расширяем A → забираем dx пропорционально запасу (slack) у всех правых колонок выше их minWidth
+                let taken = 0;
+                for (let k = 0; k < rightFlex.length; k++) {
+                    const idx = rightFlex[k];
+                    const slack = rightSlacks[k];
+                    const share =
+                        k === rightFlex.length - 1
+                            ? dx - taken
+                            : (dx * slack) / totalRightSlack;
+                    const clampedShare = Math.min(slack, Math.max(0, share));
+                    taken += clampedShare;
+                    const nw = initWidths[idx] - clampedShare;
+                    curWidths[idx] = nw;
+                    allThs[idx].style.setProperty("width", `${nw.toFixed(1)}px`, "important");
+                }
+            } else {
+                for (const idx of rightFlex) {
+                    curWidths[idx] = initWidths[idx];
+                    allThs[idx].style.setProperty("width", `${initWidths[idx].toFixed(1)}px`, "important");
+                }
+            }
+        };
+
+        const onMove = (moveEv) => {
+            pendingDx = moveEv.clientX - startX;
+            if (!rafId) {
+                rafId = window.requestAnimationFrame(applyFrame);
+            }
+        };
+
+        const finish = (cancelled) => {
+            window.removeEventListener("pointermove", onMove, true);
+            window.removeEventListener("pointerup", onUp, true);
+            window.removeEventListener("keydown", onKey, true);
+            if (rafId) {
+                window.cancelAnimationFrame(rafId);
+                rafId = 0;
+            }
+            thA.classList.remove("pmk-resizing-col");
+            document.body.style.userSelect = "";
+            document.body.style.cursor = "";
+
+            if (cancelled) {
+                for (let i = 0; i < allThs.length; i++) {
+                    if (initWidths[i] > 0) {
+                        allThs[i].style.setProperty("width", `${initWidths[i].toFixed(1)}px`, "important");
+                    }
+                }
+                return;
+            }
+            // Финальный кадр, если мышь сдвинулась после последнего rAF
+            applyFrame();
+
+            if (status(this) === "destroyed" || Math.abs(lastAppliedDx) < WIDTH_EPSILON) {
+                return;
+            }
+            this.pmkLockedWidths = {
+                tableW: tblRect.width,
+                widths: curWidths.slice(),
+            };
+            this.pmkApplyLockedWidths();
+
+            const info = this.pmkInfo();
+            const widths = {};
+            const touched = [domIdxA, ...rightFlex];
+            for (const idx of touched) {
+                const col = this.columns[idx - offset];
+                const key = col && info.keys.get(col.id);
+                if (key && isFieldKey(key)) {
+                    const meas = curWidths[idx] - horizontalPadding(allThs[idx]);
+                    widths[key] = floorWidth(meas, Math.max(44, minWidths[idx] - horizontalPadding(allThs[idx])));
+                }
+            }
+            if (Object.keys(widths).length) {
+                this.pmkChange({ widths }, { skipRerender: true });
+            }
+        };
+
+        const onUp = () => finish(false);
+        const onKey = (keyEv) => {
+            if (keyEv.key === "Escape") {
+                finish(true);
+            }
+        };
+
+        window.addEventListener("pointermove", onMove, true);
+        window.addEventListener("pointerup", onUp, true);
+        window.addEventListener("keydown", onKey, true);
+        return true;
+    },
+
     pmkWatchResize(ev) {
         if (this.env.isSmall || !this.constructor.useMagicColumnWidths) {
             return;
@@ -679,19 +909,52 @@ patch(ListRenderer.prototype, {
         }
     },
 
+    /** Повторно применяет зафиксированные ширины поверх рендера ядра. */
+    pmkApplyLockedWidths() {
+        const locked = this.pmkLockedWidths;
+        const table = this.tableRef.el;
+        if (!locked || !table) {
+            return;
+        }
+        const ths = Array.from(table.querySelectorAll(":scope > thead > tr > th"));
+        if (ths.length !== locked.widths.length) {
+            this.pmkLockedWidths = null;
+            return;
+        }
+        const curTableW = table.getBoundingClientRect().width;
+        const scale =
+            curTableW > 0 && locked.tableW > 0 && Math.abs(curTableW - locked.tableW) > 4
+                ? curTableW / locked.tableW
+                : 1;
+        table.style.setProperty("table-layout", "fixed", "important");
+        for (let i = 0; i < ths.length; i++) {
+            const w = locked.widths[i] * scale;
+            if (w > 0) {
+                ths[i].style.setProperty("min-width", "0px", "important");
+                ths[i].style.setProperty("max-width", "none", "important");
+                ths[i].style.setProperty("width", `${w.toFixed(1)}px`, "important");
+            }
+        }
+    },
+
     /** Двойной щелчок по краю: снять все ширины этого списка. */
     pmkDropWidths() {
+        const hadLocked = Boolean(this.pmkLockedWidths);
+        this.pmkLockedWidths = null;
         const prefs = this.pmkPrefs();
-        if (!prefs || !Object.keys(prefs.widths || {}).length) {
+        if (!hadLocked && (!prefs || !Object.keys(prefs.widths || {}).length)) {
             return false;
         }
-        this.pmkChange({ resetWidths: true });
+        if (prefs && Object.keys(prefs.widths || {}).length) {
+            this.pmkChange({ resetWidths: true });
+        }
         this.pmkRerender(true);
         return true;
     },
 
-    // ─── Порядок: перетаскивание заголовка (55.2) ──────────────────────────
+    // ─── Порядок: перетаскивание заголовка по удержанию (~200 мс) ──────────
     pmkSetupHeaderDrag() {
+        const HOLD_MS = 200;
         let drag = null;
 
         const headerCells = () => {
@@ -707,7 +970,23 @@ patch(ListRenderer.prototype, {
             }));
         };
 
+        const startDragVisual = () => {
+            if (!drag || drag.started) {
+                return;
+            }
+            drag.started = true;
+            drag.cells = headerCells();
+            drag.th.classList.add("o_pmk_col_dragged");
+            document.body.classList.add("o_pmk_col_dragging");
+            drag.line = document.createElement("div");
+            drag.line.className = "o_pmk_col_drop";
+            document.body.appendChild(drag.line);
+        };
+
         const cleanup = () => {
+            if (drag && drag.holdTimer) {
+                clearTimeout(drag.holdTimer);
+            }
             window.removeEventListener("pointermove", onMove, true);
             window.removeEventListener("pointerup", onUp, true);
             window.removeEventListener("keydown", onKey, true);
@@ -731,16 +1010,12 @@ patch(ListRenderer.prototype, {
                     break;
                 }
             }
-            // Перед ручкой строк (она всегда первая) ставить нельзя.
             const info = this.pmkInfo();
             const cellKeys = cells.map((cell) => info.keys.get(cell.column.id));
             let firstFree = 0;
             while (firstFree < cells.length && info.pinnedKeys.includes(cellKeys[firstFree])) {
                 firstFree++;
             }
-            // Перед кнопкой или виджетом — нельзя: у них нет своего места,
-            // они идут за соседней колонкой поля. Место и черта — перед
-            // следующей колонкой поля.
             return snapDropIndex(cellKeys, Math.max(at, firstFree));
         };
 
@@ -749,16 +1024,15 @@ patch(ListRenderer.prototype, {
                 return;
             }
             if (!drag.started) {
-                if (Math.abs(ev.clientX - drag.startX) < DRAG_THRESHOLD) {
+                // Если дёрнули мышь слишком далеко до срабатывания удержания — это не удержание
+                if (Math.abs(ev.clientX - drag.startX) > 10 || Math.abs(ev.clientY - drag.startY) > 10) {
+                    if (drag.holdTimer) {
+                        clearTimeout(drag.holdTimer);
+                        drag.holdTimer = 0;
+                    }
                     return;
                 }
-                drag.started = true;
-                drag.cells = headerCells();
-                drag.th.classList.add("o_pmk_col_dragged");
-                document.body.classList.add("o_pmk_col_dragging");
-                drag.line = document.createElement("div");
-                drag.line.className = "o_pmk_col_drop";
-                document.body.appendChild(drag.line);
+                return;
             }
             ev.preventDefault();
             drag.at = targetIndex(ev.clientX);
@@ -789,10 +1063,20 @@ patch(ListRenderer.prototype, {
             }
             const { started, th, key, at, cells } = drag;
             cleanup();
-            if (!started || at === undefined || status(this) === "destroyed") {
+            if (!started || status(this) === "destroyed") {
                 return;
             }
-            // Отпустили над тем же заголовком — щелчок по нему не сортирует.
+            // Гасим следующий click после удержания, чтобы не сработала сортировка или поповер ±%
+            const swallowClick = (clickEv) => {
+                clickEv.preventDefault();
+                clickEv.stopPropagation();
+            };
+            window.addEventListener("click", swallowClick, { capture: true, once: true });
+            setTimeout(() => window.removeEventListener("click", swallowClick, true), 300);
+
+            if (at === undefined) {
+                return;
+            }
             if (th.contains(ev.target)) {
                 this.preventReorder = true;
             }
@@ -806,7 +1090,7 @@ patch(ListRenderer.prototype, {
             const full = moveKey(current, key, before, info.pinnedKeys);
             const order = full.filter(isFieldKey);
             if (order.join("\n") === current.filter(isFieldKey).join("\n")) {
-                return; // место то же — настройку не заводим
+                return;
             }
             if (this.pmkChange({ order })) {
                 this.pmkRerender();
@@ -818,8 +1102,7 @@ patch(ListRenderer.prototype, {
                 ev.button !== 0 ||
                 ev.pointerType !== "mouse" ||
                 this.env.isSmall ||
-                this.props.list.model.useSampleModel ||
-                this.props.list.editedRecord
+                this.props.list.model.useSampleModel
             ) {
                 return;
             }
@@ -842,7 +1125,19 @@ patch(ListRenderer.prototype, {
             if (!meta || meta.handle) {
                 return;
             }
-            drag = { th, key, startX: ev.clientX, started: false };
+            drag = {
+                th,
+                key,
+                startX: ev.clientX,
+                startY: ev.clientY,
+                started: false,
+                holdTimer: setTimeout(() => {
+                    if (drag) {
+                        drag.holdTimer = 0;
+                        startDragVisual();
+                    }
+                }, HOLD_MS),
+            };
             window.addEventListener("pointermove", onMove, true);
             window.addEventListener("pointerup", onUp, true);
             window.addEventListener("keydown", onKey, true);

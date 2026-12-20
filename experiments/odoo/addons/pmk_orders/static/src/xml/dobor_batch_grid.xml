@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
   <t t-name="pmk_orders.DoborBatchGrid">
-    <div class="pmk-vg pmk-dg" t-ref="root">
+    <div class="pmk-vg pmk-dg" t-ref="root" t-on-focusout="onGridFocusOut">
       <datalist id="pmk-dobor-titles">
         <t t-foreach="this.suggestions" t-as="item" t-key="item">
           <option t-att-value="item"/>
@@ -11,103 +11,135 @@
         <thead>
           <tr>
             <th class="pmk-vg__num">#</th>
-            <th class="pmk-dg__title">Наименование</th>
-            <th class="pmk-dg__dev">Развёртка, мм</th>
-            <th class="pmk-dg__cut">Раскрой, мм</th>
-            <th class="pmk-dg__bends">Гибов</th>
-            <th class="pmk-dg__len">Длина, мм</th>
-            <th class="pmk-dg__coat">Цвет</th>
-            <th class="pmk-vg__qty">Кол-во</th>
-            <th class="pmk-vg__calc">Металл, ₽</th>
-            <th class="pmk-vg__price">Цена, ₽</th>
-            <th class="pmk-vg__calc">Сумма, ₽</th>
-            <th class="pmk-vg__del"/>
+            <th class="pmk-dg__draw" title="Эскиз профиля"/>
+            <t t-foreach="state.columns" t-as="col" t-key="col.key">
+              <th t-att-class="col.cls + ' pmk-dg__col-drag'"
+                  draggable="true"
+                  title="Потяните за заголовок, чтобы поменять столбцы местами"
+                  t-on-dragstart="(ev) => this.onColDragStart(col.key, ev)"
+                  t-on-dragover.prevent=""
+                  t-on-drop="(ev) => this.onColDrop(col.key, ev)"
+                  t-esc="col.label"/>
+            </t>
+            <th class="pmk-vg__del pmk-dg__del-sticky"/>
           </tr>
         </thead>
         <tbody>
           <t t-foreach="state.rows" t-as="row" t-key="row.uid">
             <tr t-att-class="row.error ? 'pmk-vg__row--err' : ''">
               <td class="pmk-vg__num" t-esc="row_index + 1"/>
-              <td class="pmk-vg__cell">
-                <input type="text" list="pmk-dobor-titles"
-                       class="pmk-vg__input pmk-dg__input-l"
-                       t-att-data-row="row_index" data-col="title"
-                       t-att-value="row.title" placeholder="Отлив, Парапет…"
-                       t-on-input="(ev) => this.onInput(row_index, 'title', ev)"
-                       t-on-keydown="(ev) => this.onKeydown(row_index, 'title', ev)"
-                       t-on-paste="(ev) => this.onPaste(row_index, 'title', ev)"/>
+              <td class="pmk-dg__draw">
+                <button type="button"
+                        class="pmk-dg__draw-btn"
+                        t-att-class="{ 'is-drawn': !!row.profile_snapshot_json }"
+                        t-att-title="row.profile_snapshot_json ? 'Эскиз готов — нажмите, чтобы изменить профиль' : 'Нарисовать профиль или выбрать шаблон'"
+                        t-on-click="() => this.openSketch(row_index)">
+                  <i class="fa fa-pencil" aria-hidden="true"/>
+                </button>
               </td>
-              <td class="pmk-vg__cell">
-                <input type="text" class="pmk-vg__input"
-                       t-att-data-row="row_index" data-col="dev_expr"
-                       t-att-value="row.dev_expr" placeholder="230 или 20+150+60"
-                       t-on-input="(ev) => this.onInput(row_index, 'dev_expr', ev)"
-                       t-on-blur="() => this.onDevBlur(row_index)"
-                       t-on-keydown="(ev) => this.onKeydown(row_index, 'dev_expr', ev)"
-                       t-on-paste="(ev) => this.onPaste(row_index, 'dev_expr', ev)"/>
-              </td>
-              <td class="pmk-vg__cell">
-                <select class="pmk-dg__select pmk-dg__select--cut"
-                        t-on-change="(ev) => this.onCutChange(row_index, ev)">
-                  <option value="" t-att-selected="!row.cut_mode">—</option>
-                  <option value="fact" t-att-selected="row.cut_mode == 'fact'">По факту</option>
-                  <t t-foreach="this.stdCuts" t-as="sc" t-key="sc.mm">
-                    <option t-att-value="sc.mm"
-                            t-att-selected="row.cut_mode == sc.mm"
-                            t-esc="sc.label"/>
-                  </t>
-                </select>
-              </td>
-              <td class="pmk-vg__cell">
-                <input type="text" inputmode="numeric" class="pmk-vg__input pmk-vg__input--c"
-                       t-att-data-row="row_index" data-col="bends"
-                       t-att-value="row.bends" placeholder="0"
-                       t-on-input="(ev) => this.onInput(row_index, 'bends', ev)"
-                       t-on-keydown="(ev) => this.onKeydown(row_index, 'bends', ev)"
-                       t-on-paste="(ev) => this.onPaste(row_index, 'bends', ev)"/>
-              </td>
-              <td class="pmk-vg__cell">
-                <input type="text" inputmode="numeric" class="pmk-vg__input"
-                       t-att-data-row="row_index" data-col="length"
-                       t-att-value="row.length" placeholder="2500"
-                       t-on-input="(ev) => this.onInput(row_index, 'length', ev)"
-                       t-on-keydown="(ev) => this.onKeydown(row_index, 'length', ev)"
-                       t-on-paste="(ev) => this.onPaste(row_index, 'length', ev)"/>
-              </td>
-              <td class="pmk-vg__cell">
-                <select class="pmk-dg__select"
-                        t-on-change="(ev) => this.onCoatingChange(row_index, ev)">
-                  <option value="" t-att-selected="!row.coating_id">Как в шапке</option>
-                  <t t-foreach="state.coatings" t-as="c" t-key="c.id">
-                    <option t-att-value="c.id"
-                            t-att-selected="row.coating_id == c.id"
-                            t-esc="c.name"/>
-                  </t>
-                </select>
-              </td>
-              <td class="pmk-vg__cell">
-                <input type="text" inputmode="numeric" class="pmk-vg__input pmk-vg__input--c"
-                       t-att-data-row="row_index" data-col="qty"
-                       t-att-value="row.qty" placeholder="1"
-                       t-on-input="(ev) => this.onInput(row_index, 'qty', ev)"
-                       t-on-keydown="(ev) => this.onKeydown(row_index, 'qty', ev)"
-                       t-on-paste="(ev) => this.onPaste(row_index, 'qty', ev)"/>
-              </td>
-              <td class="pmk-dg__err" t-if="row.error">
-                <span class="text-danger small" t-esc="row.error"/>
-              </td>
-              <td class="pmk-vg__calc" t-else="" t-esc="this.fmt(row.metal_cost, 0)"/>
-              <td class="pmk-vg__cell">
-                <input type="text" inputmode="decimal" class="pmk-vg__input"
-                       t-att-data-row="row_index" data-col="price_unit"
-                       t-att-value="row.price_unit" placeholder="0"
-                       t-on-input="(ev) => this.onInput(row_index, 'price_unit', ev)"
-                       t-on-keydown="(ev) => this.onKeydown(row_index, 'price_unit', ev)"
-                       t-on-paste="(ev) => this.onPaste(row_index, 'price_unit', ev)"/>
-              </td>
-              <td class="pmk-vg__calc fw-medium" t-esc="this.fmt(this.rowTotal(row), 0)"/>
-              <td class="pmk-vg__del">
-                <button type="button" class="pmk-vg__rm" title="Удалить строку"
+              <t t-foreach="state.columns" t-as="col" t-key="col.key">
+                <td t-if="col.key === 'title'" class="pmk-vg__cell">
+                  <input type="text" list="pmk-dobor-titles"
+                         class="pmk-vg__input pmk-dg__input-l"
+                         t-att-data-row="row_index" data-col="title"
+                         t-att-value="row.title" placeholder="Отлив, Парапет…"
+                         t-on-input="(ev) => this.onInput(row_index, 'title', ev)"
+                         t-on-keydown="(ev) => this.onKeydown(row_index, 'title', ev)"
+                         t-on-paste="(ev) => this.onPaste(row_index, 'title', ev)"/>
+                </td>
+                <td t-elif="col.key === 'dev_expr'" class="pmk-vg__cell">
+                  <input type="text" class="pmk-vg__input"
+                         t-att-data-row="row_index" data-col="dev_expr"
+                         t-att-value="row.dev_expr" placeholder="230 или 20+150+60"
+                         t-on-input="(ev) => this.onInput(row_index, 'dev_expr', ev)"
+                         t-on-blur="() => this.onDevBlur(row_index)"
+                         t-on-keydown="(ev) => this.onKeydown(row_index, 'dev_expr', ev)"
+                         t-on-paste="(ev) => this.onPaste(row_index, 'dev_expr', ev)"/>
+                </td>
+                <td t-elif="col.key === 'cut_mode'" class="pmk-vg__cell">
+                  <select class="pmk-dg__select pmk-dg__select--cut"
+                          t-on-change="(ev) => this.onCutChange(row_index, ev)">
+                    <option value="" t-att-selected="!row.cut_mode">—</option>
+                    <option value="fact" t-att-selected="row.cut_mode == 'fact'">По факту</option>
+                    <t t-foreach="this.stdCuts" t-as="sc" t-key="sc.mm">
+                      <option t-att-value="sc.mm"
+                              t-att-selected="row.cut_mode == sc.mm"
+                              t-esc="sc.label"/>
+                    </t>
+                  </select>
+                </td>
+                <td t-elif="col.key === 'bends'" class="pmk-vg__cell">
+                  <input type="text" inputmode="numeric" class="pmk-vg__input pmk-vg__input--c"
+                         t-att-data-row="row_index" data-col="bends"
+                         t-att-value="row.bends" placeholder="0"
+                         t-on-input="(ev) => this.onInput(row_index, 'bends', ev)"
+                         t-on-keydown="(ev) => this.onKeydown(row_index, 'bends', ev)"
+                         t-on-paste="(ev) => this.onPaste(row_index, 'bends', ev)"/>
+                </td>
+                <td t-elif="col.key === 'length'" class="pmk-vg__cell">
+                  <input type="text" inputmode="numeric" class="pmk-vg__input"
+                         t-att-data-row="row_index" data-col="length"
+                         t-att-value="row.length" placeholder="2500"
+                         t-on-input="(ev) => this.onInput(row_index, 'length', ev)"
+                         t-on-keydown="(ev) => this.onKeydown(row_index, 'length', ev)"
+                         t-on-paste="(ev) => this.onPaste(row_index, 'length', ev)"/>
+                </td>
+                <td t-elif="col.key === 'sheet_id'" class="pmk-vg__cell">
+                  <select class="pmk-dg__select pmk-dg__select--sheet"
+                          t-on-change="(ev) => this.onSheetChange(row_index, ev)">
+                    <option value="" t-att-selected="!row.sheet_id">—</option>
+                    <t t-foreach="state.sheets" t-as="s" t-key="s.id">
+                      <option t-att-value="s.id"
+                              t-att-selected="row.sheet_id == s.id"
+                              t-esc="s.name"/>
+                    </t>
+                  </select>
+                </td>
+                <td t-elif="col.key === 'coating_id'" class="pmk-vg__cell">
+                  <select class="pmk-dg__select"
+                          t-on-change="(ev) => this.onCoatingChange(row_index, ev)">
+                    <option t-if="!state.coatings.length" value="" selected="selected">Цинк</option>
+                    <t t-foreach="state.coatings" t-as="c" t-key="c.id">
+                      <option t-att-value="c.id"
+                              t-att-selected="row.coating_id == c.id"
+                              t-esc="c.name"/>
+                    </t>
+                  </select>
+                </td>
+                <td t-elif="col.key === 'qty'" class="pmk-vg__cell">
+                  <input type="text" inputmode="numeric" class="pmk-vg__input pmk-vg__input--c"
+                         t-att-data-row="row_index" data-col="qty"
+                         t-att-value="row.qty" placeholder="1"
+                         t-on-input="(ev) => this.onInput(row_index, 'qty', ev)"
+                         t-on-keydown="(ev) => this.onKeydown(row_index, 'qty', ev)"
+                         t-on-paste="(ev) => this.onPaste(row_index, 'qty', ev)"/>
+                </td>
+                <td t-elif="col.key === 'total_m'" class="pmk-vg__cell">
+                  <input type="text" inputmode="decimal" class="pmk-vg__input pmk-vg__input--c"
+                         t-att-data-row="row_index" data-col="total_m"
+                         t-att-value="row.total_m" placeholder="2.5"
+                         t-on-input="(ev) => this.onInput(row_index, 'total_m', ev)"
+                         t-on-keydown="(ev) => this.onKeydown(row_index, 'total_m', ev)"
+                         t-on-paste="(ev) => this.onPaste(row_index, 'total_m', ev)"/>
+                </td>
+                <t t-elif="col.key === 'metal_cost'">
+                  <td class="pmk-dg__err" t-if="row.error">
+                    <span class="text-danger small" t-esc="row.error"/>
+                  </td>
+                  <td class="pmk-vg__calc" t-else="" t-esc="this.fmt(row.metal_cost, 0)"/>
+                </t>
+                <td t-elif="col.key === 'price_unit'" class="pmk-vg__cell">
+                  <input type="text" inputmode="decimal" class="pmk-vg__input"
+                         t-att-data-row="row_index" data-col="price_unit"
+                         t-att-value="row.price_unit" placeholder="0"
+                         t-on-input="(ev) => this.onInput(row_index, 'price_unit', ev)"
+                         t-on-keydown="(ev) => this.onKeydown(row_index, 'price_unit', ev)"
+                         t-on-paste="(ev) => this.onPaste(row_index, 'price_unit', ev)"/>
+                </td>
+                <td t-elif="col.key === 'total'" class="pmk-vg__calc fw-medium" t-esc="this.fmt(this.rowTotal(row), 0)"/>
+              </t>
+              <td class="pmk-vg__del pmk-dg__del-sticky">
+                <button type="button" class="pmk-vg__rm" title="Удалить / очистить строку"
                         t-on-click="() => this.removeRow(row_index)">×</button>
               </td>
             </tr>
@@ -115,10 +147,105 @@
         </tbody>
       </table>
 
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2 mb-2 px-1" style="font-size: 12px;">
+        <div class="d-flex flex-wrap align-items-center gap-1">
+          <span class="text-muted me-1">Себестоимость металла:</span>
+          <div class="btn-group btn-group-sm" role="group">
+            <button type="button" class="btn py-0 px-2" style="height: 26px; font-size: 12px;"
+                    t-att-class="state.calcMethod === 'std' ? 'btn-dark' : 'btn-outline-secondary'"
+                    t-on-click="() => this.setCalcMethod('std')"
+                    title="Округление каждой позиции до стандартной полосы листа 1250 мм (125/138/156/208...)">
+              1. Стандартная развёртка
+            </button>
+            <button type="button" class="btn py-0 px-2" style="height: 26px; font-size: 12px;"
+                    t-att-class="state.calcMethod === 'stock_fact' ? 'btn-dark' : 'btn-outline-secondary'"
+                    t-on-click="() => this.setCalcMethod('stock_fact')"
+                    title="Фактический раскрой листа 1250×2500 с распределением стоимости обрезков по позициям">
+              2. Лист 1250×2500 + обрезки
+            </button>
+            <button type="button" class="btn py-0 px-2" style="height: 26px; font-size: 12px;"
+                    t-att-class="state.calcMethod === 'coil_fact' ? 'btn-dark' : 'btn-outline-secondary'"
+                    t-on-click="() => this.setCalcMethod('coil_fact')"
+                    title="Фактический раскрой с бухты 1250 мм с распределением стоимости обрезков по позициям">
+              3. Бухта 1250 + обрезки
+            </button>
+          </div>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="height: 26px; font-size: 12px;"
+                t-on-click="() => this.toggleCutPreview()">
+          <i class="fa fa-scissors me-1"/>
+          <t t-esc="state.cutOpen ? 'Скрыть раскрой' : 'Предварительный раскрой (лист / бухта)'"/>
+        </button>
+      </div>
+
+      <div t-if="state.cutOpen" class="border rounded p-2 mb-2" style="background: #f8fafc; font-size: 12.5px;">
+        <div t-if="state.cutLoading" class="text-muted py-2">Считаю раскрой листа и бухты…</div>
+        <div t-elif="state.cutData and !state.cutData.ok" class="text-danger py-1" t-esc="state.cutData.error"/>
+        <t t-elif="state.cutData and state.cutData.ok">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+            <div class="fw-semibold">Предварительный раскрой (лист 1250 × 2500 vs бухта 1250)</div>
+            <div class="d-flex gap-1">
+              <button type="button" class="btn btn-xs py-0 px-2"
+                      t-att-class="state.cutTab === 'std' ? 'btn-dark' : 'btn-outline-secondary'"
+                      t-on-click="() => this.setCutTab('std')">Стандартный лист</button>
+              <button type="button" class="btn btn-xs py-0 px-2"
+                      t-att-class="state.cutTab === 'coil' ? 'btn-dark' : 'btn-outline-secondary'"
+                      t-on-click="() => this.setCutTab('coil')">С бухты</button>
+              <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2"
+                      t-on-click="() => this.refreshCutPreview()" title="Пересчитать раскрой">
+                <i class="fa fa-refresh"/>
+              </button>
+            </div>
+          </div>
+          <table class="table table-sm table-bordered bg-white mb-2" style="font-size: 12px;">
+            <thead>
+              <tr class="table-light">
+                <th>Вариант</th>
+                <th class="text-end">Листов / нарезка</th>
+                <th class="text-end">Пог. м</th>
+                <th class="text-end">Металл, кг</th>
+                <th class="text-end">Использование</th>
+                <th class="text-end">Металл, ₽</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr t-if="state.cutData.std" t-att-class="state.cutTab === 'std' ? 'table-active' : ''">
+                <td>Стандарт 1250 × 2500</td>
+                <td class="text-end"><b t-esc="state.cutData.std.sheets"/> шт (<t t-esc="state.cutData.std.lengths_text"/>)</td>
+                <td class="text-end" t-esc="state.cutData.std.total_len_m"/>
+                <td class="text-end" t-esc="state.cutData.std.mass_kg"/>
+                <td class="text-end"><t t-esc="state.cutData.std.use_pct"/>%</td>
+                <td class="text-end fw-semibold" t-esc="state.cutData.std.cost_rub ? state.cutData.std.cost_rub.toLocaleString('ru-RU') + ' ₽' : '—'"/>
+              </tr>
+              <tr t-if="state.cutData.coil" t-att-class="state.cutTab === 'coil' ? 'table-active' : ''">
+                <td><b>С бухты 1250</b></td>
+                <td class="text-end"><b t-esc="state.cutData.coil.sheets"/> шт (<t t-esc="state.cutData.coil.lengths_text"/>)</td>
+                <td class="text-end" t-esc="state.cutData.coil.total_len_m"/>
+                <td class="text-end" t-esc="state.cutData.coil.mass_kg"/>
+                <td class="text-end"><t t-esc="state.cutData.coil.use_pct"/>%</td>
+                <td class="text-end fw-semibold" t-esc="state.cutData.coil.cost_rub ? state.cutData.coil.cost_rub.toLocaleString('ru-RU') + ' ₽' : '—'"/>
+              </tr>
+            </tbody>
+          </table>
+          <div t-if="state.cutData.save_kg > 0" class="text-success small mb-2">
+            Экономия с бухты: <b t-esc="state.cutData.save_kg"/> кг (<t t-esc="state.cutData.save_pct"/>%)
+            <t t-if="state.cutData.save_rub > 0"> · <b t-esc="state.cutData.save_rub.toLocaleString('ru-RU')"/> ₽</t>
+          </div>
+          <div t-else="" class="text-muted small mb-2">С бухты экономии нет — стандартный лист оптимален.</div>
+          <div class="d-flex flex-wrap gap-2" style="max-height: 260px; overflow-y: auto;">
+            <t t-set="activeVar" t-value="state.cutTab === 'coil' ? state.cutData.coil : state.cutData.std"/>
+            <t t-foreach="(activeVar and activeVar.svgs) or []" t-as="card" t-key="card_index">
+              <div class="border rounded bg-white p-1" t-out="card.html"/>
+            </t>
+          </div>
+        </t>
+      </div>
+
       <div class="pmk-vg__foot">
         <button type="button" class="pmk-vg__add" t-on-click="() => this.addRow()">
           + Добавить строку
         </button>
+        <button type="button" class="btn btn-link btn-sm text-muted py-0 px-2" style="font-size: 11.5px;" t-on-click="() => this.resetColsOrder()" title="Вернуть исходный порядок столбцов">↺ Сбросить столбцы</button>
         <div class="pmk-vg__hint">
           Цена = металл × коэф. + гиб × гибы · Enter — новая строка
         </div>

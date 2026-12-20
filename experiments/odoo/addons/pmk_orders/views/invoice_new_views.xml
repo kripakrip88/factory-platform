@@ -32,18 +32,14 @@
     <field name="target">new</field>
   </record>
 
-  <!-- Кнопка — в шапке списка счетов, всегда (display="always"), а не «Новое» ядра: счёт без
-       сделки не заводим. -->
+  <!-- Кнопка мастера убрана (Антон 14.12.2026): «Новое» сразу открывает пустую форму счёта. -->
   <record id="view_order_list_pmk_invoice_new" model="ir.ui.view">
     <field name="name">sale.order.list.pmk.invoice.new</field>
     <field name="model">sale.order</field>
     <field name="inherit_id" ref="sale.sale_order_tree"/>
     <field name="active" eval="True"/>
     <field name="arch" type="xml">
-      <xpath expr="/list/header" position="inside">
-        <button name="%(pmk_orders.action_pmk_invoice_new_wizard)d" type="action" string="Создать"
-                class="btn-primary" display="always" groups="sales_team.group_sale_salesman"/>
-      </xpath>
+      <xpath expr="/list/header" position="inside"/>
     </field>
   </record>
 </odoo>

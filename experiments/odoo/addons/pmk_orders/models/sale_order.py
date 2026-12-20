@@ -66,8 +66,9 @@ from markupsafe import Markup, escape
 
 from odoo import Command, _, api, fields, models
 from odoo.exceptions import AccessError, UserError
-from odoo.tools import float_compare
+from odoo.tools import float_compare, html2plaintext
 from odoo.tools.misc import clean_context
+from .work_days import parse_lead_info
 
 _logger = logging.getLogger(__name__)
 
@@ -97,6 +98,7 @@ APPROVAL = [
 STATUS = [
     ("draft", "Черновик"),
     ("sent", "Отправлен"),
+    ("postpay", "Постоплата"),
     ("sale", "В работе (оплачен)"),
     ("cancel", "Отменён"),
 ]
@@ -112,7 +114,7 @@ DELIVERY = [
 # Условия счёта (шаг З-9): правятся в счёте, переносятся в новую редакцию
 # (это та же запись) и хранятся в снимке.
 TERMS_FIELDS = ("pmk_payment_note", "pmk_lead_days", "pmk_lead_from",
-                "pmk_delivery", "pmk_delivery_address")
+                "pmk_delivery", "pmk_delivery_address", "pmk_payment_cond_id", "pmk_delivery_cond_id", "pmk_weight_price_unit")
 # Правка этих полей у согласованного черновика возвращает его в «Черновик».
 APPROVAL_RESET_FIELDS = frozenset({
     "order_line", "partner_id", "pmk_org_id", "payment_term_id", "note", "pmk_spec_id",
@@ -189,6 +191,9 @@ class SaleOrder(models.Model):
     # Шапка счёта (14.10.2026): вес продукции — из расчёта Odoo (основание —
     # ссылкой на расчёт); ИНН организации и контрагента — серым рядом с подписью.
     pmk_weight_text = fields.Char("Вес продукции", compute="_compute_pmk_weight_text")
+    pmk_metal_cost_text = fields.Char("Металл к закупке", compute="_compute_pmk_kpi_texts")
+    pmk_margin_text = fields.Char("Маржа над металлом", compute="_compute_pmk_kpi_texts")
+    pmk_client_price_text = fields.Char("Цена клиенту", compute="_compute_pmk_kpi_texts")
     pmk_partner_vat = fields.Char("ИНН контрагента", related="partner_id.vat")
     pmk_org_inn = fields.Char("ИНН организации", related="pmk_org_id.inn")
 
@@ -202,6 +207,31 @@ class SaleOrder(models.Model):
                 order.pmk_weight_text = ("%.3f т" % (kg / 1000)).replace(".", ",")
             else:
                 order.pmk_weight_text = ("%.1f кг" % kg).replace(".", ",")
+
+    @api.depends("pmk_spec_id", "amount_total")
+    def _compute_pmk_kpi_texts(self):
+        def _fmt_rub(val):
+            return "%s ₽" % ("{:,.0f}".format(round(val)).replace(",", " "))
+
+        for order in self:
+            spec = order.pmk_spec_id
+            if not spec:
+                order.pmk_metal_cost_text = False
+                order.pmk_margin_text = False
+                order.pmk_client_price_text = _fmt_rub(order.amount_total) if order.amount_total else False
+                continue
+            cost = float((spec["total_cost_fact"] if "total_cost_fact" in spec._fields else 0.0) or 0.0)
+            price = float((spec["price_customer_total"] if "price_customer_total" in spec._fields else 0.0) or 0.0)
+            if not price and order.amount_total:
+                price = float(order.amount_total)
+            margin_amt = float((spec["margin_amount"] if "margin_amount" in spec._fields else 0.0) or 0.0)
+            margin_pct = float((spec["margin_pct"] if "margin_pct" in spec._fields else 0.0) or 0.0)
+            order.pmk_metal_cost_text = _fmt_rub(cost) if cost else "—"
+            if margin_amt or margin_pct:
+                order.pmk_margin_text = "%s (%s%%)" % (_fmt_rub(margin_amt), ("%.1f" % margin_pct).replace(".", ","))
+            else:
+                order.pmk_margin_text = "—"
+            order.pmk_client_price_text = _fmt_rub(price) if price else "—"
 
     pmk_spec_id = fields.Many2one(
         "pmk.metal.spec", "Расчёт", index=True, ondelete="set null", copy=False,
@@ -232,10 +262,8 @@ class SaleOrder(models.Model):
         help="Руководитель смотрит счёт до отправки. Ничего не запрещает: отправить "
              "можно и без отметки — тогда на счёте видно «не согласован».")
     pmk_status = fields.Selection(
-        STATUS, "Статус", compute="_compute_pmk_status", store=True, index=True,
-        help="Черновик → Отправлен → В работе (оплачен). "
-             "Отправленным счёт становится после «Отправить КП клиенту» (меню печати) или "
-             "когда сделку переносят в «КП отправлено» руками.")
+        STATUS, "Статус", compute="_compute_pmk_status", inverse="_inverse_pmk_status",
+        store=True, index=True)
     pmk_sent_date = fields.Datetime(
         "Отправлен", copy=False, readonly=True,
         help="Когда счёт последний раз отмечен отправленным клиенту.")
@@ -254,8 +282,21 @@ class SaleOrder(models.Model):
     pmk_lead_from = fields.Selection(
         LEAD_FROM, "Срок считается", default="payment", tracking=True)
     pmk_lead_text = fields.Char(
-        "Срок изготовления", compute="_compute_pmk_lead_text",
+        "Срок изготовления", compute="_compute_pmk_lead_text", inverse="_inverse_pmk_lead_text",
         help="Для печати: «20 раб. дней с момента оплаты».")
+    pmk_payment_cond_id = fields.Many2one(
+        "pmk.payment.condition", "Условия оплаты",
+        help="Выберите условие оплаты из справочника или впишите новое — оно сохранится в список.",
+    )
+    pmk_delivery_cond_id = fields.Many2one(
+        "pmk.delivery.condition", "Условия доставки",
+        help="Выберите условие доставки из справочника или впишите новое — оно сохранится в список.",
+    )
+    pmk_weight_price_unit = fields.Selection(
+        [("ton", "₽/т"), ("kg", "₽/кг")],
+        string="Цена за вес", default="ton",
+        help="Переключатель отображения столбца цены за вес во вкладке «Изделия»: за тонну или за килограмм.",
+    )
     pmk_delivery = fields.Selection(
         DELIVERY, "Доставка", tracking=True,
         help="Самовывоз со склада завода или доставка по адресу.")
@@ -303,10 +344,33 @@ class SaleOrder(models.Model):
         for order in self:
             order.pmk_task_count = counts.get(order.id, 0)
 
-    @api.depends("state", "pmk_approval")
+    @api.depends("state", "pmk_approval", "pmk_postpay")
     def _compute_pmk_status(self):
         for order in self:
-            order.pmk_status = order.state or "draft"
+            if order.state == "sale" and order.pmk_postpay:
+                order.pmk_status = "postpay"
+            else:
+                order.pmk_status = order.state or "draft"
+
+    def _inverse_pmk_status(self):
+        for order in self:
+            if order.pmk_is_revision:
+                continue
+            target = order.pmk_status
+            if target == "postpay":
+                if not order.pmk_postpay or order.state != "sale":
+                    order.action_pmk_postpay_start()
+            elif target == "sale":
+                if order.pmk_postpay:
+                    order.pmk_postpay = False
+                if order.state in ("draft", "sent"):
+                    order.action_confirm()
+            elif target == "sent":
+                if order.state == "draft":
+                    order.action_quotation_sent()
+            elif target == "draft":
+                if order.state == "cancel":
+                    order.action_draft()
 
     @api.depends_context("uid")
     def _compute_pmk_is_approver(self):
@@ -325,9 +389,67 @@ class SaleOrder(models.Model):
             else:
                 order.pmk_lead_text = False
 
-    @api.depends("pmk_delivery", "pmk_delivery_address")
+    def _inverse_pmk_lead_text(self):
+        for order in self:
+            if order.pmk_is_revision or order.pmk_lead_days:
+                continue
+            days, lead_from = parse_lead_info(order.pmk_lead_text or "")
+            if days > 0:
+                order.pmk_lead_days = days
+                if lead_from and not order.pmk_lead_from:
+                    order.pmk_lead_from = lead_from
+
+    @api.model
+    def _pmk_extract_lead_from_sources(self, note=None, payment_note=None):
+        """Извлечь (days, lead_from) из примечаний / условий счёта."""
+        sources = []
+        if note:
+            sources.append(html2plaintext(note))
+        if payment_note:
+            sources.append(str(payment_note))
+        for src in sources:
+            days, lead_from = parse_lead_info(src)
+            if days > 0:
+                return days, lead_from or "payment"
+        return 0, None
+
+    @api.onchange("note", "pmk_payment_note")
+    def _onchange_pmk_extract_lead(self):
+        for order in self:
+            if order.pmk_lead_days:
+                continue
+            days, lead_from = self._pmk_extract_lead_from_sources(
+                note=order.note, payment_note=order.pmk_payment_note
+            )
+            if days > 0:
+                order.pmk_lead_days = days
+                if lead_from:
+                    order.pmk_lead_from = lead_from
+
+    @api.onchange("pmk_payment_cond_id")
+    def _onchange_pmk_payment_cond_id(self):
+        for order in self:
+            if order.pmk_payment_cond_id:
+                order.pmk_payment_note = order.pmk_payment_cond_id.name
+
+    @api.onchange("pmk_delivery_cond_id")
+    def _onchange_pmk_delivery_cond_id(self):
+        for order in self:
+            if order.pmk_delivery_cond_id:
+                txt = (order.pmk_delivery_cond_id.name or "").strip()
+                if "самовывоз" in txt.lower():
+                    order.pmk_delivery = "pickup"
+                else:
+                    order.pmk_delivery = "delivery"
+
+    @api.depends("pmk_delivery", "pmk_delivery_address", "pmk_delivery_cond_id")
     def _compute_pmk_delivery_text(self):
         for order in self:
+            if order.pmk_delivery_cond_id:
+                base = (order.pmk_delivery_cond_id.name or "").strip()
+                addr = (order.pmk_delivery_address or "").strip()
+                order.pmk_delivery_text = ("%s (%s)" % (base, addr)) if (addr and addr.lower() not in base.lower()) else base
+                continue
             if order.pmk_delivery == "pickup":
                 order.pmk_delivery_text = "Самовывоз"
             elif order.pmk_delivery == "delivery":
@@ -437,6 +559,19 @@ class SaleOrder(models.Model):
                 order.pmk_approval_signal = False
 
     # ─── Запись: снимок только для чтения, согласование, отправка ───────
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if not vals.get("pmk_lead_days") and (vals.get("note") or vals.get("pmk_payment_note")):
+                days, lead_from = self._pmk_extract_lead_from_sources(
+                    note=vals.get("note"), payment_note=vals.get("pmk_payment_note")
+                )
+                if days > 0:
+                    vals["pmk_lead_days"] = days
+                    if "pmk_lead_from" not in vals and lead_from:
+                        vals["pmk_lead_from"] = lead_from
+        return super().create(vals_list)
+
     def write(self, vals):
         if not freeze_allowed(self.env) and SNAPSHOT_LOCKED_FIELDS & set(vals):
             for order in self:
@@ -474,6 +609,29 @@ class SaleOrder(models.Model):
             newly_sent._pmk_after_sent()
         if closing:
             closing._pmk_close_approval(vals["state"])
+        # Автоизвлечение срока из примечаний/условий, если pmk_lead_days ещё 0
+        if "pmk_lead_days" not in vals and ("note" in vals or "pmk_payment_note" in vals):
+            for order in self:
+                if order.pmk_is_revision or order.pmk_lead_days:
+                    continue
+                days, lead_from = self._pmk_extract_lead_from_sources(
+                    note=order.note, payment_note=order.pmk_payment_note
+                )
+                if days > 0:
+                    upd = {"pmk_lead_days": days}
+                    if lead_from and "pmk_lead_from" not in vals:
+                        upd["pmk_lead_from"] = lead_from
+                    super(SaleOrder, order.sudo().with_context(**{KEEP_APPROVAL: True})).write(upd)
+        # Если изменился срок изготовления — пересчитать крайнюю дату на незафиксированных задачах
+        if ("pmk_lead_days" in vals or "pmk_lead_from" in vals) and not self.env.context.get(SKIP):
+            for order in self.filtered(lambda o: not o.pmk_is_revision and o.pmk_lead_days > 0):
+                tasks = order._pmk_planner_rows().filtered(
+                    lambda r: r.active and not r.pmk_date_due_manual
+                )
+                for task in tasks:
+                    plan = task._pmk_plan_dates(order, row=task)
+                    if plan["due"] and (plan["start"], plan["due"]) != (task.pmk_date_start, task.pmk_date_due):
+                        task._pmk_write_plan(plan)
         return res
 
     def create_document_from_attachment(self, attachment_ids):
@@ -557,6 +715,8 @@ class SaleOrder(models.Model):
                 if order._pmk_planner_rows():
                     continue
             order._pmk_ensure_planner_row()
+        for order in self:
+            order._pmk_sync_tasks_after_payment()
 
     # ─── Строка планировщика ────────────────────────────────────────────
     def _pmk_planner_rows(self):
@@ -586,6 +746,31 @@ class SaleOrder(models.Model):
                 continue
             rows |= Task._pmk_create_order_row(deal=order.opportunity_id, order=order)
         return rows
+
+    def _pmk_sync_tasks_after_payment(self, paid_day=None):
+        """Проставить дату оплаты и пересчитать крайнюю дату на связанных задачах."""
+        today = fields.Date.context_today(self)
+        for order in self:
+            if order.pmk_is_revision:
+                continue
+            rows = order._pmk_planner_rows().filtered("active")
+            if not rows:
+                continue
+            paid_amount = float(getattr(order, "pmk_bank_paid", 0.0) or 0.0)
+            pay_status = getattr(order, "pmk_pay_status", "unpaid")
+            eff_day = paid_day or getattr(order, "pmk_ms_paid_on", False) or today
+            for row in rows:
+                upd = {}
+                if paid_amount > 0 and float(row.pmk_paid_amount or 0.0) < paid_amount:
+                    upd["pmk_paid_amount"] = paid_amount
+                if (paid_amount > 0 or pay_status in ("paid", "partial")) and not row.pmk_paid_date:
+                    upd["pmk_paid_date"] = eff_day
+                if upd:
+                    row.sudo().write(upd)
+                if not row.pmk_date_due_manual and order.pmk_lead_days > 0:
+                    plan = row._pmk_plan_dates(order, row=row)
+                    if plan["due"] and (plan["start"], plan["due"]) != (row.pmk_date_start, row.pmk_date_due):
+                        row._pmk_write_plan(plan)
 
     # ─── Кнопки ─────────────────────────────────────────────────────────
     def action_open_planner_row(self):
@@ -945,22 +1130,340 @@ class SaleOrder(models.Model):
         product.line_ids через spec._pmk_konstr_put(...) и возвращает True."""
         return False
 
+    pmk_mod_selected_count = fields.Integer(
+        "Выбрано для модификации", compute="_compute_pmk_mod_selected_count",
+    )
+
+    @api.depends("order_line.pmk_mod_selected")
+    def _compute_pmk_mod_selected_count(self):
+        for order in self:
+            order.pmk_mod_selected_count = len(
+                order.order_line.filtered(lambda l: l.pmk_mod_selected and not l.display_type and not l.is_downpayment)
+            )
+
+    def action_pmk_open_modification(self, line_ids=None):
+        """Открыть мастер модификации (покраска / гибка) для переданных или отмеченных позиций счёта."""
+        self.ensure_one()
+        if self.state in ("cancel", "sent") or self.locked or self.pmk_is_revision:
+            raise UserError(_("Редактирование модификаций недоступно в текущем статусе счёта."))
+        if line_ids:
+            ids = [int(x) for x in line_ids]
+            selected = self.order_line.filtered(
+                lambda l: l.id in ids and not l.display_type and not l.is_downpayment
+            )
+        else:
+            selected = self.order_line.filtered(
+                lambda l: l.pmk_mod_selected and not l.display_type and not l.is_downpayment
+            )
+        if not selected:
+            raise UserError(_("Отметьте квадратиками позиции в таблице, к которым нужно добавить покраску или гибку."))
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Модификация позиций"),
+            "res_model": "pmk.line.mod.wizard",
+            "view_mode": "form",
+            "views": [[False, "form"]],
+            "target": "new",
+            "context": {
+                "default_order_id": self.id,
+                "default_line_ids": [(6, 0, selected.ids)],
+            },
+        }
+
+    def pmk_apply_adj_pct(self, pct, line_ids=None):
+        """Применить скидку (−) или наценку (+) в % к выбранным строкам или ко всему счёту."""
+        self.ensure_one()
+        if self.state in ("cancel", "sent") or self.locked or self.pmk_is_revision:
+            raise UserError(_("Изменение скидки/наценки недоступно в текущем статусе счёта."))
+        pct_val = float(pct or 0.0)
+        if line_ids:
+            ids = [int(x) for x in line_ids]
+            target = self.order_line.filtered(
+                lambda l: l.id in ids and not l.display_type and not l.is_downpayment
+            )
+        else:
+            target = self.order_line.filtered(
+                lambda l: not l.display_type and not l.is_downpayment
+            )
+        for line in target:
+            base = line.pmk_adj_base_price if line.pmk_adj_base_price else (line.price_unit or 0.0)
+            if not base:
+                continue
+            line.with_context(pmk_adj_internal=True).write({
+                "pmk_adj_base_price": base,
+                "pmk_adj_pct": pct_val,
+                "price_unit": round(base * (1.0 + pct_val / 100.0), 2),
+            })
+        return {"ok": True, "count": len(target)}
+
     def action_pmk_doc_spec(self):
         """«Создать → Расчёт» в счёте: расчёт есть — открыть; нет — один
-        расчёт сделки из строк счёта. Строки с типовыми товарами «Зонт
-        вентиляционный» и «Доборный элемент» автоматически раскладываются в
-        свои категории расчёта (cat_vent / cat_dobor) с размерами, металлом,
-        цветом и ценой; остальные уходят в «Конструкции»."""
+        расчёт сделки из строк счёта."""
         self.ensure_one()
-        if self.pmk_spec_id:
-            return self.action_open_spec()
-        if self.state not in ("draft", "sent"):
-            raise UserError(_("Счёт уже в работе или отменён — расчёт к нему не заводится."))
+        self._pmk_ensure_spec_record()
+        return self.action_open_spec()
+
+    def pmk_ensure_spec(self):
+        """RPC для вкладки «Расчёт» внутри счёта: создаёт связанный расчёт
+        СМ-… из строк счёта (если его ещё нет) и возвращает его id и имя."""
+        self.ensure_one()
+        spec = self._pmk_ensure_spec_record()
+        return {"spec_id": spec.id, "spec_name": spec.name}
+
+    def _pmk_spec_item_lines(self):
+        """Несвязанные строки-изделия счёта (без услуг, заголовков и авансов)."""
+        self.ensure_one()
+        srv_categ = self.env.ref("pmk_orders.product_categ_services", raise_if_not_found=False)
+        extra_srv = self._pmk_extra_service_product()
+        lines = self.order_line.filtered(
+            lambda l: not l.display_type and not l.is_downpayment and not l.pmk_from_spec
+        )
+        item_lines = self.env["sale.order.line"]
+        for line in lines:
+            tmpl = line.product_template_id or line.product_id.product_tmpl_id
+            if not tmpl:
+                continue
+            if extra_srv and line.product_id == extra_srv:
+                continue
+            if (srv_categ and tmpl.categ_id == srv_categ) or tmpl.pmk_prod_type == "service":
+                continue
+            item_lines |= line
+        return item_lines
+
+    def _pmk_sync_or_ensure_spec_for_tab(self):
+        """Для вкладок «Расчёт», «Раскрой», «Металл» в карточке счёта:
+        если расчёта ещё нет, но в счёте уже есть изделия (в т.ч. счёт уже в
+        работе/оплачен) — автоматически заводим расчёт и раскладываем позиции.
+        Если расчёт уже есть — допереносим новые несвязанные позиции."""
+        self.ensure_one()
+        if self.pmk_is_revision:
+            return self.pmk_spec_id
+        if not self.pmk_spec_id:
+            if self.state in ("draft", "sent", "sale") and self._pmk_spec_item_lines():
+                return self._pmk_ensure_spec_record()
+            return self.env["pmk.metal.spec"]
+        if self.state in ("draft", "sent", "sale"):
+            self._pmk_push_unlinked_lines_to_spec(self.pmk_spec_id)
+        return self.pmk_spec_id
+
+    def pmk_sync_calc_tab(self):
+        """RPC для вкладки «Расчёт»: заводит расчёт (если есть изделия) или
+        допереносит новые несвязанные позиции счёта и возвращает дашборд расчёта."""
+        self.ensure_one()
+        spec = self._pmk_sync_or_ensure_spec_for_tab()
+        if not spec:
+            return False
+        return spec.pmk_invoice_calc_dashboard()
+
+    def pmk_sync_metal_tab(self):
+        """RPC для вкладки «Металл» внутри счёта: заводит/синхронизирует расчёт
+        и возвращает сводку «Металл к закупке» (листы / бухты / метры / штуки)."""
+        self.ensure_one()
+        spec = self._pmk_sync_or_ensure_spec_for_tab()
+        if not spec:
+            return False
+        return spec.pmk_metal_purchase_tab()
+
+    def pmk_sync_cutting_tab(self):
+        """RPC для вкладки «Раскрой» внутри счёта: заводит/синхронизирует расчёт
+        и возвращает 4 секции раскроя (1D прокат, 2D лист/пластины, доборка, вентзонты)."""
+        self.ensure_one()
+        spec = self._pmk_sync_or_ensure_spec_for_tab()
+        if not spec:
+            return False
+        return spec.pmk_cutting_tab()
+
+    def action_pmk_metal_purchase_request(self):
+        """Кнопка «Заявка на закупку» со вкладки «Металл» внутри счёта:
+        формирует единую «Заявку на металл» (purchase.order) строго 1-в-1
+        по выбранным форматам и позициям вкладки «Металл»."""
+        self.ensure_one()
+        if not self.pmk_spec_id:
+            raise UserError(_("Сначала начните расчёт по счёту."))
+        return self.pmk_spec_id.pmk_create_purchase_from_metal_tab(order=self)
+
+    def _pmk_push_unlinked_lines_to_spec(self, spec):
+        """Перенести в существующий расчёт строки-изделия счёта, добавленные
+        после создания расчёта (not pmk_from_spec), с авторазбором спецификаций
+        металла (вентзонты, доборка, закладные МН, болты, колодцы и др.)."""
+        self.ensure_one()
+        if not spec:
+            return 0
+        srv_categ = self.env.ref("pmk_orders.product_categ_services", raise_if_not_found=False)
+        extra_srv = self._pmk_extra_service_product()
+        lines = self.order_line.filtered(
+            lambda l: not l.display_type and not l.is_downpayment and not l.pmk_from_spec
+        )
+        # Услуги (доставка, монтаж и т.п.) в расчёт металла не переносим
+        item_lines = self.env["sale.order.line"]
+        for line in lines:
+            tmpl = line.product_template_id or line.product_id.product_tmpl_id
+            if not tmpl:
+                continue
+            if extra_srv and line.product_id == extra_srv:
+                continue
+            if (srv_categ and tmpl.categ_id == srv_categ) or tmpl.pmk_prod_type == "service":
+                continue
+            item_lines |= line
+        if not item_lines:
+            return 0
 
         from .vent_invoice_wizard import _parse_vent_text
         from .dobor_invoice_wizard import _parse_dobor_text
 
-        lines = self.order_line.filtered(lambda l: not l.display_type and not l.pmk_from_spec)
+        vent_tmpl = self.env.ref("pmk_orders.product_vent_typical", raise_if_not_found=False)
+        dobor_tmpl = self.env.ref("pmk_orders.product_dobor_typical", raise_if_not_found=False)
+        Spec = self.env["pmk.metal.spec"]
+        has_vent_cat = "cat_vent" in Spec._fields
+        has_dobor_cat = "cat_dobor" in Spec._fields
+
+        vent_lines = self.env["sale.order.line"]
+        dobor_lines = self.env["sale.order.line"]
+        metal_lines = self.env["sale.order.line"]
+        for line in item_lines:
+            tmpl = line.product_template_id or line.product_id.product_tmpl_id
+            if has_vent_cat and vent_tmpl and tmpl == vent_tmpl:
+                vent_lines |= line
+            elif has_dobor_cat and (
+                (dobor_tmpl and tmpl == dobor_tmpl)
+                or line.pmk_dobor_snapshot_json
+                or (tmpl and getattr(tmpl, "pmk_prod_type", False) == "dobor")
+            ):
+                dobor_lines |= line
+            else:
+                metal_lines |= line
+
+        spec_sudo = spec.sudo().with_context(pmk_orders_spec_writing=True)
+        cat_vals = {}
+        if metal_lines and "cat_metal" in Spec._fields and not spec_sudo.cat_metal:
+            cat_vals["cat_metal"] = True
+        if vent_lines and has_vent_cat and not spec_sudo.cat_vent:
+            cat_vals["cat_vent"] = True
+        if dobor_lines and has_dobor_cat and not spec_sudo.cat_dobor:
+            cat_vals["cat_dobor"] = True
+        if cat_vals:
+            spec_sudo.write(cat_vals)
+
+        # 1. Конструкции / закладные / болты / колодцы / арматурные каркасы
+        for line in metal_lines.sudo():
+            prod = self.env["pmk.metal.spec.product"].sudo().with_context(
+                pmk_orders_spec_writing=True
+            ).create({
+                "spec_id": spec.id,
+                "name": line.name or _("Изделие"),
+                "qty": max(1, int(round(line.product_uom_qty or 1))),
+                "price_customer_unit": line.price_unit,
+            })
+            self._pmk_fill_spec_product_details(spec, line, prod)
+            line.with_context(**{SYNC: True, SKIP: True}).write({
+                "pmk_from_spec": True,
+                "pmk_spec_product_id": prod.id,
+            })
+
+        # 2. Вентзонты
+        if vent_lines and spec_sudo.vent_order_ids:
+            vent_order = spec_sudo.vent_order_ids[:1]
+            existing_ids = set(vent_order.line_ids.ids)
+            hood_model = self.env["pmk.vent.hood"].sudo()
+            hood_defaults = hood_model.default_get(["coating_id", "sheet_id"])
+            fallback_coating = (
+                hood_defaults.get("coating_id")
+                or self.env["pmk.dobor.coating"].sudo().search([], limit=1).id
+                or False
+            )
+            fallback_sheet = hood_defaults.get("sheet_id") or False
+            hood_cmds = []
+            for line in vent_lines:
+                parsed, _err = _parse_vent_text(self.env, line.name)
+                vals = {
+                    "width": parsed.get("width") or 0,
+                    "length": parsed.get("length") or 0,
+                    "qty": max(1, int(round(line.product_uom_qty or 1))),
+                    "price_unit": line.price_unit,
+                }
+                if parsed.get("sves"):
+                    vals["sves"] = parsed["sves"]
+                sheet_id = parsed.get("sheet_id") or fallback_sheet
+                if sheet_id:
+                    vals["sheet_id"] = sheet_id
+                coating_id = parsed.get("coating_id") or fallback_coating
+                if coating_id:
+                    vals["coating_id"] = coating_id
+                hood_cmds.append(Command.create(vals))
+            vent_order.with_context(pmk_orders_spec_writing=True).write({"line_ids": hood_cmds})
+            new_hoods = vent_order.line_ids.filtered(lambda h: h.id not in existing_ids).sorted("id")
+            for line, hood in zip(vent_lines.sudo(), new_hoods):
+                line.with_context(**{SYNC: True, SKIP: True}).write({
+                    "pmk_from_spec": True,
+                    "pmk_vent_line_id": hood.id,
+                })
+
+        # 3. Доборные элементы
+        if dobor_lines and spec_sudo.dobor_order_ids:
+            import json as _json
+            import re as _re
+            dobor_order = spec_sudo.dobor_order_ids[:1]
+            existing_ids = set(dobor_order.line_ids.ids)
+            dobor_cmds = []
+            for line in dobor_lines:
+                parsed, _err = _parse_dobor_text(self.env, line.name)
+                vals = {
+                    "title": (parsed.get("title") or line.name or _("Доборный элемент"))[:250],
+                    "plank_length": float(parsed.get("plank_length") or 2500.0),
+                    "qty": max(1, int(round(line.product_uom_qty or 1))),
+                    "price_unit": line.price_unit,
+                }
+                if parsed.get("sheet_id"):
+                    vals["sheet_id"] = parsed["sheet_id"]
+                if parsed.get("coating_id"):
+                    vals["coating_id"] = parsed["coating_id"]
+                if line.pmk_dobor_snapshot_json:
+                    vals["profile_snapshot_json"] = line.pmk_dobor_snapshot_json
+                else:
+                    dev_expr = parsed.get("dev_expr") or ""
+                    if dev_expr:
+                        segs = []
+                        for part in _re.split(r"\+", str(dev_expr)):
+                            part = part.strip().replace(",", ".")
+                            try:
+                                val = float(part)
+                            except ValueError:
+                                val = 0.0
+                            if val > 0:
+                                segs.append({"len": val, "dir": (len(segs) % 2) * 90})
+                        if segs:
+                            vals["profile_snapshot_json"] = _json.dumps({
+                                "start": {"x": 180, "y": 300},
+                                "segs": segs,
+                            })
+                dobor_cmds.append(Command.create(vals))
+            dobor_order.with_context(pmk_orders_spec_writing=True).write({"line_ids": dobor_cmds})
+            new_dlines = dobor_order.line_ids.filtered(lambda d: d.id not in existing_ids).sorted("id")
+            for line, dline in zip(dobor_lines.sudo(), new_dlines):
+                line.with_context(**{SYNC: True, SKIP: True}).write({
+                    "pmk_from_spec": True,
+                    "pmk_dobor_line_id": dline.id,
+                })
+
+        return len(item_lines)
+
+    def _pmk_ensure_spec_record(self):
+        """Вернуть связанный расчёт или создать новый из строк счёта.
+        Строки с типовыми товарами «Зонт вентиляционный» и «Доборный элемент»
+        автоматически раскладываются в свои категории расчёта (cat_vent / cat_dobor)
+        с размерами, металлом, цветом и ценой; остальные уходят в «Конструкции»."""
+        self.ensure_one()
+        if self.pmk_spec_id:
+            return self.pmk_spec_id
+        if self.pmk_is_revision:
+            raise UserError(_("Это прежняя редакция счёта — расчёт ведётся в действующей версии."))
+        if self.state == "cancel":
+            raise UserError(_("Счёт отменён — расчёт к нему не заводится."))
+
+        from .vent_invoice_wizard import _parse_vent_text
+        from .dobor_invoice_wizard import _parse_dobor_text
+
+        lines = self._pmk_spec_item_lines()
         vent_tmpl = self.env.ref("pmk_orders.product_vent_typical", raise_if_not_found=False)
         dobor_tmpl = self.env.ref("pmk_orders.product_dobor_typical", raise_if_not_found=False)
         Spec = self.env["pmk.metal.spec"]
@@ -974,7 +1477,11 @@ class SaleOrder(models.Model):
             tmpl = line.product_template_id or line.product_id.product_tmpl_id
             if has_vent_cat and vent_tmpl and tmpl == vent_tmpl:
                 vent_lines |= line
-            elif has_dobor_cat and dobor_tmpl and tmpl == dobor_tmpl:
+            elif has_dobor_cat and (
+                (dobor_tmpl and tmpl == dobor_tmpl)
+                or line.pmk_dobor_snapshot_json
+                or (tmpl and getattr(tmpl, "pmk_prod_type", False) == "dobor")
+            ):
                 dobor_lines |= line
             else:
                 metal_lines |= line
@@ -1032,6 +1539,8 @@ class SaleOrder(models.Model):
 
         # Раскладываем доборные элементы сразу в категорию «Доборные элементы»
         if dobor_lines and spec.dobor_order_ids:
+            import json as _json
+            import re as _re
             dobor_order = spec.dobor_order_ids[:1]
             dobor_cmds = []
             for line in dobor_lines:
@@ -1046,6 +1555,25 @@ class SaleOrder(models.Model):
                     vals["sheet_id"] = parsed["sheet_id"]
                 if parsed.get("coating_id"):
                     vals["coating_id"] = parsed["coating_id"]
+                if line.pmk_dobor_snapshot_json:
+                    vals["profile_snapshot_json"] = line.pmk_dobor_snapshot_json
+                else:
+                    dev_expr = parsed.get("dev_expr") or ""
+                    if dev_expr:
+                        segs = []
+                        for part in _re.split(r"\+", str(dev_expr)):
+                            part = part.strip().replace(",", ".")
+                            try:
+                                val = float(part)
+                            except ValueError:
+                                val = 0.0
+                            if val > 0:
+                                segs.append({"len": val, "dir": (len(segs) % 2) * 90})
+                        if segs:
+                            vals["profile_snapshot_json"] = _json.dumps({
+                                "start": {"x": 180, "y": 300},
+                                "segs": segs,
+                            })
                 dobor_cmds.append(Command.create(vals))
             dobor_order.write({"line_ids": dobor_cmds})
             for line, dline in zip(dobor_lines.sudo(), dobor_order.line_ids.sorted("id")):
@@ -1067,7 +1595,7 @@ class SaleOrder(models.Model):
                  spec=spec.name, invoice=self.display_name, summary=summary)
         self._pmk_note(text)
         spec.message_post(body=text, subtype_xmlid="mail.mt_note")
-        return self.action_open_spec()
+        return spec
 
     def action_pmk_doc_task(self):
         self.ensure_one()
@@ -1257,11 +1785,14 @@ class SaleOrder(models.Model):
             for line in spec.vent_order_ids.line_ids:
                 hood_sz = line.hood_size or ""
                 shaft_sz = line.shaft_size or ("%d × %d" % (line.length or 0, line.width or 0))
+                thick_part = ""
+                if line.sheet_id and line.sheet_id.thickness_mm:
+                    thick_part = ", %s мм" % (("%g" % line.sheet_id.thickness_mm).replace(".", ","))
                 items.append({
                     "key": ("v", line.id),
-                    "name": "Вентзонт %s мм (шахта %s мм), %s" % (
-                        hood_sz, shaft_sz, line.coating_id.name or "без покрытия"),
-                    "qty": line.qty, "price": line.price_unit or 0.0, "sequence": 2000 + line.sequence,
+                    "name": "Вентзонт %s мм (шахта %s мм)%s, %s" % (
+                        hood_sz, shaft_sz, thick_part, line.coating_id.name or "без покрытия"),
+                    "qty": line.qty, "price": round(line.price_unit or 0.0), "sequence": 2000 + line.sequence,
                     "link": {"pmk_vent_line_id": line.id}})
         return items
 
@@ -1332,6 +1863,13 @@ class SaleOrder(models.Model):
         «Пластина» обратно на служебное «Изготовление металлоконструкций»)."""
         xml_id = None
         if kind == "d":
+            if "pmk.dobor.template" in self.env and name:
+                low_name = (name or "").strip().lower()
+                for dt in self.env["pmk.dobor.template"].sudo().search([("active", "=", True), ("product_tmpl_id", "!=", False)]):
+                    dt_low = (dt.name or "").strip().lower()
+                    if dt_low and (low_name == dt_low or low_name.startswith(dt_low + " ") or low_name.startswith(dt_low + "(")):
+                        if dt.product_tmpl_id.product_variant_id:
+                            return dt.product_tmpl_id.product_variant_id.id
             xml_id = "pmk_orders.product_dobor_typical"
         elif kind == "v":
             xml_id = "pmk_orders.product_vent_typical"
@@ -1428,13 +1966,15 @@ class SaleOrder(models.Model):
                 vals["name"] = item["name"]
             if float_compare(line.product_uom_qty, item["qty"], precision_digits=3):
                 vals["product_uom_qty"] = item["qty"]
-            if (currency.compare_amounts(line.price_unit, item["price"])
+            # Не затираем цену, заданную менеджером в счёте, нулём из расчёта, если в расчёте цена клиенту 0
+            eff_price = item["price"] if item["price"] > 0 else (line.price_unit or 0.0)
+            if (currency.compare_amounts(line.price_unit, eff_price)
                     or "product_uom_qty" in vals or line.technical_price_unit):
                 # Цена пишется вместе с количеством: записанное поле ядро в
                 # том же проходе не пересчитывает; technical = 0 — цена
                 # остаётся «ручной» и дальше (и у строк, заведённых до
                 # исправления, где technical = price).
-                vals["price_unit"] = item["price"]
+                vals["price_unit"] = eff_price
                 vals["technical_price_unit"] = 0.0
             if line.sequence != item["sequence"]:
                 vals["sequence"] = item["sequence"]
@@ -1485,16 +2025,6 @@ class SaleOrder(models.Model):
             "origin": deal.display_name,
             "company_id": (deal.company_id or self.env.company).id,
             "pricelist_id": False,
-            # Строка не из расчёта (pmk_from_spec False): синхронизация с
-            # расчётом её не тронет, если расчёт появится позже.
-            "order_line": [Command.create({
-                "product_id": self._pmk_service_product().id,
-                "name": _("Изделие"),
-                "product_uom_qty": 1.0,
-                "product_uom_id": self.env.ref("uom.product_uom_unit").id,
-                "price_unit": 0.0,
-                "technical_price_unit": 0.0,
-            })],
         }
         if deal.user_id:
             vals["user_id"] = deal.user_id.id
@@ -1687,6 +2217,27 @@ class SaleOrder(models.Model):
             "target": "current",
             "context": {"create": False},
         }
+
+    @api.model
+    def pmk_list_status_counts(self):
+        """Быстрые счётчики статусов для пилюль-фильтров в списке счетов."""
+        rows = self._read_group(
+            [("pmk_is_revision", "=", False)],
+            ["pmk_status"],
+            ["__count"],
+        )
+        counts = {"all": 0, "pmk_draft": 0, "pmk_issued": 0, "pmk_in_work": 0, "pmk_cancelled": 0}
+        for status, cnt in rows:
+            counts["all"] += cnt
+            if status == "draft":
+                counts["pmk_draft"] += cnt
+            elif status == "sent":
+                counts["pmk_issued"] += cnt
+            elif status == "sale":
+                counts["pmk_in_work"] += cnt
+            elif status == "cancel":
+                counts["pmk_cancelled"] += cnt
+        return counts
 
 
 def _plural_days(n):

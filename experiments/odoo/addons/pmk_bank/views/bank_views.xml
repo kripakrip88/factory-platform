@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- «Настройки → Банк: счета / Банк: поступления» — только администраторы,
-         рядом с «Нашими организациями». Меню сотрудников не меняется. -->
+    <!-- ═══ Банковские счета (для администраторов) ═══ -->
     <record id="view_pmk_bank_account_list" model="ir.ui.view">
         <field name="name">pmk.bank.account.list</field>
         <field name="model">pmk.bank.account</field>
@@ -20,67 +19,248 @@
         <field name="name">pmk.bank.account.form</field>
         <field name="model">pmk.bank.account</field>
         <field name="arch" type="xml">
-            <form>
+            <form class="o_pmk_header_up o_pmk_head_a o_pmk_inline_head">
                 <header>
                     <button name="action_sync" type="object" string="Забрать сейчас"
-                            class="btn-secondary"/>
+                            class="btn-secondary o_pmk_keep"/>
                 </header>
                 <sheet>
-                    <group>
+                    <div class="pmk-doc-top">
+                        <div class="oe_title pmk-inv-title">
+                            <h1>
+                                <span>Банковский счёт </span>
+                                <field name="number" class="d-inline-block"/>
+                            </h1>
+                        </div>
                         <group>
-                            <field name="org_id"/>
-                            <field name="bank"/>
-                            <field name="number"/>
-                            <field name="active"/>
+                            <group>
+                                <field name="org_id"/>
+                                <field name="bank"/>
+                                <field name="active"/>
+                            </group>
+                            <group>
+                                <field name="bank_ref"/>
+                                <field name="last_sync"/>
+                                <field name="last_error"/>
+                            </group>
                         </group>
-                        <group>
-                            <field name="bank_ref"/>
-                            <field name="last_sync"/>
-                            <field name="last_error"/>
-                        </group>
-                    </group>
+                    </div>
                     <field name="payment_ids" readonly="1">
                         <list>
-                            <field name="executed"/>
+                            <field name="executed" widget="date"/>
                             <field name="amount"/>
                             <field name="payer_name"/>
                             <field name="sale_order_id"/>
-                            <field name="state"/>
+                            <field name="pmk_match_state" widget="badge"
+                                   decoration-warning="pmk_match_state == 'unmatched'"
+                                   decoration-success="pmk_match_state == 'applied'"
+                                   decoration-muted="pmk_match_state in ('ignored', 'internal')"/>
                         </list>
                     </field>
                 </sheet>
             </form>
         </field>
     </record>
+
+    <!-- ═══ Поступления из банка (Финансы → Поступления из банка) ═══ -->
+    <record id="view_pmk_bank_payment_search" model="ir.ui.view">
+        <field name="name">pmk.bank.payment.search</field>
+        <field name="model">pmk.bank.payment</field>
+        <field name="arch" type="xml">
+            <search string="Поступления из банка">
+                <field name="payer_name"/>
+                <field name="payer_inn"/>
+                <field name="partner_id"/>
+                <field name="sale_order_id"/>
+                <field name="purpose"/>
+                <filter name="unmatched" string="Нераспознанные"
+                        domain="[('pmk_match_state', '=', 'unmatched')]"/>
+                <filter name="applied" string="Привязанные"
+                        domain="[('pmk_match_state', '=', 'applied')]"/>
+                <filter name="ignored" string="Не заказ"
+                        domain="[('pmk_match_state', '=', 'ignored')]"/>
+                <filter name="internal" string="Свои переводы"
+                        domain="[('pmk_match_state', '=', 'internal')]"/>
+                <separator/>
+                <group>
+                    <filter name="group_org" string="Организация" context="{'group_by': 'org_id'}"/>
+                    <filter name="group_state" string="Разнесение" context="{'group_by': 'pmk_match_state'}"/>
+                    <filter name="group_month" string="Месяц" context="{'group_by': 'executed:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
     <record id="view_pmk_bank_payment_list" model="ir.ui.view">
         <field name="name">pmk.bank.payment.list</field>
         <field name="model">pmk.bank.payment</field>
         <field name="arch" type="xml">
-            <list create="0" edit="0">
-                <field name="executed"/>
-                <field name="org_id"/>
-                <field name="amount" sum="Итого"/>
-                <field name="payer_name"/>
-                <field name="payer_inn" optional="hide"/>
-                <field name="partner_id"/>
-                <field name="sale_order_id"/>
-                <field name="purpose" optional="show"/>
-                <field name="state"/>
+            <list create="0" delete="0" default_order="executed desc, id desc"
+                  decoration-muted="pmk_match_state in ('ignored', 'internal')">
+                <field name="executed" string="Дата" widget="date" width="100px"/>
+                <field name="org_id" string="Организация" optional="show"/>
+                <field name="amount" string="Сумма, ₽" sum="Итого" width="120px"/>
+                <field name="payer_name" string="Плательщик"/>
+                <field name="payer_inn" string="ИНН" optional="hide"/>
+                <field name="partner_id" string="Контрагент" optional="show"/>
+                <field name="sale_order_id" string="Счёт покупателю" optional="show"/>
+                <field name="purpose" string="Назначение" optional="show"/>
+                <field name="pmk_match_state" string="Статус" widget="badge" width="130px"
+                       decoration-warning="pmk_match_state == 'unmatched'"
+                       decoration-success="pmk_match_state == 'applied'"
+                       decoration-muted="pmk_match_state in ('ignored', 'internal')"/>
+                <field name="note" string="Заметка" optional="hide"/>
             </list>
         </field>
     </record>
+
+    <record id="view_pmk_bank_payment_form" model="ir.ui.view">
+        <field name="name">pmk.bank.payment.form</field>
+        <field name="model">pmk.bank.payment</field>
+        <field name="arch" type="xml">
+            <form create="0" delete="0" class="o_pmk_header_up o_pmk_head_a o_pmk_inline_head">
+                <header>
+                    <button name="action_pmk_apply" type="object" string="Привязать к счёту"
+                            class="btn-secondary o_pmk_keep"
+                            invisible="pmk_match_state != 'unmatched'"/>
+                    <button name="action_pmk_ignore" type="object" string="Не заказ"
+                            class="btn-secondary o_pmk_keep"
+                            invisible="pmk_match_state != 'unmatched'"/>
+                    <button name="action_pmk_unignore" type="object" string="Вернуть в нераспознанные"
+                            class="btn-secondary o_pmk_keep"
+                            invisible="pmk_match_state != 'ignored'"/>
+                    <field name="pmk_match_state" widget="statusbar"
+                           statusbar_visible="unmatched,applied"/>
+                </header>
+                <sheet>
+                    <div class="pmk-doc-top">
+                        <div class="oe_title pmk-inv-title">
+                            <h1>
+                                <span>Поступление № </span>
+                                <field name="doc_number" readonly="1" class="d-inline-block"/>
+                                <span> от </span>
+                                <field name="executed" readonly="1" widget="date" class="d-inline-block"/>
+                            </h1>
+                        </div>
+                        <group>
+                            <group string="Платёж из банка">
+                                <field name="org_id" readonly="1"/>
+                                <field name="account_id" readonly="1"/>
+                                <field name="amount" string="Сумма, ₽" readonly="1"/>
+                                <field name="payer_name" readonly="1"/>
+                                <field name="payer_inn" readonly="1"/>
+                            </group>
+                            <group string="Привязка к счёту">
+                                <field name="partner_id" readonly="pmk_applied"
+                                       options="{'no_create': True}"/>
+                                <field name="sale_order_id" readonly="pmk_applied"
+                                       domain="[('state', '!=', 'cancel'), ('pmk_is_revision', '=', False)]"
+                                       options="{'no_create': True}"/>
+                                <field name="sale_order_ids" widget="many2many_tags" readonly="pmk_applied"
+                                       domain="[('state', '!=', 'cancel'), ('pmk_is_revision', '=', False)]"
+                                       options="{'no_create': True}"/>
+                                <field name="note" readonly="pmk_applied"/>
+                                <field name="pmk_applied" invisible="1"/>
+                                <field name="pmk_ignored" invisible="1"/>
+                            </group>
+                        </group>
+                        <group string="Назначение платежа">
+                            <field name="purpose" nolabel="1" readonly="1" colspan="2"/>
+                        </group>
+                    </div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- ═══ Дебиторка / Постоплата (Финансы → Дебиторка / Постоплата) ═══ -->
+    <record id="view_pmk_finance_debt_list" model="ir.ui.view">
+        <field name="name">sale.order.list.pmk.finance.debt</field>
+        <field name="model">sale.order</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <list string="Дебиторка и постоплата" create="0" delete="0" default_order="date_order desc, id desc">
+                <field name="currency_id" column_invisible="1"/>
+                <field name="name" string="Счёт" width="140px"/>
+                <field name="date_order" string="Дата" widget="date" width="100px"/>
+                <field name="pmk_org_id" string="Организация" optional="show"/>
+                <field name="partner_id" string="Контрагент"/>
+                <field name="user_id" string="Менеджер" optional="show"/>
+                <field name="amount_total" string="Сумма счёта" sum="Итого" widget="monetary"/>
+                <field name="pmk_bank_paid" string="Оплачено" sum="Итого" widget="monetary"/>
+                <field name="pmk_debt" string="Остаток" sum="Итого" widget="monetary"/>
+                <field name="pmk_pay_status" string="Оплата" widget="badge" width="125px"
+                       decoration-warning="pmk_pay_status == 'postpay'"
+                       decoration-info="pmk_pay_status == 'partial'"
+                       decoration-danger="pmk_pay_status == 'unpaid'"
+                       decoration-success="pmk_pay_status == 'paid'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_pmk_finance_debt_search" model="ir.ui.view">
+        <field name="name">sale.order.search.pmk.finance.debt</field>
+        <field name="model">sale.order</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <search string="Дебиторка и постоплата">
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="pmk_org_id"/>
+                <filter name="has_debt" string="Есть остаток к оплате"
+                        domain="[('pmk_debt', '>', 1)]"/>
+                <filter name="postpay" string="Постоплата"
+                        domain="[('pmk_postpay', '=', True)]"/>
+                <filter name="partial" string="Частичная оплата"
+                        domain="[('pmk_pay_status', '=', 'partial')]"/>
+                <separator/>
+                <group>
+                    <filter name="group_org" string="Организация" context="{'group_by': 'pmk_org_id'}"/>
+                    <filter name="group_partner" string="Контрагент" context="{'group_by': 'partner_id'}"/>
+                    <filter name="group_pay_status" string="Статус оплаты" context="{'group_by': 'pmk_pay_status'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- ═══ Actions ═══ -->
+    <record id="action_pmk_bank_payment" model="ir.actions.act_window">
+        <field name="name">Поступления из банка</field>
+        <field name="res_model">pmk.bank.payment</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_pmk_bank_payment_search"/>
+        <field name="context">{'search_default_unmatched': 1}</field>
+    </record>
+
+    <record id="action_pmk_finance_debt" model="ir.actions.act_window">
+        <field name="name">Дебиторка / Постоплата</field>
+        <field name="res_model">sale.order</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_pmk_finance_debt_list"/>
+        <field name="search_view_id" ref="view_pmk_finance_debt_search"/>
+        <field name="domain">[('state', '=', 'sale'), ('pmk_is_revision', '=', False)]</field>
+        <field name="context">{'search_default_has_debt': 1}</field>
+    </record>
+
     <record id="action_pmk_bank_account" model="ir.actions.act_window">
-        <field name="name">Банк: счета</field>
+        <field name="name">Банковские счета</field>
         <field name="res_model">pmk.bank.account</field>
         <field name="view_mode">list,form</field>
     </record>
-    <record id="action_pmk_bank_payment" model="ir.actions.act_window">
-        <field name="name">Банк: поступления</field>
-        <field name="res_model">pmk.bank.payment</field>
-        <field name="view_mode">list</field>
-    </record>
-    <menuitem id="menu_pmk_bank_account" name="Банк: счета" parent="base.menu_administration"
-              action="action_pmk_bank_account" sequence="2" groups="base.group_system"/>
-    <menuitem id="menu_pmk_bank_payment" name="Банк: поступления" parent="base.menu_administration"
-              action="action_pmk_bank_payment" sequence="3" groups="base.group_system"/>
+
+    <!-- ═══ Верхнее меню «Финансы» ═══ -->
+    <menuitem id="menu_pmk_finance_root" name="Финансы"
+              sequence="25" groups="base.group_user"/>
+
+    <menuitem id="menu_pmk_finance_payments" name="Поступления из банка"
+              parent="menu_pmk_finance_root" action="action_pmk_bank_payment"
+              sequence="10" groups="base.group_user"/>
+
+    <menuitem id="menu_pmk_finance_debt" name="Дебиторка / Постоплата"
+              parent="menu_pmk_finance_root" action="action_pmk_finance_debt"
+              sequence="20" groups="base.group_user"/>
+
+    <menuitem id="menu_pmk_finance_accounts" name="Банковские счета"
+              parent="menu_pmk_finance_root" action="action_pmk_bank_account"
+              sequence="30" groups="base.group_system"/>
 </odoo>

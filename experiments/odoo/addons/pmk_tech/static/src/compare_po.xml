@@ -1,0 +1,818 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <t t-name="pmk_tech.PmkPoCompareWidget">
+    <div class="pmk-cmp">
+      <t t-if="state.loading">
+        <div class="pmk-cmp__empty">Загрузка таблицы сравнения…</div>
+      </t>
+      <t t-else="">
+        <!-- Верхняя панель управления: 1 чистая строка, сгруппированные плашки -->
+        <div class="pmk-cmp__toolbar pmk-cmp__toolbar--clean">
+          <div class="pmk-cmp__controls">
+            <select class="pmk-cmp__sel pmk-cmp__sel--add" t-on-change="onQuickAddSupplier">
+              <option value="">+ Поставщик…</option>
+              <t t-foreach="state.data.suppliers" t-as="s" t-key="s.id">
+                <option t-att-value="s.id">
+                  <t t-esc="s.name"/><t t-if="s.rating"> (<t t-esc="s.rating_label"/>)</t>
+                </option>
+              </t>
+            </select>
+
+            <div class="pmk-cmp__btn-group">
+              <button type="button" class="pmk-cmp__btn" t-on-click="onTriggerFileUpload" t-att-disabled="state.busy"
+                      title="Загрузить PDF, Excel или фото счёта — AI распознает и подставит цены">
+                ✨ Загрузить счёт (AI)
+              </button>
+              <t t-if="state.data.recent_invoices.length">
+                <select class="pmk-cmp__sel pmk-cmp__sel--grp" t-model="state.attachInvoiceId" t-on-change="onAttachInvoice"
+                        title="Привязать уже распознанный AI счёт из Почты или Telegram («Счета поставщиков»)">
+                  <option value="">📎 Из почты / ТГ…</option>
+                  <t t-foreach="state.data.recent_invoices" t-as="inv" t-key="inv.id">
+                    <option t-att-value="inv.id" t-esc="inv.label"/>
+                  </t>
+                </select>
+              </t>
+            </div>
+
+            <input type="file" class="d-none" t-att-id="'pmk-compare-file-input-' + poId"
+                   accept=".pdf,.xlsx,.xls,.jpg,.jpeg,.png,.webp"
+                   t-on-change="onFileSelected"/>
+          </div>
+
+          <div class="pmk-cmp__controls">
+            <div class="pmk-dispatch__seg">
+              <button type="button"
+                      t-att-class="'pmk-dispatch__seg-btn' + (state.viewMode === 'blocks' ? ' is-on' : '')"
+                      t-on-click="() => this.setViewMode('blocks')">
+                По категориям
+              </button>
+              <button type="button"
+                      t-att-class="'pmk-dispatch__seg-btn' + (state.viewMode === 'flat' ? ' is-on' : '')"
+                      t-on-click="() => this.setViewMode('flat')">
+                Сводная
+              </button>
+            </div>
+            <button type="button" class="pmk-cmp__btn pmk-cmp__btn--calm"
+                    t-on-click="onAutoBest"
+                    t-att-disabled="state.busy or !state.data.quotes.length"
+                    title="Автоматически выбрать минимальную цену по каждой строке">
+              ★ Лучшие цены
+            </button>
+          </div>
+        </div>
+
+        <!-- Матрица сравнения -->
+        <t t-if="!state.data.quotes.length">
+          <div class="pmk-cmp__empty">
+            <div style="font-weight:600;margin-bottom:4px;">Поставщики для сравнения ещё не добавлены</div>
+            <div style="color:#6b7280;font-size:12.5px;">
+              Выберите поставщика сверху и нажмите <strong>«+ Добавить колонку»</strong> (цены из прайса подтянутся автоматически, остальные можно вписать вручную кликом по ячейке) или <strong>«✨ Загрузить счёт (AI)»</strong>.
+            </div>
+          </div>
+        </t>
+        <t t-else="">
+          <!-- НОВЫЙ ВИД: Компактные блоки по категориям (в каждом — только свои поставщики) -->
+          <t t-if="state.viewMode === 'blocks'">
+            <div class="pmk-cmp__blocks">
+              <t t-foreach="groupedBlocks" t-as="blk" t-key="blk.cat">
+                <div class="pmk-cmp__block">
+                  <div class="pmk-cmp__block-head">
+                    <span class="pmk-cmp__block-title" t-esc="blk.cat"/>
+                    <span class="pmk-cmp__cat-cnt"><t t-esc="blk.lines.length"/> поз.</span>
+                  </div>
+                  <div class="pmk-cmp__table-wrap">
+                    <table class="pmk-cmp__table pmk-cmp__table--fixed">
+                      <colgroup>
+                        <col class="pmk-cmp__col-mat"/>
+                        <col class="pmk-cmp__col-qty"/>
+                        <t t-foreach="blk.quotes" t-as="q" t-key="q.id">
+                          <col class="pmk-cmp__col-sup"/>
+                        </t>
+                        <col class="pmk-cmp__col-fill"/>
+                      </colgroup>
+                      <thead>
+                        <tr>
+                          <th>Материал и формат</th>
+                          <th style="text-align:right;">Кол-во</th>
+                          <t t-foreach="blk.quotes" t-as="q" t-key="q.id">
+                            <th class="pmk-cmp__sup-th pmk-cmp__sup-th--clean">
+                              <div class="pmk-cmp__sup-head">
+                                <span class="pmk-cmp__sup-name" t-att-title="q.partner_name" t-esc="shortSup(q.partner_name)"/>
+                                <button type="button" class="pmk-cmp__del-hover"
+                                        t-on-click="(ev) => this.onRemoveQuote(q.id, ev)"
+                                        title="Убрать поставщика из сравнения">✕</button>
+                              </div>
+                              <div class="pmk-cmp__sup-meta">
+                                <button type="button" class="pmk-cmp__meta-link"
+                                        t-on-click="(ev) => this.openRatingModal(q, ev)"
+                                        title="Рейтинг поставщика (5 критериев: склад, близость, погрузка, отсрочка, лояльность)">
+                                  <t t-esc="q.crit.rating_label"/>
+                                </button>
+                                <span class="pmk-cmp__meta-dot">·</span>
+                                <button type="button" class="pmk-cmp__meta-link pmk-cmp__meta-neg"
+                                        t-on-click="(ev) => this.openNegotiateModal(q, ev)"
+                                        title="Отправить конкурентное предложение и попросить скидку">
+                                  Отторговать
+                                </button>
+                              </div>
+                              <t t-if="q.state === 'parsing'">
+                                <div class="pmk-cmp__sup-doc pmk-cmp__sup-doc--wait">⏳ Распознаётся…</div>
+                              </t>
+                              <t t-elif="q.state === 'error'">
+                                <div class="pmk-cmp__sup-doc pmk-cmp__sup-doc--err" t-att-title="q.error_text">⚠ Ошибка счёта</div>
+                              </t>
+                              <t t-elif="q.file_name or q.invoice_number">
+                                <div class="pmk-cmp__sup-doc">
+                                  <button type="button" class="pmk-cmp__doc-link"
+                                          t-att-title="(q.file_name || '') + (q.price_sync_state === 'applied' ? ' · Цены обновлены в базе' : '')"
+                                          t-on-click="() => this.openQuoteFile(q)">
+                                    <t t-if="q.invoice_number">Счёт №<t t-esc="q.invoice_number"/></t>
+                                    <t t-else=""><t t-esc="q.file_name"/></t>
+                                  </button>
+                                  <t t-if="q.unmatched_lines and q.unmatched_lines.length">
+                                    <button type="button" class="pmk-cmp__doc-extra"
+                                            t-on-click="(ev) => this.openUnmatchedModal(q, ev)"
+                                            title="Другие позиции из этого счёта, которых нет в заявке">
+                                      +<t t-esc="q.unmatched_lines.length"/>
+                                    </button>
+                                  </t>
+                                  <t t-if="q.price_sync_state === 'warn'">
+                                    <button type="button" class="pmk-cmp__doc-warn"
+                                            t-on-click="() => this.openSupplierInvoice(q.invoice_id)"
+                                            title="Есть скачок цены >15% или нераспознанные позиции">
+                                      ⚠
+                                    </button>
+                                  </t>
+                                </div>
+                              </t>
+                            </th>
+                          </t>
+                          <th class="pmk-cmp__filler-cell"/>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <t t-foreach="blk.lines" t-as="line" t-key="line.id">
+                          <t t-set="minP" t-value="getMinPriceForLine(line.id)"/>
+                          <tr>
+                            <td>
+                              <div class="pmk-cmp__mat-name" t-esc="line.name"/>
+                              <div class="pmk-cmp__mat-sub">
+                                <t t-if="line.format"><t t-esc="line.format"/> · </t>
+                                <t t-if="line.weight_kg"><t t-esc="line.weight_kg"/> кг</t>
+                              </div>
+                            </td>
+                            <td class="pmk-cmp__qty-td">
+                              <t t-if="line.buy_qty === 0"><span style="color:#047857;">со склада</span></t>
+                              <t t-else=""><div><t t-esc="fmtQty(line.buy_qty)"/> <t t-esc="line.uom"/></div></t>
+                            </td>
+                            <t t-foreach="blk.quotes" t-as="q" t-key="q.id">
+                              <t t-set="cell" t-value="getCell(q, line.id)"/>
+                              <t t-set="hasPrice" t-value="cell and cell.price_total > 0"/>
+                              <t t-set="isBest" t-value="hasPrice and minP > 0 and cell.price_total === minP"/>
+                              <t t-set="isSel" t-value="hasPrice and cell.is_selected"/>
+                              <td t-att-class="'pmk-cmp__cell' + (isBest ? ' is-best' : '') + (isSel ? ' is-selected' : '') + (!hasPrice ? ' is-empty' : '')"
+                                  t-on-click="() => this.onSelectCell(q.id, line.id)">
+                                <t t-if="hasPrice">
+                                  <t t-if="isSel"><span class="pmk-cmp__check">✓</span></t>
+                                  <button type="button" class="pmk-cmp__edit-ico"
+                                          t-on-click="(ev) => this.openEditCell(q.id, line.id, ev)"
+                                          title="Изменить цену вручную">✎</button>
+                                  <t t-if="cell.initial_price_total > cell.price_total">
+                                    <div class="pmk-cmp__neg-old">
+                                      <s t-esc="fmtRub(cell.initial_price_total)"/>
+                                      <span class="pmk-cmp__neg-diff">−<t t-esc="fmtRub(cell.initial_price_total - cell.price_total)"/></span>
+                                    </div>
+                                  </t>
+                                  <div class="pmk-cmp__price" t-esc="fmtRub(cell.price_total)"/>
+                                  <t t-if="cell.offered_format">
+                                    <div class="pmk-cmp__alt-fmt">
+                                      ⚠ <t t-esc="cell.offered_format"/><t t-if="cell.offered_qty > 0"> · <t t-esc="fmtQty(cell.offered_qty)"/> <t t-esc="line.uom"/></t>
+                                    </div>
+                                  </t>
+                                  <div class="pmk-cmp__sub">
+                                    <span><t t-esc="fmtRub(cell.price_unit)"/>/<t t-esc="line.uom"/></span>
+                                    <t t-if="isBest"><span class="pmk-cmp__best">лучшая</span></t>
+                                    <t t-elif="cell.note"><span t-esc="cell.note"/></t>
+                                  </div>
+                                </t>
+                                <t t-else="">
+                                  <span class="pmk-cmp__add-hint">+ цена</span>
+                                </t>
+                              </td>
+                            </t>
+                            <td class="pmk-cmp__filler-cell"/>
+                          </tr>
+                        </t>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </t>
+
+              <!-- Доп. услуги и итоги по поставщикам -->
+              <div class="pmk-cmp__block">
+                <div class="pmk-cmp__block-head">
+                  <span class="pmk-cmp__block-title">Доп. услуги (доставка, резка) и итоги по поставщикам</span>
+                </div>
+                <div class="pmk-cmp__svc-grid">
+                  <t t-foreach="state.data.quotes" t-as="q" t-key="q.id">
+                    <t t-set="qs" t-value="getQuoteSum(q)"/>
+                    <div class="pmk-cmp__svc-card">
+                      <div class="pmk-cmp__svc-card-name" t-esc="q.partner_name"/>
+                      <div class="pmk-cmp__svc-card-row">
+                        <span>Итого (<t t-esc="qs.cnt"/> поз. · <t t-esc="fmtWeight(qs.weightKg)"/>):</span>
+                        <strong t-esc="fmtRub(qs.sum)"/>
+                      </div>
+                      <button type="button" class="pmk-cmp__svc-btn" t-on-click="() => this.openEditSvc(q)">
+                        <t t-if="q.extra_services_total > 0">
+                          Доп. услуги: <strong t-esc="fmtRub(q.extra_services_total)"/>
+                          <t t-if="q.extra_services_note"> (<t t-esc="q.extra_services_note"/>)</t>
+                        </t>
+                        <t t-else="">+ добавить доставку / резку</t>
+                      </button>
+                    </div>
+                  </t>
+                </div>
+              </div>
+            </div>
+          </t>
+
+          <!-- СВОДНАЯ ТАБЛИЦА (как вкладка «Товары», но с поставщиками по столбцам, общим весом и суммой внизу) -->
+          <t t-else="">
+          <div class="pmk-cmp__block">
+          <div class="pmk-cmp__table-wrap">
+            <table class="pmk-cmp__table pmk-cmp__table--fixed">
+              <colgroup>
+                <col class="pmk-cmp__col-mat"/>
+                <col class="pmk-cmp__col-qty"/>
+                <col class="pmk-cmp__col-wt"/>
+                <t t-foreach="state.data.quotes" t-as="q" t-key="q.id">
+                  <col class="pmk-cmp__col-sup"/>
+                </t>
+                <col class="pmk-cmp__col-fill"/>
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>Материал и формат</th>
+                  <th style="text-align:right;">Кол-во</th>
+                  <th style="text-align:right;">Вес, кг</th>
+                  <t t-foreach="state.data.quotes" t-as="q" t-key="q.id">
+                    <th class="pmk-cmp__sup-th pmk-cmp__sup-th--clean">
+                      <div class="pmk-cmp__sup-head">
+                        <span class="pmk-cmp__sup-name" t-att-title="q.partner_name" t-esc="shortSup(q.partner_name)"/>
+                        <button type="button" class="pmk-cmp__del-hover"
+                                t-on-click="(ev) => this.onRemoveQuote(q.id, ev)"
+                                title="Убрать поставщика из сравнения">✕</button>
+                      </div>
+                      <div class="pmk-cmp__sup-meta">
+                        <button type="button" class="pmk-cmp__meta-link"
+                                t-on-click="(ev) => this.openRatingModal(q, ev)">
+                          <t t-esc="q.crit.rating_label"/>
+                        </button>
+                        <span class="pmk-cmp__meta-dot">·</span>
+                        <button type="button" class="pmk-cmp__meta-link pmk-cmp__meta-neg"
+                                t-on-click="(ev) => this.openNegotiateModal(q, ev)">
+                          Отторговать
+                        </button>
+                      </div>
+                    </th>
+                  </t>
+                  <th class="pmk-cmp__filler-cell"/>
+                </tr>
+              </thead>
+              <tbody>
+                <t t-foreach="groupedLines" t-as="grp" t-key="grp.cat">
+                  <tr class="pmk-cmp__cat-row">
+                    <td t-att-colspan="4 + (state.data.quotes ? state.data.quotes.length : 0)">
+                      <span class="pmk-cmp__cat-title" t-esc="grp.cat"/>
+                      <span class="pmk-cmp__cat-cnt"><t t-esc="grp.lines.length"/> поз.</span>
+                    </td>
+                  </tr>
+                  <t t-foreach="grp.lines" t-as="line" t-key="line.id">
+                  <t t-set="minP" t-value="getMinPriceForLine(line.id)"/>
+                  <tr>
+                    <td>
+                      <div class="pmk-cmp__mat-name" t-esc="cleanMatName(line.name)"/>
+                      <t t-if="line.format">
+                        <div class="pmk-cmp__mat-sub" t-esc="line.format"/>
+                      </t>
+                    </td>
+                    <td class="pmk-cmp__qty-td">
+                      <t t-if="line.buy_qty === 0"><span style="color:#047857;">склад</span></t>
+                      <t t-else=""><t t-esc="fmtQty(line.buy_qty)"/> <t t-esc="line.uom"/></t>
+                    </td>
+                    <td class="pmk-cmp__qty-td" style="color:#64748b;font-weight:400;">
+                      <t t-if="line.weight_kg"><t t-esc="line.weight_kg"/></t>
+                      <t t-else="">—</t>
+                    </td>
+                    <t t-foreach="state.data.quotes" t-as="q" t-key="q.id">
+                      <t t-set="cell" t-value="getCell(q, line.id)"/>
+                      <t t-set="hasPrice" t-value="cell and cell.price_total > 0"/>
+                      <t t-set="isBest" t-value="hasPrice and minP > 0 and cell.price_total === minP"/>
+                      <t t-set="isSel" t-value="hasPrice and cell.is_selected"/>
+                      <td t-att-class="'pmk-cmp__cell' + (isBest ? ' is-best' : '') + (isSel ? ' is-selected' : '') + (!hasPrice ? ' is-empty' : '')"
+                          t-on-click="() => this.onSelectCell(q.id, line.id)">
+                        <t t-if="hasPrice">
+                          <t t-if="isSel"><span class="pmk-cmp__check">✓</span></t>
+                          <button type="button" class="pmk-cmp__edit-ico"
+                                  t-on-click="(ev) => this.openEditCell(q.id, line.id, ev)"
+                                  title="Изменить цену вручную">✎</button>
+                          <t t-if="cell.initial_price_total > cell.price_total">
+                            <div class="pmk-cmp__neg-old">
+                              <s t-esc="fmtRub(cell.initial_price_total)"/>
+                              <span class="pmk-cmp__neg-diff">−<t t-esc="fmtRub(cell.initial_price_total - cell.price_total)"/></span>
+                            </div>
+                          </t>
+                          <div class="pmk-cmp__price" t-esc="fmtRub(cell.price_total)"/>
+                          <div class="pmk-cmp__sub">
+                            <span><t t-esc="fmtRub(cell.price_unit)"/>/<t t-esc="line.uom"/></span>
+                            <t t-if="isBest"><span class="pmk-cmp__best">лучшая</span></t>
+                          </div>
+                        </t>
+                        <t t-else="">
+                          <span class="pmk-cmp__add-hint">+ цена</span>
+                        </t>
+                      </td>
+                    </t>
+                    <td class="pmk-cmp__filler-cell"/>
+                  </tr>
+                </t>
+                </t>
+                <!-- Строка доп. услуг (доставка, резка, упаковка) -->
+                <tr class="pmk-cmp__svc-row">
+                  <td colspan="3">
+                    <div class="pmk-cmp__mat-name">Доп. услуги (доставка, резка)</div>
+                  </td>
+                  <t t-foreach="state.data.quotes" t-as="q" t-key="q.id">
+                    <td class="pmk-cmp__cell pmk-cmp__svc-cell" t-on-click="() => this.openEditSvc(q)">
+                      <t t-if="q.extra_services_total > 0">
+                        <div class="pmk-cmp__price" t-esc="fmtRub(q.extra_services_total)"/>
+                      </t>
+                      <t t-else="">
+                        <span class="pmk-cmp__add-hint">+ услуги</span>
+                      </t>
+                    </td>
+                  </t>
+                  <td class="pmk-cmp__filler-cell"/>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="2">Итого (вес и сумма по поставщикам)</td>
+                  <td style="text-align:right;font-weight:700;color:#111827;">
+                    <t t-esc="totalWeightKg"/> кг
+                  </td>
+                  <t t-foreach="state.data.quotes" t-as="q" t-key="q.id">
+                    <t t-set="qs" t-value="getQuoteSum(q)"/>
+                    <td style="text-align:right;">
+                      <div><strong t-esc="fmtRub(qs.sum)"/></div>
+                      <div style="color:#6b7280;font-weight:500;font-size:11px;">
+                        <t t-esc="qs.cnt"/> поз. · <t t-esc="fmtWeight(qs.weightKg)"/>
+                      </div>
+                    </td>
+                  </t>
+                  <td class="pmk-cmp__filler-cell"/>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          </div>
+          </t>
+
+          <!-- Файлы счетов поставщиков (просмотр PDF не выходя из документа) -->
+          <t t-if="quoteFiles.length">
+            <div class="pmk-cmp__files-bar">
+              <span class="pmk-cmp__files-lbl">Файлы счетов (<t t-esc="quoteFiles.length"/>):</span>
+              <div class="pmk-cmp__files-list">
+                <t t-foreach="quoteFiles" t-as="f" t-key="f.id">
+                  <button type="button" class="pmk-cmp__file-pill" t-on-click="() => this.openPdfPreview(f)"
+                          t-att-title="'Открыть ' + f.fileName">
+                    📄 <strong><t t-esc="f.partner"/></strong> · <t t-esc="f.label"/>
+                  </button>
+                </t>
+              </div>
+            </div>
+          </t>
+
+          <!-- Нижняя сводка и оформление заказов поставщикам -->
+          <t t-set="sum" t-value="summary"/>
+          <div class="pmk-cmp__footer">
+            <div class="pmk-cmp__footer-left">
+              <span>
+                Выбрано: <strong><t t-esc="sum.covered"/>/<t t-esc="sum.totalLines"/></strong> поз. на <strong t-esc="fmtRub(sum.totalSel)"/>
+                <t t-if="sum.totalSvc > 0"> <span style="color:#6b7280;font-size:12px;">(в т.ч. услуги <t t-esc="fmtRub(sum.totalSvc)"/>)</span></t>
+              </span>
+              <t t-if="sum.saved > 0">
+                <span class="pmk-cmp__saved">Экономия: <t t-esc="fmtRub(sum.saved)"/></span>
+              </t>
+              <t t-if="sum.negotiatedSaved > 0">
+                <span class="pmk-cmp__saved">Сторговано: −<t t-esc="fmtRub(sum.negotiatedSaved)"/></span>
+              </t>
+              <t t-if="sum.bySup.length">
+                <span class="pmk-cmp__split">
+                  <t t-foreach="sum.bySup" t-as="bs" t-key="bs.name">
+                    <span>
+                      <t t-esc="bs.name"/>: <strong t-esc="fmtRub(bs.sum)"/>
+                      <span style="color:#475569;"> · <t t-esc="fmtWeight(bs.weightKg)"/></span>
+                    </span>
+                  </t>
+                </span>
+              </t>
+            </div>
+            <button type="button" class="pmk-cmp__btn pmk-cmp__btn--green"
+                    t-on-click="onCreatePos"
+                    t-att-disabled="state.busy or !sum.bySup.length">
+              Оформить заказы поставщикам (<t t-esc="sum.bySup.length"/>) →
+            </button>
+          </div>
+        </t>
+
+        <!-- Созданные заказы -->
+        <t t-if="state.createdPos and state.createdPos.length">
+          <div class="pmk-cmp__created">
+            <strong>Созданы заказы поставщикам:</strong>
+            <t t-foreach="state.createdPos" t-as="po" t-key="po.id">
+              <button type="button" class="pmk-cmp__po-chip" t-on-click="() => this.openPo(po.id)">
+                <t t-esc="po.name"/> · <t t-esc="po.partner"/> (<t t-esc="fmtRub(po.total)"/>) ↗
+              </button>
+            </t>
+          </div>
+        </t>
+
+        <!-- Встроенный просмотр PDF счёта (не выходя из документа) -->
+        <t t-if="state.pdfPreview">
+          <div class="pmk-cmp__backdrop" t-on-click="closePdfPreview">
+            <div class="pmk-cmp__modal pmk-cmp__modal--xl" t-on-click.stop="">
+              <div class="pmk-cmp__modal-head">
+                <span t-esc="state.pdfPreview.title"/>
+                <div class="d-flex align-items-center gap-2">
+                  <a t-att-href="state.pdfPreview.downloadUrl" target="_blank" class="pmk-cmp__btn pmk-cmp__btn--xs" style="text-decoration:none;">
+                    Скачать
+                  </a>
+                  <button type="button" class="pmk-cmp__del-btn" t-on-click="closePdfPreview">✕</button>
+                </div>
+              </div>
+              <div class="pmk-cmp__modal-body p-0" style="height:74vh;">
+                <iframe t-att-src="state.pdfPreview.url" style="width:100%;height:100%;border:0;"/>
+              </div>
+            </div>
+          </div>
+        </t>
+
+        <!-- Модалка доп. услуг (доставка, резка, упаковка) -->
+        <t t-if="state.editingSvc">
+          <div class="pmk-cmp__backdrop" t-on-click="closeEditSvc">
+            <div class="pmk-cmp__modal" t-on-click.stop="">
+              <div class="pmk-cmp__modal-head">
+                <span>Доп. услуги — <t t-esc="state.editingSvc.partnerName"/></span>
+                <button type="button" class="pmk-cmp__del-btn" t-on-click="closeEditSvc">✕</button>
+              </div>
+              <div class="pmk-cmp__modal-body">
+                <label class="pmk-cmp__lbl">Сумма доставки / резки / упаковки, ₽ (0 — нет)</label>
+                <input type="text" class="pmk-cmp__input" t-model="state.editingSvc.amount"
+                       placeholder="Например: 3500"
+                       t-on-keydown="(ev) => ev.key === 'Enter' and (ev.preventDefault(), this.saveEditSvc())"/>
+                <label class="pmk-cmp__lbl mt-2">Что входит (резка, доставка, разгрузка)</label>
+                <input type="text" class="pmk-cmp__input" t-model="state.editingSvc.note"
+                       placeholder="Например: резка 200 ₽ · доставка 3 300 ₽"
+                       t-on-keydown="(ev) => ev.key === 'Enter' and (ev.preventDefault(), this.saveEditSvc())"/>
+              </div>
+              <div class="pmk-cmp__modal-foot">
+                <button type="button" class="pmk-cmp__btn" t-on-click="closeEditSvc">Отмена</button>
+                <button type="button" class="pmk-cmp__btn pmk-cmp__btn--dark" t-on-click="saveEditSvc">Сохранить</button>
+              </div>
+            </div>
+          </div>
+        </t>
+
+        <!-- Модалка отторговки поставщика (с шаблонами и прикреплением конкурентного счёта) -->
+        <t t-if="state.negotiateModal">
+          <div class="pmk-cmp__backdrop" t-on-click="closeNegotiateModal">
+            <div class="pmk-cmp__modal pmk-cmp__modal--wide" t-on-click.stop="">
+              <div class="pmk-cmp__modal-head">
+                <span>Отторговка — <t t-esc="shortSup(state.negotiateModal.quote.partner_name)"/></span>
+                <button type="button" class="pmk-cmp__del-btn" t-on-click="closeNegotiateModal">✕</button>
+              </div>
+              <div class="pmk-cmp__modal-body">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-2 flex-wrap">
+                  <div class="d-flex align-items-center gap-2">
+                    <span class="pmk-cmp__lbl mb-0">Канал:</span>
+                    <select class="pmk-cmp__sel pmk-cmp__sel--sm" t-model="state.negotiateModal.channel">
+                      <option value="mail">✉ Почта (Odoo)</option>
+                      <option value="whatsapp">💬 WhatsApp</option>
+                      <option value="max">Max</option>
+                      <option value="telegram">Telegram</option>
+                    </select>
+                  </div>
+                  <button type="button" class="pmk-cmp__btn pmk-cmp__btn--xs" t-on-click="toggleNegotiateTemplate">
+                    <t t-if="state.negotiateModal.editingTemplate">← Вернуться к письму</t>
+                    <t t-else="">✎ Редактировать шаблон</t>
+                  </button>
+                </div>
+
+                <t t-if="state.negotiateModal.editingTemplate">
+                  <label class="pmk-cmp__lbl">Шаблон отторговки (переменные: {po_name}, {supplier}, {items})</label>
+                  <textarea class="pmk-cmp__textarea" rows="8" t-model="state.negotiateModal.templateDraft"/>
+                  <div class="d-flex justify-content-end mt-2">
+                    <button type="button" class="pmk-cmp__btn pmk-cmp__btn--dark" t-on-click="saveNegotiateTemplate">
+                      Сохранить шаблон
+                    </button>
+                  </div>
+                </t>
+                <t t-else="">
+                  <t t-if="state.negotiateModal.competitorFiles.length">
+                    <label class="pmk-cmp__lbl">📎 Прикрепить конкурентный счёт (PDF)</label>
+                    <select class="pmk-cmp__input mb-2" t-model="state.negotiateModal.attachQuoteId">
+                      <option value="">Не прикреплять файл</option>
+                      <t t-foreach="state.negotiateModal.competitorFiles" t-as="cf" t-key="cf.quoteId">
+                        <option t-att-value="cf.quoteId" t-esc="cf.label"/>
+                      </t>
+                    </select>
+                  </t>
+                  <t t-if="state.negotiateModal.channel === 'mail'">
+                    <label class="pmk-cmp__lbl">Тема письма</label>
+                    <input type="text" class="pmk-cmp__input mb-2" t-model="state.negotiateModal.subject"/>
+                  </t>
+                  <label class="pmk-cmp__lbl">Текст сообщения</label>
+                  <textarea class="pmk-cmp__textarea" rows="8" t-model="state.negotiateModal.text"/>
+                </t>
+              </div>
+              <div class="pmk-cmp__modal-foot">
+                <button type="button" class="pmk-cmp__btn" t-on-click="closeNegotiateModal">Отмена</button>
+                <t t-if="!state.negotiateModal.editingTemplate">
+                  <button type="button" class="pmk-cmp__btn pmk-cmp__btn--dark"
+                          t-att-disabled="state.negotiateModal.sending"
+                          t-on-click="sendNegotiate">
+                    <t t-if="state.negotiateModal.sending">Отправка…</t>
+                    <t t-else="">Отправить из Odoo</t>
+                  </button>
+                </t>
+              </div>
+            </div>
+          </div>
+        </t>
+
+        <!-- Модалка редактирования цены вручную -->
+        <t t-if="state.editingCell">
+          <div class="pmk-cmp__backdrop" t-on-click="closeEditCell">
+            <div class="pmk-cmp__modal" t-on-click.stop="">
+              <div class="pmk-cmp__modal-head">
+                <span>Ввести цену поставщика</span>
+                <button type="button" class="pmk-cmp__del-btn" t-on-click="closeEditCell">✕</button>
+              </div>
+              <div class="pmk-cmp__modal-body">
+                <label class="pmk-cmp__lbl">Итоговая сумма по строке, ₽ (0 — очистить)</label>
+                <input type="text" class="pmk-cmp__input" t-model="state.editingCell.price"
+                       placeholder="Например: 15890"
+                       t-on-keydown="(ev) => ev.key === 'Enter' and (ev.preventDefault(), this.saveEditCell())"/>
+                <label class="pmk-cmp__lbl mt-2">Формат у поставщика (из справочника)</label>
+                <div class="d-flex gap-2">
+                  <select class="pmk-cmp__input" t-att-value="state.editingCell.formatChoice" t-on-change="onFormatChoiceChange">
+                    <option value="">Как в заявке</option>
+                    <t t-foreach="state.editingCell.presets" t-as="fmt" t-key="fmt">
+                      <option t-att-value="fmt" t-esc="fmt"/>
+                    </t>
+                    <option value="__custom__">Другой формат (ввести вручную)…</option>
+                  </select>
+                  <input type="text" class="pmk-cmp__input" style="max-width:95px;" t-model="state.editingCell.offeredQty"
+                         placeholder="Кол-во"
+                         t-on-keydown="(ev) => ev.key === 'Enter' and (ev.preventDefault(), this.saveEditCell())"/>
+                </div>
+                <t t-if="state.editingCell.formatChoice === '__custom__'">
+                  <input type="text" class="pmk-cmp__input mt-2" t-model="state.editingCell.offeredFormat"
+                         placeholder="Укажите нестандартный формат, напр. 1250×3000"
+                         t-on-keydown="(ev) => ev.key === 'Enter' and (ev.preventDefault(), this.saveEditCell())"/>
+                </t>
+                <label class="d-flex align-items-center gap-2 mt-2" style="font-size:12.5px;cursor:pointer;color:#1f2937;">
+                  <input type="checkbox" t-model="state.editingCell.saveToBase" style="width:15px;height:15px;accent-color:#16a34a;"/>
+                  <span>Сохранить цену в базу «Цены поставщиков»</span>
+                </label>
+                <label class="pmk-cmp__lbl mt-2">Пометка (наличие / срок / резка)</label>
+                <input type="text" class="pmk-cmp__input" t-model="state.editingCell.note"
+                       placeholder="в наличии / резка 1 дн."
+                       t-on-keydown="(ev) => ev.key === 'Enter' and (ev.preventDefault(), this.saveEditCell())"/>
+              </div>
+              <div class="pmk-cmp__modal-foot">
+                <button type="button" class="pmk-cmp__btn" t-on-click="closeEditCell">Отмена</button>
+                <button type="button" class="pmk-cmp__btn pmk-cmp__btn--dark" t-on-click="saveEditCell">Сохранить</button>
+              </div>
+            </div>
+          </div>
+        </t>
+
+        <!-- Модалка матрицы рассылки запросов по категориям поставщиков -->
+        <t t-if="state.rfqModal">
+          <div class="pmk-cmp__backdrop" t-on-click="closeRfqModal">
+            <div class="pmk-cmp__modal pmk-cmp__modal--xl" t-on-click.stop="">
+              <div class="pmk-cmp__modal-head">
+                <span>Сформировать запросы поставщикам (по категориям)</span>
+                <button type="button" class="pmk-cmp__del-btn" t-on-click="closeRfqModal">✕</button>
+              </div>
+              <div class="pmk-cmp__modal-body">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                  <div style="font-size:12.5px;color:#4b5563;">
+                    Галочки предвыставлены по категориям поставщиков (можно править в «Рейтинге поставщиков»).
+                  </div>
+                  <div class="d-flex align-items-center gap-2">
+                    <select class="pmk-cmp__sel" t-model="state.rfqModal.addSupId">
+                      <option value="">+ Добавить поставщика в матрицу…</option>
+                      <t t-foreach="state.data.suppliers" t-as="s" t-key="s.id">
+                        <option t-att-value="s.id">
+                          <t t-esc="s.name"/><t t-if="s.supply_cats.length"> · <t t-esc="s.supply_cats.slice(0,2).join(', ')"/></t>
+                        </option>
+                      </t>
+                    </select>
+                    <button type="button" class="pmk-cmp__btn" t-on-click="rfqAddSupplierCol">Добавить</button>
+                  </div>
+                </div>
+
+                <div class="pmk-cmp__rfq-matrix-wrap">
+                  <table class="pmk-cmp__rfq-matrix">
+                    <thead>
+                      <tr>
+                        <th style="min-width:240px;">Позиция заявки</th>
+                        <th style="width:76px;text-align:right;">Кол-во</th>
+                        <t t-foreach="state.rfqModal.cols" t-as="col" t-key="col.id">
+                          <th class="pmk-cmp__rfq-col-th">
+                            <div class="d-flex align-items-center justify-content-between gap-1">
+                              <span class="pmk-cmp__sup-name" t-esc="col.name"/>
+                              <button type="button" class="pmk-cmp__del-btn" t-on-click="() => this.rfqRemoveCol(col.id)">✕</button>
+                            </div>
+                            <div class="mt-1 d-flex align-items-center gap-1">
+                              <select class="pmk-cmp__sel pmk-cmp__sel--xs" t-model="col.channel">
+                                <option value="mail">✉ Почта</option>
+                                <option value="whatsapp">💬 WhatsApp</option>
+                                <option value="max">Max</option>
+                                <option value="telegram">Telegram</option>
+                              </select>
+                              <button type="button"
+                                      t-att-class="'pmk-cmp__btn pmk-cmp__btn--xs ' + (col.sent ? 'pmk-cmp__btn--green' : 'pmk-cmp__btn--dark')"
+                                      t-on-click="() => this.rfqSendCol(col)">
+                                <t t-if="col.sent">✓ Отправлено</t>
+                                <t t-else="">Отправить (<t t-esc="rfqColCount(col.id)"/>)</t>
+                              </button>
+                            </div>
+                          </th>
+                        </t>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <t t-foreach="state.data.lines" t-as="l" t-key="l.id">
+                        <tr>
+                          <td>
+                            <div style="font-weight:500;color:#111827;" t-esc="l.name"/>
+                            <div class="d-flex align-items-center gap-1 flex-wrap mt-1">
+                              <span class="pmk-cmp__cat-pill" t-esc="l.category"/>
+                              <t t-if="l.format"><span style="font-size:11px;color:#6b7280;" t-esc="l.format"/></t>
+                            </div>
+                          </td>
+                          <td style="text-align:right;font-weight:600;white-space:nowrap;">
+                            <t t-esc="fmtQty(l.buy_qty)"/> <t t-esc="l.uom"/>
+                          </td>
+                          <t t-foreach="state.rfqModal.cols" t-as="col" t-key="col.id">
+                            <td class="pmk-cmp__rfq-chk-td" t-on-click="() => this.rfqToggleCell(col.id, l.id)">
+                              <input type="checkbox" t-att-checked="rfqIsChecked(col.id, l.id)" t-on-click.stop="() => this.rfqToggleCell(col.id, l.id)"/>
+                            </td>
+                          </t>
+                        </tr>
+                      </t>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="pmk-cmp__modal-foot">
+                <button type="button" class="pmk-cmp__btn pmk-cmp__btn--dark" t-on-click="closeRfqModal">Готово</button>
+              </div>
+            </div>
+          </div>
+        </t>
+
+        <!-- Модалка несовпавших строк из AI-счёта -->
+        <t t-if="state.unmatchedModal">
+          <div class="pmk-cmp__backdrop" t-on-click="closeUnmatchedModal">
+            <div class="pmk-cmp__modal pmk-cmp__modal--wide" t-on-click.stop="">
+              <div class="pmk-cmp__modal-head">
+                <span>Позиции в счёте не из этой заявки (<t t-esc="state.unmatchedModal.invoiceName"/>)</span>
+                <button type="button" class="pmk-cmp__del-btn" t-on-click="closeUnmatchedModal">✕</button>
+              </div>
+              <div class="pmk-cmp__modal-body">
+                <div style="font-size:12.5px;color:#4b5563;margin-bottom:10px;">
+                  AI распознал файл <strong><t t-esc="state.unmatchedModal.fileName"/></strong>, но этих позиций нет в текущей заявке на металл:
+                </div>
+                <table class="pmk-cmp__unmatched-tbl">
+                  <thead>
+                    <tr>
+                      <th>Наименование в счёте</th>
+                      <th style="text-align:right;">Кол-во</th>
+                      <th style="text-align:right;">Сумма</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <t t-foreach="state.unmatchedModal.lines" t-as="ul" t-key="ul_index">
+                      <tr>
+                        <td t-esc="ul.name"/>
+                        <td style="text-align:right;white-space:nowrap;"><t t-esc="fmtQty(ul.qty)"/> <t t-esc="ul.unit"/></td>
+                        <td style="text-align:right;white-space:nowrap;font-weight:600;" t-esc="fmtRub(ul.amount)"/>
+                      </tr>
+                    </t>
+                  </tbody>
+                </table>
+              </div>
+              <div class="pmk-cmp__modal-foot">
+                <t t-if="state.unmatchedModal.invoiceId">
+                  <button type="button" class="pmk-cmp__btn"
+                          t-on-click="() => this.openSupplierInvoice(state.unmatchedModal.invoiceId)">
+                    Открыть счёт поставщика ↗
+                  </button>
+                </t>
+                <button type="button" class="pmk-cmp__btn pmk-cmp__btn--dark" t-on-click="closeUnmatchedModal">Закрыть</button>
+              </div>
+            </div>
+          </div>
+        </t>
+
+        <!-- Модалка 5 критериев рейтинга поставщика -->
+        <t t-if="state.ratingModal">
+          <div class="pmk-cmp__backdrop" t-on-click="closeRatingModal">
+            <div class="pmk-cmp__modal pmk-cmp__modal--wide" t-on-click.stop="">
+              <div class="pmk-cmp__modal-head">
+                <span>
+                  <t t-esc="state.ratingModal.partnerName"/>
+                  <span class="pmk-cmp__rate-btn ms-2" t-esc="state.ratingModal.crit.rating_label"/>
+                </span>
+                <button type="button" class="pmk-cmp__del-btn" t-on-click="closeRatingModal">✕</button>
+              </div>
+              <div class="pmk-cmp__modal-body">
+                <div class="pmk-cmp__rate-row">
+                  <div>
+                    <div class="pmk-cmp__rate-title">Тип склада</div>
+                    <div class="pmk-cmp__rate-hint">Закрытый (сухой металл) или открытый</div>
+                  </div>
+                  <div class="pmk-cmp__pills">
+                    <button type="button" t-att-class="'pmk-cmp__pill' + (state.ratingModal.crit.warehouse === 'closed' ? ' is-on' : '')"
+                            t-on-click="() => this.setRatingField('warehouse', 'closed')">Закрытый</button>
+                    <button type="button" t-att-class="'pmk-cmp__pill' + (state.ratingModal.crit.warehouse === 'open' ? ' is-on' : '')"
+                            t-on-click="() => this.setRatingField('warehouse', 'open')">Открытый</button>
+                  </div>
+                </div>
+                <div class="pmk-cmp__rate-row">
+                  <div>
+                    <div class="pmk-cmp__rate-title">Отдалённость</div>
+                    <div class="pmk-cmp__rate-hint">1 — далеко · 5 — рядом с цехом</div>
+                  </div>
+                  <div class="pmk-cmp__pills">
+                    <t t-foreach="[1,2,3,4,5]" t-as="n" t-key="n">
+                      <button type="button" t-att-class="'pmk-cmp__pill' + (state.ratingModal.crit.distance === n ? ' is-on' : '')"
+                              t-on-click="() => this.setRatingField('distance', n)" t-esc="n"/>
+                    </t>
+                  </div>
+                </div>
+                <div class="pmk-cmp__rate-row">
+                  <div>
+                    <div class="pmk-cmp__rate-title">Время погрузки</div>
+                    <div class="pmk-cmp__rate-hint">1 — долго стоять · 5 — быстро грузят</div>
+                  </div>
+                  <div class="pmk-cmp__pills">
+                    <t t-foreach="[1,2,3,4,5]" t-as="n" t-key="n">
+                      <button type="button" t-att-class="'pmk-cmp__pill' + (state.ratingModal.crit.loading === n ? ' is-on' : '')"
+                              t-on-click="() => this.setRatingField('loading', n)" t-esc="n"/>
+                    </t>
+                  </div>
+                </div>
+                <div class="pmk-cmp__rate-row">
+                  <div>
+                    <div class="pmk-cmp__rate-title">Отсрочка платежа</div>
+                    <div class="pmk-cmp__rate-hint">Дней отсрочки (0 — предоплата)</div>
+                  </div>
+                  <div class="pmk-cmp__pills">
+                    <t t-foreach="[0,7,14,30]" t-as="d" t-key="d">
+                      <button type="button" t-att-class="'pmk-cmp__pill' + (state.ratingModal.crit.deferral_days === d ? ' is-on' : '')"
+                              t-on-click="() => this.setRatingField('deferral_days', d)">
+                        <t t-esc="d === 0 ? 'Нет' : d + ' дн.'"/>
+                      </button>
+                    </t>
+                  </div>
+                </div>
+                <div class="pmk-cmp__rate-row">
+                  <div>
+                    <div class="pmk-cmp__rate-title">Лояльность</div>
+                    <div class="pmk-cmp__rate-hint">1 — жёстко · 5 — скидки, обмен брака</div>
+                  </div>
+                  <div class="pmk-cmp__pills">
+                    <t t-foreach="[1,2,3,4,5]" t-as="n" t-key="n">
+                      <button type="button" t-att-class="'pmk-cmp__pill' + (state.ratingModal.crit.loyalty === n ? ' is-on' : '')"
+                              t-on-click="() => this.setRatingField('loyalty', n)" t-esc="n"/>
+                    </t>
+                  </div>
+                </div>
+              </div>
+              <div class="pmk-cmp__modal-foot">
+                <button type="button" class="pmk-cmp__btn pmk-cmp__btn--dark" t-on-click="closeRatingModal">Готово</button>
+              </div>
+            </div>
+          </div>
+        </t>
+      </t>
+    </div>
+  </t>
+</templates>

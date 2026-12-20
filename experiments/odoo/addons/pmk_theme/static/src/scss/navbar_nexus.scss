@@ -42,6 +42,7 @@ $pmk-accents-light: (
   "pmk_theme.menu_pmk_purchase":   #27957b,
   "pmk_theme.menu_pmk_stock":      #1087eb,
   "pmk_theme.menu_pmk_money":      #549439,
+  "pmk_bank.menu_pmk_finance_root": #549439,
   "pmk_theme.menu_pmk_reports":    #7186a2,
   "pmk_theme.menu_pmk_people":     #e74a7f,
   "pmk_laser.menu_pmk_laser":      #b764cb,
@@ -205,6 +206,7 @@ $pmk-nx-where:      #768e00;
 .pmk_app[data-menu-xmlid="pmk_theme.menu_pmk_purchase"]::before   { content: "\f07a"; }
 .pmk_app[data-menu-xmlid="pmk_theme.menu_pmk_stock"]::before      { content: "\f1b3"; }
 .pmk_app[data-menu-xmlid="pmk_theme.menu_pmk_money"]::before      { content: "\f0d6"; }
+.pmk_app[data-menu-xmlid="pmk_bank.menu_pmk_finance_root"]::before { content: "\f0d6"; }
 .pmk_app[data-menu-xmlid="pmk_theme.menu_pmk_reports"]::before    { content: "\f080"; }
 .pmk_app[data-menu-xmlid="pmk_theme.menu_pmk_people"]::before     { content: "\f02d"; }
 .pmk_app[data-menu-xmlid="base.menu_administration"]::before      { content: "\f0ad"; }
@@ -436,6 +438,7 @@ body.o_nexus_dark {
   .pmk_app[data-menu-xmlid="pmk_theme.menu_pmk_purchase"]::before   { color: #4dd0b1; }
   .pmk_app[data-menu-xmlid="pmk_theme.menu_pmk_stock"]::before      { color: #6bb6f5; }
   .pmk_app[data-menu-xmlid="pmk_theme.menu_pmk_money"]::before      { color: #86c66b; }
+  .pmk_app[data-menu-xmlid="pmk_bank.menu_pmk_finance_root"]::before { color: #86c66b; }
   .pmk_app[data-menu-xmlid="pmk_theme.menu_pmk_reports"]::before    { color: #9aa9bd; }
   .pmk_app[data-menu-xmlid="pmk_theme.menu_pmk_people"]::before     { color: #f08fb0; }
   .pmk_app[data-menu-xmlid="pmk_laser.menu_pmk_laser"]::before      { color: #c98bd8; }
@@ -1208,6 +1211,7 @@ $pmk-nav-tones: (
   "pmk_theme.menu_pmk_purchase":   (#e0f1ec, "teal"),
   "pmk_theme.menu_pmk_stock":      (#e6eefa, "blue"),
   "pmk_theme.menu_pmk_money":      (#e4f3e3, "green"),
+  "pmk_bank.menu_pmk_finance_root": (#e4f3e3, "green"),
   "pmk_theme.menu_pmk_reports":    (#f0f0f0, "grey"),
   "pmk_theme.menu_pmk_people":     (#f9e4ec, "raspberry"),
   "pmk_laser.menu_pmk_laser":      (#f0e7f6, "purple"),
@@ -1382,7 +1386,7 @@ $pmk-nav-tones: (
     "pmk_mail_next.menu_pmk_mail_root": #6bb6f5,
     "pmk_theme.menu_pmk_sales": #c8f000, "pmk_theme.menu_pmk_production": #f0a04b,
     "pmk_theme.menu_pmk_purchase": #4dd0b1, "pmk_theme.menu_pmk_stock": #6bb6f5,
-    "pmk_theme.menu_pmk_money": #86c66b, "pmk_theme.menu_pmk_reports": #9aa9bd,
+    "pmk_theme.menu_pmk_money": #86c66b, "pmk_bank.menu_pmk_finance_root": #86c66b, "pmk_theme.menu_pmk_reports": #9aa9bd,
     "pmk_theme.menu_pmk_people": #f08fb0, "pmk_laser.menu_pmk_laser": #c98bd8,
     "pmk_calc.menu_pmk_calc": #d8dee9, "base.menu_administration": #9aa9bd,
     "pmk_theme.menu_pmk_tasks": #e8b84a,

@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <t t-name="pmk_bolt.BoltBatchGrid">
+    <div class="pmk-vent-grid-wrap" t-ref="root">
+      <table class="table table-sm table-bordered align-middle mb-2" style="font-size: 13px;">
+        <thead>
+          <tr class="table-light">
+            <th style="width: 32px;">№</th>
+            <th style="width: 82px;">Тип</th>
+            <th style="width: 88px;">Диаметр</th>
+            <th style="width: 105px;">Длина L, мм</th>
+            <th style="width: 78px;">Кол-во</th>
+            <th style="width: 85px;" class="text-end">Вес 1, кг</th>
+            <th style="width: 95px;" class="text-end">Себест., ₽</th>
+            <th style="width: 110px;">Цена шт, ₽</th>
+            <th style="width: 36px;"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <t t-foreach="state.rows" t-as="row" t-key="row.uid">
+            <tr>
+              <td class="text-muted text-center"><t t-esc="row_index + 1"/></td>
+              <td>
+                <select class="form-select form-select-sm" t-on-change="(ev) => this.onFieldChange(row_index, 'bolt_type', ev)">
+                  <t t-foreach="types" t-as="tp" t-key="tp">
+                    <option t-att-value="tp" t-att-selected="row.bolt_type === tp"><t t-esc="tp"/></option>
+                  </t>
+                </select>
+              </td>
+              <td>
+                <select class="form-select form-select-sm" t-on-change="(ev) => this.onFieldChange(row_index, 'diameter', ev)">
+                  <t t-foreach="diams" t-as="dm" t-key="dm">
+                    <option t-att-value="dm" t-att-selected="row.diameter == dm">М<t t-esc="dm"/></option>
+                  </t>
+                </select>
+              </td>
+              <td>
+                <input type="number" class="form-control form-control-sm text-end" placeholder="800"
+                       t-att-value="row.length" t-on-input="(ev) => this.onFieldChange(row_index, 'length', ev)"/>
+              </td>
+              <td>
+                <input type="number" class="form-control form-control-sm text-end" min="1"
+                       t-att-value="row.qty" t-on-input="(ev) => this.onFieldChange(row_index, 'qty', ev)"/>
+              </td>
+              <td class="text-end text-muted"><t t-esc="row.mass_one ? row.mass_one.toFixed(2) : '—'"/></td>
+              <td class="text-end text-muted"><t t-esc="row.cost_one ? this.fmtNum(row.cost_one) : '—'"/></td>
+              <td>
+                <input type="number" class="form-control form-control-sm text-end fw-semibold"
+                       t-att-value="row.price_unit" t-on-input="(ev) => this.onFieldChange(row_index, 'price_unit', ev)"/>
+              </td>
+              <td class="text-center">
+                <button type="button" class="btn btn-sm btn-link text-danger p-0" t-on-click="() => this.removeRow(row_index)" title="Удалить строку">
+                  <i class="fa fa-trash-o"/>
+                </button>
+              </td>
+            </tr>
+            <tr t-if="row.error">
+              <td colspan="9" class="text-danger small py-1"><t t-esc="row.error"/></td>
+            </tr>
+          </t>
+        </tbody>
+      </table>
+      <div class="d-flex justify-content-between align-items-center">
+        <button type="button" class="btn btn-sm btn-outline-secondary" t-on-click="addRow">
+          <i class="fa fa-plus me-1"/>Добавить строку
+        </button>
+        <div class="text-muted small">
+          Позиций: <b t-esc="totals.count"/> · Штук: <b t-esc="totals.qty"/> · Вес: <b t-esc="totals.mass"/> кг · Итого: <b t-esc="totals.sum"/> ₽
+        </div>
+      </div>
+    </div>
+  </t>
+</templates>

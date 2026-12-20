@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+  <t t-inherit="web.ListView" t-inherit-mode="extension">
+    <!-- Переименовываем «Новое» → «Создать» на кнопке создания в списках -->
+    <xpath expr="//t[@t-set-slot='control-panel-create-button']/button[hasclass('o_list_button_add')]" position="replace">
+      <button t-if="!editedRecord and activeActions.create and props.showButtons"
+              type="button"
+              class="btn btn-primary o_list_button_add"
+              data-hotkey="c"
+              t-on-click="onClickCreate"
+              data-bounce-button="">
+        Создать
+      </button>
+    </xpath>
+
+    <!-- Скрываем постоянную шестерёнку ⚙ (Действия) в списке счетов, когда ничего не выделено -->
+    <xpath expr="//t[@t-set-slot='control-panel-additional-actions']/CogMenu[@t-if='!hasSelectedRecords']" position="attributes">
+      <attribute name="t-if">!hasSelectedRecords and !pmkIsInvoiceList</attribute>
+    </xpath>
+  </t>
+
+  <!-- Переименовываем «Новое» → «Создать» и в канбане -->
+  <t t-inherit="web.KanbanView" t-inherit-mode="extension">
+    <xpath expr="//button[hasclass('o-kanban-button-new')]" position="replace">
+      <button type="button"
+              class="btn btn-primary o-kanban-button-new"
+              accesskey="c"
+              t-on-click="() => this.createRecord()"
+              data-bounce-button="">
+        Создать
+      </button>
+    </xpath>
+  </t>
+
+</templates>

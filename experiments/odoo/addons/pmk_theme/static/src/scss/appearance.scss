@@ -365,3 +365,844 @@ body.o_nexus_dark .pmk-appr__acc_btn {
 body.o_nexus_dark .pmk-appr__sec--row {
   border-top-color: rgba(255, 255, 255, 0.08);
 }
+
+
+// ─── 7. Новые контролы в диалоге «Оформление» (17.12.2026) ────────────────
+.pmk-appr__sec--sep {
+  padding-top: 12px;
+  border-top: 1px solid rgba(0, 0, 0, 0.07);
+}
+body.o_nexus_dark .pmk-appr__sec--sep {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+.pmk-appr__nav_preview {
+  position: relative;
+  width: 100%;
+  height: 36px;
+  border-radius: 7px;
+  background: #f1f4f8;
+  border: 1px solid #d8dde6;
+  overflow: hidden;
+  display: flex;
+  margin-bottom: 2px;
+}
+body.o_nexus_dark .pmk-appr__nav_preview {
+  background: #1e2127;
+  border-color: #3d414a;
+}
+.pmk-appr__nav_preview--top {
+  flex-direction: column;
+  .pmk-appr__nav_bar {
+    height: 11px;
+    width: 100%;
+    background: #1f242d;
+    opacity: 0.78;
+  }
+  .pmk-appr__nav_body {
+    flex: 1;
+  }
+}
+.pmk-appr__nav_preview--side {
+  flex-direction: row;
+  .pmk-appr__nav_bar {
+    width: 24%;
+    height: 100%;
+    background: #1f242d;
+    opacity: 0.78;
+  }
+  .pmk-appr__nav_body {
+    flex: 1;
+  }
+}
+body.o_nexus_dark .pmk-appr__nav_preview--top .pmk-appr__nav_bar,
+body.o_nexus_dark .pmk-appr__nav_preview--side .pmk-appr__nav_bar {
+  background: #9aa3b2;
+  opacity: 0.45;
+}
+
+.pmk-appr__seg {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.pmk-appr__seg_btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 9px;
+  border: 1px solid #d8dce4;
+  background: #fff;
+  color: inherit;
+  cursor: pointer;
+  transition: border-color 0.14s, background-color 0.14s, box-shadow 0.14s;
+
+  &:hover { border-color: #aeb5c2; }
+  &.is-on {
+    border-color: var(--pmk-ac-bd-hover, #6f932b);
+    background: var(--pmk-ac-bg);
+    color: var(--pmk-ac-ink);
+    box-shadow: 0 0 0 1px var(--pmk-ac-glow, rgba(79, 106, 42, 0.15));
+  }
+}
+body.o_nexus_dark .pmk-appr__seg_btn {
+  background: #2b2f37;
+  border-color: #3d414a;
+  &:hover { border-color: #5a606e; }
+}
+.pmk-appr__seg_pct {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.pmk-appr__seg_name {
+  font-size: 10.5px;
+  color: #6b7079;
+  line-height: 1.2;
+  text-align: center;
+}
+body.o_nexus_dark .pmk-appr__seg_name { color: #a3a6ad; }
+.pmk-appr__seg_btn.is-on .pmk-appr__seg_name { color: inherit; opacity: 0.85; }
+
+.pmk-appr__swatch--sq {
+  border-radius: 4px;
+  width: 14px;
+  height: 14px;
+  border: 1px solid rgba(0, 0, 0, 0.22);
+}
+
+// ─── 8. Цвет заднего фона в светлой теме (ice / soft / slate / warm) ──────
+body.pmk-bg-ice:not(.o_nexus_dark)   { --pmk-canvas-bg: #f4f6f8; }
+body.pmk-bg-soft:not(.o_nexus_dark)  { --pmk-canvas-bg: #e9edf2; }
+body.pmk-bg-slate:not(.o_nexus_dark) { --pmk-canvas-bg: #dfe4ec; }
+body.pmk-bg-warm:not(.o_nexus_dark)  { --pmk-canvas-bg: #eceae4; }
+
+body[class*="pmk-bg-"]:not(.o_nexus_dark) {
+  --pmk-nav-page: var(--pmk-canvas-bg, #f4f6f8);
+  background-color: var(--pmk-canvas-bg, #f4f6f8) !important;
+
+  header.o_navbar {
+    --pmk-nav-page: var(--pmk-canvas-bg, #f4f6f8);
+  }
+
+  .o_web_client,
+  .o_action_manager,
+  .o_content,
+  .o_form_view,
+  .o_list_view,
+  .o_kanban_view,
+  .o_form_sheet_bg,
+  .o_view_controller > .o_control_panel,
+  .o_list_view .o_control_panel,
+  .o_kanban_view .o_control_panel {
+    background-color: var(--pmk-canvas-bg, #f4f6f8) !important;
+  }
+
+  .o_pmk_home {
+    --sh-bg: var(--pmk-canvas-bg, #f4f6f8);
+  }
+}
+
+// ─── 9. Размер шрифта (92% / 100% / 110% / 120%) ──────────────────────────
+// Масштабируем рабочую область .o_action_manager через zoom, чтобы таблицы,
+// формы, кнопки и пилюли оставались строго выровненными без поломки шапки.
+body.pmk-fs-sm .o_action_manager { zoom: 0.92; }
+body.pmk-fs-lg .o_action_manager { zoom: 1.1; }
+body.pmk-fs-xl .o_action_manager { zoom: 1.2; }
+
+// В шапке/сайдбаре слегка подстраиваем размер пунктов, не ломая высоту.
+body.pmk-fs-sm header.o_navbar .o_menu_sections { font-size: 12px; }
+body.pmk-fs-lg header.o_navbar .o_menu_sections { font-size: 13.5px; }
+body.pmk-fs-xl header.o_navbar .o_menu_sections { font-size: 14.5px; }
+
+body.pmk-fs-sm header.o_navbar .pmk_apps_bar { font-size: 12px; }
+body.pmk-fs-lg header.o_navbar .pmk_apps_bar { font-size: 14px; }
+body.pmk-fs-xl header.o_navbar .pmk_apps_bar { font-size: 15px; }
+
+body.pmk-nav-side.pmk-fs-lg:not(.pmk-nav-side-collapsed) { --pmk-side-w: 240px; }
+body.pmk-nav-side.pmk-fs-xl:not(.pmk-nav-side-collapsed) { --pmk-side-w: 256px; }
+
+body.pmk-fs-sm header.o_navbar .pmk-st-app-link { font-size: 12px !important; }
+body.pmk-fs-sm header.o_navbar .pmk-st-item,
+body.pmk-fs-sm header.o_navbar .pmk-st-subhead { font-size: 11.5px !important; }
+
+body.pmk-fs-lg header.o_navbar .pmk-st-app-link { font-size: 14px !important; }
+body.pmk-fs-lg header.o_navbar .pmk-st-item,
+body.pmk-fs-lg header.o_navbar .pmk-st-subhead { font-size: 13.5px !important; height: 30px !important; }
+
+body.pmk-fs-xl header.o_navbar .pmk-st-app-link { font-size: 15px !important; }
+body.pmk-fs-xl header.o_navbar .pmk-st-item,
+body.pmk-fs-xl header.o_navbar .pmk-st-subhead { font-size: 14.5px !important; height: 32px !important; }
+
+body.pmk-nav-side .pmk-st-app-link > span,
+body.pmk-nav-side .pmk-st-item > span,
+body.pmk-nav-side .pmk-st-subhead > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// ─── 10. Боковое меню (body.pmk-nav-side, только min-width: 1024px) ───────
+.pmk-side-toggle {
+  display: none !important;
+}
+
+@media screen and (min-width: 1024px) {
+  body.pmk-nav-side {
+    --pmk-side-w: 220px;
+    --pmk-side-gap: 10px;
+  }
+  body.pmk-nav-side.pmk-nav-side-collapsed {
+    --pmk-side-w: 60px;
+  }
+
+  body.pmk-nav-side.o_web_client {
+    padding-left: calc(var(--pmk-side-w) + var(--pmk-side-gap) * 2) !important;
+    box-sizing: border-box !important;
+    overflow-x: hidden !important;
+  }
+
+  body.pmk-nav-side .o_action_manager {
+    width: 100% !important;
+    min-height: 0 !important;
+    flex: 1 1 auto !important;
+  }
+
+  // Единая цельная скруглённая карточка сайдбара (стиль Attio / Linear)
+  body.pmk-nav-side header.o_navbar {
+    position: fixed !important;
+    top: var(--pmk-side-gap) !important;
+    left: var(--pmk-side-gap) !important;
+    bottom: var(--pmk-side-gap) !important;
+    width: var(--pmk-side-w) !important;
+    height: auto !important;
+    z-index: 1020 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    background: #ffffff !important;
+    border: 1px solid #e4e7ec !important;
+    border-radius: 12px !important;
+    box-shadow: 0 1px 3px rgba(16, 24, 40, 0.05) !important;
+    overflow: hidden !important;
+    transition: width 0.16s ease !important;
+  }
+
+  body.o_nexus_dark.pmk-nav-side header.o_navbar {
+    background: #1a1d24 !important;
+    border-color: #2c313c !important;
+  }
+
+  // Верхняя шапка сайдбара: бренд + кнопка сворачивания
+  body.pmk-nav-side header.o_navbar > .pmk-side-toggle {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    height: 40px !important;
+    padding: 0 10px 0 14px !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-bottom: 1px solid #f2f4f7 !important;
+    background: transparent !important;
+    color: #111827 !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+    box-sizing: border-box !important;
+  }
+  body.pmk-nav-side header.o_navbar > .pmk-side-toggle:hover {
+    background: #f9fafb !important;
+  }
+  body.pmk-nav-side header.o_navbar > .pmk-side-toggle .pmk-side-toggle__ico {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #667085;
+    font-size: 13px;
+  }
+  body.pmk-nav-side header.o_navbar > .pmk-side-toggle:hover .pmk-side-toggle__ico {
+    background: #eef0f4;
+    color: #111827;
+  }
+  body.o_nexus_dark.pmk-nav-side header.o_navbar > .pmk-side-toggle {
+    color: #f3f4f6 !important;
+    border-bottom-color: #2c313c !important;
+  }
+
+  body.pmk-nav-side header.o_navbar > nav.o_main_navbar {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    padding: 8px 8px 6px !important;
+    margin: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    overflow: hidden !important;
+  }
+
+  // Прячем лишние элементы верхнего меню в боковом режиме
+  body.pmk-nav-side header.o_navbar .o_navbar_apps_menu,
+  body.pmk-nav-side header.o_navbar .o_menu_brand,
+  body.pmk-nav-side header.o_navbar .o_menu_sections_more {
+    display: none !important;
+  }
+
+  // Блок 1: основные разделы системы (без тяжёлой чёрной заливки)
+  body.pmk-nav-side header.o_navbar nav.o_main_navbar .pmk_apps_bar {
+    order: 1 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 1px !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    flex: 0 0 auto !important;
+    flex-shrink: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  body.pmk-nav-side header.o_navbar nav.o_main_navbar .pmk_apps_bar .pmk_app {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 9px !important;
+    width: 100% !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    padding: 0 10px !important;
+    margin: 0 !important;
+    border-radius: 7px !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    color: #475467 !important;
+    white-space: nowrap !important;
+  }
+  body.pmk-nav-side header.o_navbar nav.o_main_navbar .pmk_apps_bar .pmk_app:hover {
+    background: #f4f6f8 !important;
+    color: #111827 !important;
+  }
+  body.pmk-nav-side header.o_navbar nav.o_main_navbar .pmk_apps_bar .pmk_app.o_pmk_active,
+  body.pmk-nav-side header.o_navbar nav.o_main_navbar .pmk_apps_bar .pmk_app.active {
+    background: #eef0f4 !important;
+    color: #111827 !important;
+    font-weight: 600 !important;
+  }
+
+  // Блок 2: подразделы активного раздела — единый плоский список внутри карточки, без вложенной коробки
+  body.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections {
+    order: 2 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    margin: 2px 0 0 !important;
+    padding: 8px 0 4px !important;
+    border: 0 !important;
+    border-top: 1px solid #eaecf0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    gap: 1px !important;
+  }
+
+  body.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections > a,
+  body.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections .o_nav_entry,
+  body.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections .dropdown-toggle {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    width: 100% !important;
+    height: 29px !important;
+    min-height: 29px !important;
+    padding: 0 10px 0 14px !important;
+    margin: 0 !important;
+    border-radius: 7px !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: #475467 !important;
+    font-size: 12.5px !important;
+    font-weight: 400 !important;
+    text-align: left !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  body.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections > a:hover,
+  body.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections .o_nav_entry:hover {
+    background: #f4f6f8 !important;
+    color: #111827 !important;
+  }
+
+  body.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections > a.active,
+  body.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections .o_nav_entry.active,
+  body.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections .o_pmk_sec_active {
+    background: #f2f4f7 !important;
+    color: #111827 !important;
+    font-weight: 600 !important;
+    box-shadow: inset 3px 0 0 #111827 !important;
+  }
+
+  // Прячем одинокий «+» переполнения, оставляем только «Ассистент +»
+  body.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections > button:not(.o_pmk_ai__btn):not(.dropdown-toggle),
+  body.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections > .dropdown:has(> button:empty),
+  body.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections .o_menu_sections_more {
+    display: none !important;
+  }
+
+  body.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections .o_pmk_ai__btn_host {
+    margin-top: auto !important;
+    margin-left: 0 !important;
+    padding: 6px 0 2px !important;
+    width: 100% !important;
+    display: flex !important;
+  }
+  body.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections .o_pmk_ai__btn {
+    width: 100% !important;
+    height: 30px !important;
+    border-radius: 7px !important;
+    justify-content: center !important;
+    border: 1px solid #e4e7ec !important;
+    background: #f9fafb !important;
+    color: #344054 !important;
+    font-size: 12.5px !important;
+  }
+  body.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections .o_pmk_ai__btn:hover {
+    background: #eef0f4 !important;
+    color: #111827 !important;
+  }
+
+  // Блок 3: компактный футер (тема + задачи + аватар в одну строку)
+  body.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_systray {
+    order: 3 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 8px 4px 2px !important;
+    border-top: 1px solid #eaecf0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex-wrap: nowrap !important;
+    gap: 4px !important;
+    flex: 0 0 auto !important;
+    --o-navbar-height: 30px;
+  }
+  body.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_systray .pmk_theme_switch {
+    order: -1 !important;
+    position: relative !important;
+    margin: 0 auto 0 2px !important;
+    height: 26px !important;
+    flex: 0 0 auto !important;
+  }
+
+  // Свёрнутый режим (60px): только иконки модулей и аватар
+  body.pmk-nav-side.pmk-nav-side-collapsed header.o_navbar {
+    > .pmk-side-toggle {
+      justify-content: center !important;
+      padding: 0 !important;
+    }
+    > .pmk-side-toggle .pmk-side-toggle__brand {
+      display: none !important;
+    }
+    > nav.o_main_navbar {
+      padding: 8px 6px !important;
+      align-items: center !important;
+    }
+    .pmk_apps_bar .pmk_app {
+      justify-content: center !important;
+      padding: 0 !important;
+    }
+    .pmk_apps_bar .pmk_app > span:not(.fa):not(.pmk_app_ico),
+    .pmk_apps_bar .pmk_app_label {
+      display: none !important;
+    }
+    > nav.o_main_navbar .o_menu_sections,
+    > nav.o_main_navbar .pmk_theme_switch {
+      display: none !important;
+    }
+    .o_menu_systray {
+      flex-direction: column !important;
+      gap: 6px !important;
+      padding: 8px 0 2px !important;
+    }
+  }
+}
+
+// Скрываем дерево папок в обычном (верхнем) режиме
+.pmk-side-tree {
+  display: none !important;
+}
+
+@media screen and (min-width: 1024px) {
+  body.pmk-nav-side header.o_navbar > nav.o_main_navbar .pmk_apps_bar,
+  body.pmk-nav-side header.o_navbar > nav.o_main_navbar .o_menu_sections {
+    display: none !important;
+  }
+
+  body.pmk-nav-side header.o_navbar > nav.o_main_navbar .pmk-side-tree {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    gap: 2px !important;
+    padding: 2px 0 6px !important;
+  }
+
+  body.pmk-nav-side .pmk-st-group {
+    display: flex;
+    flex-direction: column;
+  }
+
+  body.pmk-nav-side .pmk-st-app {
+    display: flex;
+    align-items: center;
+    height: 30px;
+    border-radius: 7px;
+    padding-right: 6px;
+    gap: 2px;
+  }
+  body.pmk-nav-side .pmk-st-app:hover {
+    background: #f4f6f8;
+  }
+  body.pmk-nav-side .pmk-st-group.is-current > .pmk-st-app {
+    background: #eef0f4;
+  }
+
+  body.pmk-nav-side .pmk-st-caret {
+    flex: 0 0 20px;
+    width: 20px;
+    height: 24px;
+    border: 0;
+    background: transparent;
+    color: #98a2b3;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    border-radius: 5px;
+    font-size: 11px;
+  }
+  body.pmk-nav-side .pmk-st-caret:hover {
+    color: #111827;
+    background: rgba(16, 24, 40, 0.06);
+  }
+  body.pmk-nav-side .pmk-st-caret.is-empty {
+    pointer-events: none;
+  }
+
+  body.pmk-nav-side .pmk-st-app-link {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 28px;
+    color: #344054 !important;
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body.pmk-nav-side .pmk-st-app-link.is-active {
+    color: #111827 !important;
+    font-weight: 600;
+  }
+
+  body.pmk-nav-side .pmk-st-app-ico {
+    font-size: 13px;
+    width: 16px;
+    text-align: center;
+    flex: 0 0 16px;
+  }
+  body.pmk-nav-side .pmk-st-sub-ico {
+    font-size: 11.5px;
+    width: 14px;
+    text-align: center;
+    flex: 0 0 14px;
+    opacity: 0.9;
+  }
+
+  body.pmk-nav-side .pmk-st-children {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin: 2px 0 4px 18px;
+    padding-left: 8px;
+    border-left: 1px solid #eaecf0;
+  }
+
+  body.pmk-nav-side .pmk-st-item,
+  body.pmk-nav-side .pmk-st-subhead {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 27px;
+    padding: 0 8px;
+    border-radius: 6px;
+    border: 0;
+    background: transparent;
+    color: #475467 !important;
+    font-size: 12.5px;
+    font-weight: 400;
+    text-decoration: none !important;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    width: 100%;
+  }
+  body.pmk-nav-side .pmk-st-item:hover,
+  body.pmk-nav-side .pmk-st-subhead:hover {
+    background: #f4f6f8;
+    color: #111827 !important;
+  }
+  body.pmk-nav-side .pmk-st-item.is-active {
+    background: #f2f4f7;
+    color: #111827 !important;
+    font-weight: 600;
+  }
+  body.pmk-nav-side .pmk-st-sublist {
+    display: flex;
+    flex-direction: column;
+    margin-left: 10px;
+    padding-left: 8px;
+    border-left: 1px solid #eaecf0;
+  }
+
+  // Свёрнутый сайдбар (60px): скрываем подразделы и стрелки, показываем только иконки папок
+  body.pmk-nav-side.pmk-nav-side-collapsed .pmk-st-caret,
+  body.pmk-nav-side.pmk-nav-side-collapsed .pmk-st-label,
+  body.pmk-nav-side.pmk-nav-side-collapsed .pmk-st-children {
+    display: none !important;
+  }
+  body.pmk-nav-side.pmk-nav-side-collapsed .pmk-st-app {
+    justify-content: center;
+    padding: 0;
+  }
+  body.pmk-nav-side.pmk-nav-side-collapsed .pmk-st-app-link {
+    justify-content: center;
+    flex: 0 0 auto;
+  }
+}
+
+@media screen and (min-width: 1024px) {
+  body.o_nexus_dark.pmk-nav-side .pmk-st-app:hover,
+  body.o_nexus_dark.pmk-nav-side .pmk-st-item:hover,
+  body.o_nexus_dark.pmk-nav-side .pmk-st-subhead:hover {
+    background: #252932 !important;
+    color: #f3f4f6 !important;
+  }
+  body.o_nexus_dark.pmk-nav-side .pmk-st-group.is-current > .pmk-st-app,
+  body.o_nexus_dark.pmk-nav-side .pmk-st-item.is-active {
+    background: #2b303b !important;
+    color: #ffffff !important;
+  }
+  body.o_nexus_dark.pmk-nav-side .pmk-st-app-link {
+    color: #d1d5db !important;
+  }
+  body.o_nexus_dark.pmk-nav-side .pmk-st-app-link.is-active {
+    color: #ffffff !important;
+  }
+  body.o_nexus_dark.pmk-nav-side .pmk-st-item,
+  body.o_nexus_dark.pmk-nav-side .pmk-st-subhead {
+    color: #9ca3af !important;
+  }
+  body.o_nexus_dark.pmk-nav-side .pmk-st-children,
+  body.o_nexus_dark.pmk-nav-side .pmk-st-sublist {
+    border-left-color: #2c313c !important;
+  }
+
+  body.o_nexus_dark.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections > a,
+  body.o_nexus_dark.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections .o_nav_entry,
+  body.o_nexus_dark.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections .dropdown-toggle {
+    color: #d1d5db !important;
+  }
+  body.o_nexus_dark.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections > a:hover,
+  body.o_nexus_dark.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections .o_nav_entry:hover {
+    background: #252932 !important;
+    color: #f3f4f6 !important;
+  }
+  body.o_nexus_dark.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections > a.active,
+  body.o_nexus_dark.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections .o_nav_entry.active,
+  body.o_nexus_dark.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections .o_pmk_sec_active {
+    background: #2b303b !important;
+    color: #ffffff !important;
+    box-shadow: inset 3px 0 0 #d4e57a !important;
+  }
+  body.o_nexus_dark.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections .o_pmk_ai__btn {
+    border-color: #3d414a !important;
+    background: #272a30 !important;
+    color: #e5e7eb !important;
+  }
+  body.o_nexus_dark.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_sections .o_pmk_ai__btn:hover {
+    background: #32363e !important;
+    color: #ffffff !important;
+  }
+  body.o_nexus_dark.pmk-nav-side header.o_navbar nav.o_main_navbar .o_menu_systray {
+    border-top-color: #2c313c !important;
+  }
+}
+
+// ─── 11. Аккуратная рамка-карточка для шапки списков и канбана (pmk-cp-card-frame) ──
+body .o_list_view > .o_control_panel,
+body .o_kanban_view > .o_control_panel,
+body .o_calendar_view > .o_control_panel,
+body .o_pivot_view > .o_control_panel,
+body .o_graph_view > .o_control_panel {
+  margin: 10px 16px 8px !important;
+  padding: 6px 12px !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  border: 1px solid #e4e7ec !important;
+  border-radius: 12px !important;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04) !important;
+}
+body.o_nexus_dark .o_list_view > .o_control_panel,
+body.o_nexus_dark .o_kanban_view > .o_control_panel,
+body.o_nexus_dark .o_calendar_view > .o_control_panel,
+body.o_nexus_dark .o_pivot_view > .o_control_panel,
+body.o_nexus_dark .o_graph_view > .o_control_panel {
+  background: #1f222a !important;
+  background-color: #1f222a !important;
+  border-color: #2f3340 !important;
+}
+
+// ─── 12. Гибридная чёрно-белая схема (Вариант А: графитовые карточки + монохром внутри) ──
+body.pmk-mono-hybrid:not(.o_nexus_dark) {
+  --pmk-canvas-bg: #f4f6f8 !important;
+  --pmk-accent: #111827 !important;
+
+  .o_web_client,
+  .o_action_manager,
+  .o_list_view,
+  .o_kanban_view,
+  .o_form_sheet_bg,
+  .o_pmk_home {
+    background-color: #f4f6f8 !important;
+    --sh-bg: #f4f6f8;
+  }
+
+  .o_pmk_home__kpi,
+  .o_pmk_home__box,
+  .o_pmk_home__card {
+    background: #1e2128 !important;
+    color: #f3f4f6 !important;
+    border-color: #2d323e !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.10) !important;
+
+    .o_pmk_home__muted,
+    .o_pmk_home__note,
+    .text-muted,
+    small {
+      color: #9ca3af !important;
+    }
+
+    a,
+    .o_pmk_home__k-val,
+    .o_pmk_home__k-num,
+    .o_pmk_home__link,
+    .o_pmk_home__danger,
+    h1, h2, h3, h4, strong {
+      color: #f9fafb !important;
+    }
+
+    .o_pmk_home__k {
+      border-color: #2d323e !important;
+      &:hover {
+        background: #272b34 !important;
+      }
+    }
+
+    .o_pmk_home__p,
+    .o_pmk_home__bartrack {
+      background: #272b34 !important;
+      border: 1px solid #363b47 !important;
+      color: #e5e7eb !important;
+    }
+
+    .o_pmk_home__p b,
+    .o_pmk_home__p strong,
+    .o_pmk_home__p > div:first-child,
+    .o_pmk_home__p > span:first-child {
+      color: #f9fafb !important;
+    }
+
+    .o_pmk_home__p:hover,
+    .o_pmk_home__todo:hover,
+    .o_pmk_home__fn:hover,
+    .o_pmk_home__ml:hover {
+      background: #2d323e !important;
+    }
+
+    .o_pmk_home__todo,
+    .o_pmk_home__fn,
+    .o_pmk_home__ml {
+      border-color: #2d323e !important;
+    }
+
+    .o_pmk_home__bar,
+    .o_pmk_home__bar--won,
+    .o_pmk_home__colbar {
+      background: #d1d5db !important;
+    }
+
+    .o_pmk_home__tag,
+    [class*="o_pmk_home__tag--"] {
+      background: #2a2f3a !important;
+      color: #e5e7eb !important;
+      border: 1px solid #3d4352 !important;
+    }
+  }
+
+  .o_pmk_home .fa {
+    filter: grayscale(100%) contrast(1.1);
+  }
+
+  .o_pmk_inline_head .o_statusbar_status .o_arrow_button_current,
+  .o_pmk_inline_head .o_statusbar_status button.btn-primary {
+    background: #111827 !important;
+    color: #ffffff !important;
+  }
+}

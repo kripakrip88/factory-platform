@@ -269,6 +269,34 @@ class SaleOrderMsExport(models.Model):
         super(SaleOrderMsExport, self).write({"pmk_ms_export_state": "done", "pmk_ms_export_note": note[:250],
                                               "pmk_ms_export_at": fields.Datetime.now()})
 
+    def _pmk_ms_push_state(self, state_name):
+        """Установить статус счёта в МоёмСкладе (Оплачен / Предоплата получена / Постоплата).
+        Выполняется безопасно: ошибки сети/МС не мешают сохранить оплату в Odoo.
+        На нейтрализованной тестовой копии (odoo_stage) в боевой МС не пишем."""
+        self.ensure_one()
+        if not self.pmk_ms_id or not state_name:
+            return False
+        if self.pmk_ms_state == state_name:
+            return True
+        if self.env["ir.config_parameter"].sudo().get_param("database.is_neutralized"):
+            super(SaleOrderMsExport, self.sudo().with_context(pmk_ms_sync=True)).write({"pmk_ms_state": state_name})
+            return True
+        try:
+            ms = self.env["pmk.moysklad"].sudo()
+            cache = {}
+            st = ms._ms_invoice_state(state_name, cache)
+            if not st:
+                return False
+            ms._ms_write("PUT", "entity/invoiceout/%s" % self.pmk_ms_id, {"state": st})
+            super(SaleOrderMsExport, self.sudo().with_context(pmk_ms_sync=True)).write({"pmk_ms_state": state_name})
+            return True
+        except Exception:
+            _logger.warning(
+                "МойСклад: не удалось выставить статус '%s' у счёта %s (%s)",
+                state_name, self.name, self.pmk_ms_id, exc_info=True,
+            )
+            return False
+
     # ─── Документ МС ────────────────────────────────────────────────────
     def _pmk_ms_payload(self, ms, dry, cache, notes, auto_number=False):
         self.ensure_one()

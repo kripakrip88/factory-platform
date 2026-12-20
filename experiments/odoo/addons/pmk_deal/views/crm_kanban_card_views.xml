@@ -1,20 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
   <!--
-    Карточка канбана воронки (15.10.2026, прототип принят Антоном: «вроде
-    нравится, давай делать»). Заменяет карточку целиком — последней
-    (priority 99), поэтому деньги (crm_lead_money_views.xml) и номер СД
-    (step48_deal_head.xml) здесь собраны заново:
-      • сверху мелко — номер СД и сколько сделка висит;
-      • название, под ним клиент (контрагент — без имени человека);
-      • чипы: вес · цена · маржа (в минус — красным) · «без цены» (жёлтым);
-        у сделки без расчёта — штатный доход (узел o_kanban_card_crm_lead_revenue:
-        на нём прогнозный канбан);
-      • внизу — «ответить до …» (просрочено — красным, сегодня/завтра —
-        жёлтым), «висит N дн» у зависших, звёзды — только если важность
-        поставлена, менеджер. Значок задач (часы) убран: задачи на заводе не
-        ведутся.
-    Оформление — static/src/scss/pipeline_kanban.scss, раздел «Карточка».
+    Карточка канбана воронки сделок (редизайн Attio + Bonsai + ClickUp + Plain).
+    Заменяет карточку целиком (priority 99), сохраняя:
+      • pmk_number прямым потомком .pmk-kc-top (test_step48_deal_head);
+      • скрытый .o_kanban_card_crm_lead_revenue (прогнозный канбан / test_deal_views);
+      • чипы расчёта pmk_chip_margin (test_deal_views);
+      • штатный узел tag_ids (pmk_theme, hidden_nodes.py).
+    Оформление и интерактив: static/src/scss/pipeline_kanban.scss,
+    static/src/js/pipeline_kanban.js, static/src/xml/pipeline_kanban.xml.
   -->
   <record id="view_crm_lead_kanban_card" model="ir.ui.view">
     <field name="name">crm.lead.kanban.pmk.card</field>
@@ -34,49 +28,161 @@
         <field name="rotting_days"/>
         <field name="won_status"/>
         <field name="active"/>
+        <field name="contact_name"/>
+        <field name="phone"/>
+        <field name="partner_id"/>
+        <field name="partner_name"/>
+        <field name="pmk_client_id"/>
+        <field name="quotation_count"/>
+        <field name="sale_order_count"/>
+        <field name="activity_ids"/>
+        <field name="activity_state"/>
+        <field name="activity_date_deadline"/>
+        <field name="activity_summary"/>
+        <field name="date_deadline"/>
+        <field name="date_last_stage_update"/>
+        <field name="user_id"/>
+        <field name="priority"/>
+        <field name="pmk_number"/>
+        <field name="pmk_source"/>
+        <field name="pmk_card_age"/>
+        <field name="pmk_card_price"/>
+        <field name="pmk_deadline_label"/>
+        <field name="pmk_chip_weight"/>
+        <field name="pmk_chip_margin"/>
+        <field name="pmk_no_price_label"/>
       </xpath>
       <xpath expr="//t[@t-name='card']" position="replace">
         <t t-name="card">
           <widget name="web_ribbon" id="lost_ribbon" title="Проиграна" bg_color="text-bg-danger" invisible="won_status != 'lost'"/>
           <widget name="web_ribbon" id="archived_ribbon" title="В архиве" bg_color="text-bg-danger" invisible="active or won_status in ['lost', 'won']"/>
-          <!-- Вариант B (09.12.2026): компактная карточка без пустого footer.
-               pmk_number остаётся прямым потомком .pmk-kc-top (test_step48_deal_head). -->
-          <div class="pmk-kc-top">
-            <field name="pmk_number" class="pmk-kc-number" invisible="not pmk_number"/>
-            <span class="pmk-kc-age"
-                  t-attf-class="{{ record.pmk_card_age_level.raw_value ? 'pmk-kc-age--' + record.pmk_card_age_level.raw_value : '' }}">
-              <field name="pmk_card_age"/>
-            </span>
-            <field name="pmk_source" class="pmk-kc-src" invisible="not pmk_source"/>
-            <div class="pmk-kc-top-r">
-              <field name="priority" widget="priority" invisible="priority == '0'"/>
-              <field name="user_id" widget="many2one_avatar_user" domain="[('share', '=', False)]"/>
+          <div class="pmk-kc-card-body"
+               t-att-data-pmk-overdue="(record.activity_state.raw_value === 'overdue' or record.pmk_deadline_level.raw_value === 'over') ? '1' : '0'"
+               t-att-data-pmk-has-activity="((record.activity_ids.raw_value and record.activity_ids.raw_value.length) or record.date_deadline.raw_value) ? '1' : '0'"
+               t-att-data-pmk-rotting-days="record.rotting_days.raw_value || 0"
+               t-att-data-pmk-rotting="record.is_rotting.raw_value ? '1' : '0'"
+               t-att-data-pmk-stage-date="record.date_last_stage_update.raw_value || ''"
+               t-att-data-pmk-has-phone="record.phone.raw_value ? '1' : '0'"
+               t-att-data-pmk-revenue="record.expected_revenue.raw_value || 0"
+               t-att-data-pmk-has-price="(record.pmk_card_price.raw_value or (record.expected_revenue.raw_value &gt; 0)) ? '1' : '0'"
+               t-att-data-pmk-priority="record.priority.raw_value || '0'"
+               t-att-data-pmk-user-id="record.user_id.raw_value || 0"
+               t-att-data-pmk-user-name="record.user_id.value || ''"
+               t-att-data-pmk-closed="(record.won_status.raw_value === 'won' or record.won_status.raw_value === 'lost') ? '1' : '0'">
+
+            <!-- Верхняя мета-строка: номер СД (прямой потомок .pmk-kc-top) + источник + приоритет -->
+            <div class="pmk-kc-top">
+              <field name="pmk_number" class="pmk-kc-number" invisible="not pmk_number"/>
+              <field name="pmk_source" class="pmk-kc-src" invisible="not pmk_source"/>
+              <div class="pmk-kc-top-r">
+                <field name="priority" widget="priority" invisible="priority == '0'"/>
+              </div>
             </div>
-          </div>
-          <field name="name" class="pmk-kc-title"/>
-          <div class="pmk-kc-row">
-            <field name="pmk_client_id" invisible="not partner_id" class="pmk-kc-client"
-                   options="{'no_open': True}"/>
-            <field name="partner_name" invisible="partner_id or not partner_name" class="pmk-kc-client"/>
-            <field name="contact_name" invisible="partner_id or partner_name" class="pmk-kc-client"/>
-            <field name="pmk_card_price" class="pmk-kc-price" invisible="not pmk_card_price"/>
-          </div>
-          <!-- Теги — штатный узел: тема прячет его всем, кроме группы «Убранное
-               (показать)» (pmk_theme, hidden_nodes.py, шаг 53) — правило бьёт по нему. -->
-          <field name="tag_ids" widget="many2many_tags" options="{'color_field': 'color'}"/>
-          <!-- Узел для прогнозного канбана остаётся в DOM скрытым. -->
-          <div class="o_kanban_card_crm_lead_revenue d-none" invisible="1"/>
-          <div class="pmk-deal-card">
-            <field name="pmk_chip_weight" class="pmk-kc-chip" invisible="not pmk_spec_id or not pmk_chip_weight"/>
-            <field name="pmk_chip_margin" class="pmk-kc-chip pmk-kc-chip--ok" invisible="not pmk_spec_id or not pmk_chip_margin or pmk_chip_margin_bad"/>
-            <field name="pmk_chip_margin" class="pmk-kc-chip pmk-kc-chip--bad" invisible="not pmk_spec_id or not pmk_chip_margin_bad"/>
-            <field name="pmk_no_price_label" class="pmk-kc-chip pmk-kc-chip--warn" invisible="not pmk_no_price_label"/>
-            <span t-if="record.pmk_deadline_label.raw_value" class="pmk-kc-due"
-                  t-attf-class="pmk-kc-due--{{ record.pmk_deadline_level.raw_value }}">
-              <field name="pmk_deadline_label"/>
-            </span>
-            <span class="badge rounded-pill o_mail_resource_rotting_bg pmk-kc-rot" invisible="not is_rotting"
-                  t-att-title="'Зависла: ' + record.rotting_days.value + ' дн в стадии — дольше срока стадии'">висит <t t-esc="record.rotting_days.value"/> дн</span>
+
+            <!-- Заголовок сделки (до 2 строк, 13.5–14px, 600) -->
+            <field name="name" class="pmk-kc-title"/>
+
+            <!-- Структурированные строки с иконкой слева (ClickUp / Attio) -->
+            <div class="pmk-kc-fields">
+              <!-- Компания -->
+              <div class="pmk-kc-item" data-pmk-row="company"
+                   t-if="record.partner_id.raw_value or record.partner_name.raw_value">
+                <i class="pmk-kc-ico fa fa-building-o" data-pmk-icon="company" title="Компания"/>
+                <field name="pmk_client_id" invisible="not partner_id" class="pmk-kc-val pmk-kc-company"
+                       options="{'no_open': True}"/>
+                <field name="partner_name" invisible="partner_id or not partner_name" class="pmk-kc-val pmk-kc-company"/>
+              </div>
+
+              <!-- Имя контакта -->
+              <div class="pmk-kc-item" data-pmk-row="contact"
+                   t-if="record.contact_name.raw_value">
+                <i class="pmk-kc-ico fa fa-user-o" data-pmk-icon="contact" title="Контакт"/>
+                <field name="contact_name" class="pmk-kc-val pmk-kc-contact"/>
+              </div>
+
+              <!-- Телефон (кликабельный tel:) -->
+              <div class="pmk-kc-item" data-pmk-row="phone"
+                   t-if="record.phone.raw_value">
+                <i class="pmk-kc-ico fa fa-phone" data-pmk-icon="phone" title="Телефон"/>
+                <a class="pmk-kc-val pmk-kc-phone"
+                   t-attf-href="tel:{{ record.phone.raw_value }}">
+                  <t t-esc="record.phone.value"/>
+                </a>
+              </div>
+
+              <!-- Сумма (выразительно, если > 0) -->
+              <div class="pmk-kc-item pmk-kc-item--amount" data-pmk-row="amount"
+                   t-if="record.pmk_card_price.raw_value">
+                <i class="pmk-kc-ico fa fa-rub" data-pmk-icon="amount" title="Сумма"/>
+                <field name="pmk_card_price" class="pmk-kc-val pmk-kc-amount"/>
+              </div>
+
+              <!-- Следующая задача / дедлайн -->
+              <div class="pmk-kc-item" data-pmk-row="deadline"
+                   t-if="record.pmk_deadline_label.raw_value or record.activity_date_deadline.raw_value or record.activity_summary.raw_value">
+                <i class="pmk-kc-ico fa fa-calendar-o" data-pmk-icon="deadline" title="Задача / дедлайн"/>
+                <div class="pmk-kc-deadline-wrap">
+                  <span t-if="record.pmk_deadline_label.raw_value"
+                        class="pmk-kc-due"
+                        t-attf-class="pmk-kc-due--{{ record.pmk_deadline_level.raw_value || 'norm' }}">
+                    <field name="pmk_deadline_label"/>
+                  </span>
+                  <span t-if="record.activity_summary.raw_value or record.activity_date_deadline.raw_value"
+                        class="pmk-kc-act"
+                        t-attf-class="pmk-kc-act--{{ record.activity_state.raw_value || 'planned' }}">
+                    <t t-if="record.activity_summary.raw_value" t-esc="record.activity_summary.value"/>
+                    <t t-if="record.activity_summary.raw_value and record.activity_date_deadline.raw_value"> · </t>
+                    <t t-if="record.activity_date_deadline.raw_value" t-esc="record.activity_date_deadline.value"/>
+                  </span>
+                </div>
+              </div>
+
+              <!-- Счёт / коммерческие предложения -->
+              <div class="pmk-kc-item" data-pmk-row="invoice"
+                   t-if="(record.sale_order_count.raw_value || 0) + (record.quotation_count.raw_value || 0) &gt; 0">
+                <i class="pmk-kc-ico fa fa-file-text-o" data-pmk-icon="invoice" title="Счета"/>
+                <span class="pmk-kc-val pmk-kc-invoice">
+                  Счетов: <t t-esc="(record.sale_order_count.raw_value || 0) + (record.quotation_count.raw_value || 0)"/>
+                </span>
+              </div>
+
+              <!-- Теги (скрывается CSS-ом, если пусто или скрыто темой) -->
+              <div class="pmk-kc-item pmk-kc-item--tags" data-pmk-row="tags">
+                <i class="pmk-kc-ico fa fa-tag" data-pmk-icon="tags" title="Теги"/>
+                <field name="tag_ids" widget="many2many_tags" options="{'color_field': 'color'}"/>
+              </div>
+            </div>
+
+            <!-- Узел для прогнозного канбана остаётся в DOM скрытым. -->
+            <div class="o_kanban_card_crm_lead_revenue d-none" invisible="1"/>
+
+            <!-- Чипы расчёта (вес, маржа, без цены) -->
+            <div class="pmk-deal-card">
+              <field name="pmk_chip_weight" class="pmk-kc-chip" invisible="not pmk_spec_id or not pmk_chip_weight"/>
+              <field name="pmk_chip_margin" class="pmk-kc-chip pmk-kc-chip--ok" invisible="not pmk_spec_id or not pmk_chip_margin or pmk_chip_margin_bad"/>
+              <field name="pmk_chip_margin" class="pmk-kc-chip pmk-kc-chip--bad" invisible="not pmk_spec_id or not pmk_chip_margin_bad"/>
+              <field name="pmk_no_price_label" class="pmk-kc-chip pmk-kc-chip--warn" invisible="not pmk_no_price_label"/>
+            </div>
+
+            <!-- Подвал карточки: дни в этапе слева, менеджер справа -->
+            <div class="pmk-kc-footer">
+              <div class="pmk-kc-footer-l" data-pmk-row="days">
+                <i class="pmk-kc-ico fa fa-clock-o" data-pmk-icon="days" title="Дни в этапе"/>
+                <span class="pmk-kc-age"
+                      t-attf-class="{{ record.pmk_card_age_level.raw_value ? 'pmk-kc-age--' + record.pmk_card_age_level.raw_value : '' }}">
+                  <field name="pmk_card_age"/>
+                </span>
+                <span class="pmk-kc-rot" invisible="not is_rotting"
+                      t-att-title="'Зависла: ' + record.rotting_days.value + ' дн в стадии — дольше срока стадии'">
+                  висит <t t-esc="record.rotting_days.value"/> дн
+                </span>
+              </div>
+              <div class="pmk-kc-footer-r" data-pmk-row="manager" t-if="record.user_id.raw_value">
+                <i class="pmk-kc-ico fa fa-user-circle-o" data-pmk-icon="manager" title="Менеджер"/>
+                <field name="user_id" widget="many2one_avatar_user" domain="[('share', '=', False)]"/>
+                <span class="pmk-kc-mgr-name" t-esc="record.user_id.value"/>
+              </div>
+            </div>
           </div>
         </t>
       </xpath>

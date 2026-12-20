@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <record id="view_product_template_form_pmk_card_design" model="ir.ui.view">
+    <field name="name">product.template.form.pmk.card.design</field>
+    <field name="model">product.template</field>
+    <field name="inherit_id" ref="product.product_template_only_form_view"/>
+    <field name="priority">125</field>
+    <field name="arch" type="xml">
+      <!-- 1. Единый каркас pmk_theme -->
+      <xpath expr="//form" position="attributes">
+        <attribute name="class" add="o_pmk_header_up o_pmk_head_a o_pmk_inline_head o_pmk_product_card" separator=" "/>
+      </xpath>
+
+      <!-- 2. <header> для объединения кнопок и ⚙ в единую пилюлю справа -->
+      <xpath expr="//sheet" position="before">
+        <header>
+          <button name="action_pmk_open_prices" type="object"
+                  string="Все прайсы"
+                  class="btn-secondary o_pmk_keep"
+                  invisible="not purchase_ok"/>
+        </header>
+      </xpath>
+
+      <!-- 3. Прячем штатные артефакты Odoo над заголовком -->
+      <xpath expr="//div[@name='button_box']" position="attributes">
+        <attribute name="invisible">1</attribute>
+      </xpath>
+      <xpath expr="//field[@name='image_1920']" position="attributes">
+        <attribute name="invisible">1</attribute>
+      </xpath>
+      <xpath expr="//div[@name='options']" position="attributes">
+        <attribute name="invisible">1</attribute>
+      </xpath>
+      <xpath expr="//div[hasclass('oe_title')]" position="attributes">
+        <attribute name="invisible">1</attribute>
+      </xpath>
+
+      <!-- 4. Единый системный блок .pmk-doc-top -->
+      <xpath expr="//notebook" position="before">
+        <div class="pmk-doc-top">
+          <div class="oe_title pmk-inv-title">
+            <h1>
+              <field name="name" placeholder="Название номенклатуры" nolabel="1"/>
+            </h1>
+          </div>
+
+          <div class="pmk-prod-main-row">
+            <div class="pmk-prod-f">
+              <label for="categ_id" string="Категория"/>
+              <field name="categ_id" nolabel="1"/>
+            </div>
+            <div class="pmk-prod-f">
+              <label for="default_code" string="Артикул"/>
+              <field name="default_code" nolabel="1" placeholder="—"/>
+            </div>
+            <div class="pmk-prod-f">
+              <label for="uom_id" string="Базовая ед."/>
+              <field name="uom_id" nolabel="1" options="{'no_create': True}"/>
+            </div>
+            <div class="pmk-prod-f">
+              <label for="uom_ids" string="Упаковки / габариты"/>
+              <field name="uom_ids" widget="many2many_tags" nolabel="1" placeholder="—"/>
+            </div>
+            <div class="pmk-prod-f">
+              <label for="pmk_purchase_tax_id" string="НДС покупки"/>
+              <field name="pmk_purchase_tax_id" nolabel="1" options="{'no_create': True, 'no_open': True}" placeholder="Без НДС"/>
+            </div>
+          </div>
+        </div>
+      </xpath>
+
+      <!-- 5. Первая вкладка: убираем дублирующую старую сетку и пустые заметки, оставляем чистый график цены -->
+      <xpath expr="//page[@name='general_information']" position="attributes">
+        <attribute name="string">Динамика цен</attribute>
+      </xpath>
+      <xpath expr="//page[@name='general_information']/group[1]" position="attributes">
+        <attribute name="invisible">1</attribute>
+      </xpath>
+      <xpath expr="//page[@name='general_information']//group[.//field[@name='description']]" position="attributes">
+        <attribute name="invisible">1</attribute>
+      </xpath>
+      <xpath expr="//page[@name='general_information']" position="inside">
+        <div invisible="not purchase_ok">
+          <widget name="pmk_product_price_chart"/>
+        </div>
+      </xpath>
+
+      <!-- 6. Вкладка «Характеристики»: убираем дубль uom_ids (он уже в шапке) и добавляем редактирование марок стали -->
+      <xpath expr="//page[@name='pmk_specs']//field[@name='uom_ids']" position="attributes">
+        <attribute name="invisible">1</attribute>
+      </xpath>
+      <xpath expr="//page[@name='pmk_specs']//field[@name='pmk_sheet_size_label']" position="attributes">
+        <attribute name="invisible">not pmk_sheet_size_label</attribute>
+      </xpath>
+      <xpath expr="//page[@name='pmk_specs']" position="inside">
+        <separator string="Марки стали и варианты (можно добавлять и удалять вручную)"/>
+        <field name="attribute_line_ids" nolabel="1">
+          <list editable="bottom">
+            <field name="attribute_id" options="{'no_create': True}"/>
+            <field name="value_ids" widget="many2many_tags"
+                   options="{'no_create_edit': True}"
+                   context="{'default_attribute_id': attribute_id}"/>
+          </list>
+        </field>
+      </xpath>
+    </field>
+  </record>
+</odoo>

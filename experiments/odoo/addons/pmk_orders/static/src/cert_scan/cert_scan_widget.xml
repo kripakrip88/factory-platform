@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <t t-name="pmk_orders.PmkCertScanWidget">
+    <div class="pmk-cert-scan">
+      <t t-if="meta.has_file">
+        <div class="pmk-cert-scan__card" t-on-click="openModal" title="Нажмите, чтобы открыть и полистать скан">
+          <div class="pmk-cert-scan__thumb">
+            <iframe t-if="meta.is_pdf" t-att-src="thumbUrl" class="pmk-cert-scan__thumb-pdf" tabindex="-1"/>
+            <img t-elif="meta.is_img" t-att-src="thumbUrl" class="pmk-cert-scan__thumb-img" alt="Скан сертификата"/>
+            <div t-else="" class="pmk-cert-scan__thumb-fallback">
+              <i class="fa fa-file-o"/>
+            </div>
+            <div class="pmk-cert-scan__badge" t-esc="badgeText"/>
+            <div class="pmk-cert-scan__overlay">
+              <span class="pmk-cert-scan__overlay-pill">
+                <i class="fa fa-search-plus me-1"/>Открыть скан
+              </span>
+            </div>
+          </div>
+          <div class="pmk-cert-scan__foot">
+            <div class="pmk-cert-scan__fname" t-att-title="meta.filename" t-esc="meta.filename"/>
+            <div class="pmk-cert-scan__fmeta">
+              <span t-if="sizeText" t-esc="sizeText"/>
+              <a t-att-href="meta.download_url" class="pmk-cert-scan__dl" t-on-click.stop="" title="Скачать оригинал">
+                <i class="fa fa-download me-1"/>Скачать
+              </a>
+            </div>
+          </div>
+        </div>
+      </t>
+      <div t-else="" class="pmk-cert-scan__empty">
+        <i class="fa fa-file-o"/>
+        <span>Оригинал скана не найден</span>
+      </div>
+
+      <!-- Полноэкранный просмотрщик по клику на миниатюру -->
+      <div t-if="state.modalOpen" class="pmk-cert-scan__modal-bg" t-on-click="closeModal">
+        <div class="pmk-cert-scan__modal" t-on-click.stop="">
+          <div class="pmk-cert-scan__modal-head">
+            <div class="pmk-cert-scan__modal-title">
+              <span class="pmk-cert-scan__modal-badge" t-esc="badgeText"/>
+              <span t-esc="meta.filename"/>
+            </div>
+            <div class="pmk-cert-scan__modal-actions">
+              <a t-att-href="meta.url" target="_blank" class="pmk-cert-scan__pill-btn">
+                <i class="fa fa-external-link me-1"/>В новой вкладке
+              </a>
+              <a t-att-href="meta.download_url" class="pmk-cert-scan__pill-btn">
+                <i class="fa fa-download me-1"/>Скачать
+              </a>
+              <button type="button" class="pmk-cert-scan__close-btn" t-on-click="closeModal" title="Закрыть (Esc)">
+                <i class="fa fa-times"/>
+              </button>
+            </div>
+          </div>
+          <div class="pmk-cert-scan__modal-body">
+            <iframe t-if="meta.is_pdf" t-att-src="modalUrl" class="pmk-cert-scan__modal-pdf"/>
+            <div t-elif="meta.is_img" class="pmk-cert-scan__modal-img-wrap">
+              <img t-att-src="modalUrl" class="pmk-cert-scan__modal-img" alt="Скан сертификата"/>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </t>
+</templates>

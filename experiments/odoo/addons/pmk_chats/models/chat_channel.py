@@ -287,12 +287,17 @@ class PmkChatChannel(models.Model):
                         if c.get("avatar_url"):
                             member_avatars[uid] = c["avatar_url"]
 
-            # Пропускаем служебные комнаты с ботами-мостами, WhatsApp Status Broadcast и почтовые комнаты (@mailbot)
+            # Пропускаем служебные комнаты с ботами-мостами и WhatsApp Status Broadcast
             if room_name == "WhatsApp Status Broadcast":
                 continue
-            if any(u.startswith("@mailbot:") for u in members):
+            mail_room = (
+                self.env["pmk.mail.matrix.room"].sudo().search([("matrix_room_id", "=", room_id)], limit=1)
+                if "pmk.mail.matrix.room" in self.env else False
+            )
+            if mail_room and mail_room.is_quiet:
+                # Тихую комнату рассылок/спама не выводим в единое окно чатов
                 continue
-            if members and all(u.startswith(("@whatsappbot:", "@telegrambot:", "@maxbot:", "@mailbot:")) for u in members):
+            if not mail_room and members and all(u.startswith(("@whatsappbot:", "@telegrambot:", "@maxbot:", "@mailbot:")) for u in members):
                 continue
 
             # Определяем собственный номер канала (последние 10 цифр) для распознавания ответов с телефона
@@ -300,11 +305,30 @@ class PmkChatChannel(models.Model):
             my_tail = my_digits[-10:] if len(my_digits) >= 10 else my_digits
             my_user_name = (self.user_id.name or "").strip().lower()
 
-            # Определяем подтип источника (WA / TG / внутренний чат), телефон и аватар клиента
-            src_kind = "matrix"
+            # Определяем подтип источника (Почта / WA / TG / MAX / внутренний чат), телефон и аватар клиента
+            src_kind = "mail" if mail_room else "matrix"
             peer_phone = ""
             peer_name = room_name
             peer_avatar = room_avatar
+            if mail_room:
+                # Для почтовых комнат добираем реальное имя и аватарку из Synapse (если не пришли в delta-state)
+                r_enc = urllib.parse.quote(room_id, safe="")
+                if not peer_name or peer_name.startswith("!"):
+                    try:
+                        st_n = self._matrix_call("GET", f"/_matrix/client/v3/rooms/{r_enc}/state/m.room.name", timeout=8)
+                        if isinstance(st_n, dict) and st_n.get("name"):
+                            peer_name = st_n["name"].replace(" · Почта", "").strip()
+                    except Exception:
+                        pass
+                if not peer_name or peer_name.startswith("!") or "pmk.mail.matrix.room" in peer_name:
+                    peer_name = (mail_room.partner_id.name if mail_room.partner_id else "") or mail_room.sender_email
+                if not peer_avatar:
+                    try:
+                        st_a = self._matrix_call("GET", f"/_matrix/client/v3/rooms/{r_enc}/state/m.room.avatar", timeout=8)
+                        if isinstance(st_a, dict) and st_a.get("url"):
+                            peer_avatar = st_a["url"]
+                    except Exception:
+                        pass
             for uid, dname in members.items():
                 if uid.startswith(("@whatsappbot:", "@telegrambot:", "@maxbot:")):
                     continue
@@ -378,10 +402,16 @@ class PmkChatChannel(models.Model):
             msg_events = [e for e in timeline_events if e.get("type") == "m.room.message"]
             if not msg_events:
                 continue
+            # Пропускаем служебные комнаты управления ботов (@maxbot / @whatsappbot / @telegrambot)
+            if not mail_room and any((e.get("sender") or "").startswith(("@maxbot:", "@whatsappbot:", "@telegrambot:")) for e in msg_events):
+                continue
 
             thread = Thread.search([("channel_id", "=", self.id), ("external_peer_id", "=", room_id)], limit=1)
             if not thread:
-                partner = Thread._find_partner_by_phone(peer_phone) if peer_phone else self.env["res.partner"]
+                partner = (
+                    mail_room.partner_id if (mail_room and mail_room.partner_id)
+                    else (Thread._find_partner_by_phone(peer_phone) if peer_phone else self.env["res.partner"])
+                )
                 thread = Thread.create({
                     "channel_id": self.id,
                     "source_type": src_kind,
@@ -392,8 +422,10 @@ class PmkChatChannel(models.Model):
                 })
             else:
                 upd = {}
-                if peer_name and thread.peer_name == room_id:
+                if peer_name and (thread.peer_name == room_id or (thread.peer_name or "").startswith("!")):
                     upd["peer_name"] = peer_name
+                if mail_room and mail_room.partner_id and not thread.partner_id:
+                    upd["partner_id"] = mail_room.partner_id.id
                 if peer_phone and not thread.peer_phone:
                     upd["peer_phone"] = peer_phone
                     if not thread.partner_id:

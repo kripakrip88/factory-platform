@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <data noupdate="1">
+    <record id="dobor_tmpl_aquilon" model="pmk.dobor.template">
+      <field name="name">Аквилон</field>
+      <field name="sequence">10</field>
+      <field name="note">Аквилон вертикальный 57+20+20+33+10 (развёртка 140 мм)</field>
+      <field name="profile_snapshot_json">{"start":{"x":220,"y":220},"segs":[{"len":57,"dir":-90},{"len":20,"dir":180},{"len":20,"dir":0},{"len":33,"dir":90}],"hemLeft":false,"hemRight":true,"hemLen":10,"hemLeftDir":1,"hemRightDir":-1,"lock":false,"paintOn":false,"paintSide":1}</field>
+    </record>
+
+    <record id="dobor_tmpl_konek" model="pmk.dobor.template">
+      <field name="name">Конёк простой</field>
+      <field name="sequence">20</field>
+      <field name="note">Стандартный конёк 150×150 мм с завальцовками</field>
+      <field name="profile_snapshot_json">{"start":{"x":160,"y":310},"segs":[{"len":150,"dir":-30},{"len":150,"dir":30}],"hemLeft":true,"hemRight":true,"hemLen":15,"hemLeftDir":1,"hemRightDir":-1,"lock":false,"paintOn":false,"paintSide":1}</field>
+    </record>
+
+    <record id="dobor_tmpl_karniz" model="pmk.dobor.template">
+      <field name="name">Карнизная планка</field>
+      <field name="sequence">30</field>
+      <field name="note">Карнизная планка 100×70×15 мм</field>
+      <field name="profile_snapshot_json">{"start":{"x":180,"y":260},"segs":[{"len":100,"dir":0},{"len":70,"dir":70},{"len":15,"dir":135}],"hemLeft":false,"hemRight":false,"hemLen":15,"hemLeftDir":1,"hemRightDir":-1,"lock":false,"paintOn":false,"paintSide":1}</field>
+    </record>
+
+    <record id="dobor_tmpl_zhelob" model="pmk.dobor.template">
+      <field name="name">Настенный жёлоб</field>
+      <field name="sequence">40</field>
+      <field name="note">Настенный жёлоб с отгибом и бортиком</field>
+      <field name="profile_snapshot_json">{"start":{"x":160,"y":250},"segs":[{"len":20,"dir":90},{"len":120,"dir":0},{"len":200,"dir":-15},{"len":60,"dir":-90},{"len":20,"dir":180}],"hemLeft":true,"hemRight":false,"hemLen":15,"hemLeftDir":1,"hemRightDir":-1,"lock":false,"paintOn":false,"paintSide":1}</field>
+    </record>
+
+    <record id="dobor_tmpl_vetrovaya" model="pmk.dobor.template">
+      <field name="name">Торцевая (ветровая) планка</field>
+      <field name="sequence">50</field>
+      <field name="note">Ветровая планка 100×80 мм с завальцовками</field>
+      <field name="profile_snapshot_json">{"start":{"x":180,"y":260},"segs":[{"len":100,"dir":0},{"len":80,"dir":90}],"hemLeft":true,"hemRight":true,"hemLen":15,"hemLeftDir":1,"hemRightDir":-1,"lock":false,"paintOn":false,"paintSide":1}</field>
+    </record>
+
+    <record id="dobor_tmpl_otliv" model="pmk.dobor.template">
+      <field name="name">Отлив оконный</field>
+      <field name="sequence">60</field>
+      <field name="note">Оконный отлив 20+150+35 мм с капельником</field>
+      <field name="profile_snapshot_json">{"start":{"x":160,"y":260},"segs":[{"len":20,"dir":90},{"len":150,"dir":10},{"len":35,"dir":90}],"hemLeft":false,"hemRight":true,"hemLen":15,"hemLeftDir":1,"hemRightDir":-1,"lock":false,"paintOn":false,"paintSide":1}</field>
+    </record>
+
+    <record id="dobor_tmpl_parapet" model="pmk.dobor.template">
+      <field name="name">Парапетная крышка</field>
+      <field name="sequence">70</field>
+      <field name="note">П-образная парапетная крышка 50+300+50 мм с капельниками</field>
+      <field name="profile_snapshot_json">{"start":{"x":160,"y":310},"segs":[{"len":50,"dir":-90},{"len":300,"dir":0},{"len":50,"dir":90}],"hemLeft":true,"hemRight":true,"hemLen":15,"hemLeftDir":1,"hemRightDir":-1,"lock":false,"paintOn":false,"paintSide":1}</field>
+    </record>
+
+    <record id="dobor_tmpl_endova" model="pmk.dobor.template">
+      <field name="name">Ендова нижняя</field>
+      <field name="sequence">80</field>
+      <field name="note">Ендова 200×200 мм с отгибами</field>
+      <field name="profile_snapshot_json">{"start":{"x":150,"y":260},"segs":[{"len":200,"dir":25},{"len":200,"dir":-25}],"hemLeft":true,"hemRight":true,"hemLen":15,"hemLeftDir":1,"hemRightDir":-1,"lock":false,"paintOn":false,"paintSide":1}</field>
+    </record>
+
+    <record id="dobor_tmpl_primyk" model="pmk.dobor.template">
+      <field name="name">Планка примыкания</field>
+      <field name="sequence">90</field>
+      <field name="note">Планка примыкания 15+150+100 мм со штробой</field>
+      <field name="profile_snapshot_json">{"start":{"x":200,"y":230},"segs":[{"len":15,"dir":180},{"len":150,"dir":90},{"len":100,"dir":0}],"hemLeft":false,"hemRight":true,"hemLen":15,"hemLeftDir":1,"hemRightDir":-1,"lock":false,"paintOn":false,"paintSide":1}</field>
+    </record>
+
+    <record id="dobor_tmpl_ugol_out" model="pmk.dobor.template">
+      <field name="name">Угол наружный</field>
+      <field name="sequence">100</field>
+      <field name="note">Наружный уголок 50×50 мм с завальцовками</field>
+      <field name="profile_snapshot_json">{"start":{"x":200,"y":260},"segs":[{"len":50,"dir":0},{"len":50,"dir":90}],"hemLeft":true,"hemRight":true,"hemLen":15,"hemLeftDir":1,"hemRightDir":-1,"lock":false,"paintOn":false,"paintSide":1}</field>
+    </record>
+
+    <record id="dobor_tmpl_ugol_in" model="pmk.dobor.template">
+      <field name="name">Угол внутренний</field>
+      <field name="sequence">110</field>
+      <field name="note">Внутренний уголок 50×50 мм с завальцовками</field>
+      <field name="profile_snapshot_json">{"start":{"x":200,"y":240},"segs":[{"len":50,"dir":90},{"len":50,"dir":0}],"hemLeft":true,"hemRight":true,"hemLen":15,"hemLeftDir":1,"hemRightDir":-1,"lock":false,"paintOn":false,"paintSide":1}</field>
+    </record>
+  </data>
+</odoo>

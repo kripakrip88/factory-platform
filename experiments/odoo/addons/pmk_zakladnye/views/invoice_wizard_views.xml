@@ -21,6 +21,10 @@
               Серии 1.400-15 и 1.400-6/76: «МН 201-5» (шт), погонные — «МН 104-1» (пог. м) или «МН 104-1 L1200» (шт)
             </div>
             <div class="pmk-zk-head__coef">
+              <label for="steel_grade_id" string="Лист"/>
+              <field name="steel_grade_id" options="{'no_create': True, 'no_open': True}"/>
+              <label for="rebar_grade_id" string="Арматура"/>
+              <field name="rebar_grade_id" domain="[('name', 'in', ['А240', 'А400', 'А500С', '25Г2С'])]" options="{'no_create': True, 'no_open': True}"/>
               <label for="markup_coef" string="Коэф. к металлу"/>
               <field name="markup_coef" placeholder="напр. 2,0"/>
             </div>
@@ -35,6 +39,10 @@
               Раскройте нужный номер (МН 101, МН 104, МН 201…) и впишите количество — всё выбранное добавится разом
             </div>
             <div class="pmk-zk-head__coef">
+              <label for="steel_grade_id" string="Лист"/>
+              <field name="steel_grade_id" options="{'no_create': True, 'no_open': True}"/>
+              <label for="rebar_grade_id" string="Арматура"/>
+              <field name="rebar_grade_id" domain="[('name', 'in', ['А240', 'А400', 'А500С', '25Г2С'])]" options="{'no_create': True, 'no_open': True}"/>
               <label for="markup_coef" string="Коэф. к металлу"/>
               <field name="markup_coef" placeholder="напр. 2,0"/>
             </div>
@@ -53,6 +61,8 @@
           <group>
             <group string="Параметры закладной">
               <field name="mark" placeholder="МН 201-5"/>
+              <field name="steel_grade_id" options="{'no_create': True, 'no_open': True}"/>
+              <field name="rebar_grade_id" domain="[('name', 'in', ['А240', 'А400', 'А500С', '25Г2С'])]" options="{'no_create': True, 'no_open': True}"/>
               <field name="uom_mode" widget="radio" options="{'horizontal': True}" invisible="not is_pogon"/>
               <field name="length" invisible="not is_pogon or uom_mode != 'pcs'"/>
               <field name="qty"/>

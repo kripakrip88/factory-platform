@@ -1,0 +1,9 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_pmk_po_reorder_wizard_purchase_user,pmk.po.reorder.wizard.purchase.user,model_pmk_po_reorder_wizard,purchase.group_purchase_user,1,1,1,1
+access_pmk_po_reorder_wizard_base_user,pmk.po.reorder.wizard.base.user,model_pmk_po_reorder_wizard,base.group_user,1,1,1,1
+access_pmk_po_quote_purchase_user,pmk.po.quote.purchase.user,model_pmk_po_quote,purchase.group_purchase_user,1,1,1,1
+access_pmk_po_quote_base_user,pmk.po.quote.base.user,model_pmk_po_quote,base.group_user,1,1,1,1
+access_pmk_po_quote_line_purchase_user,pmk.po.quote.line.purchase.user,model_pmk_po_quote_line,purchase.group_purchase_user,1,1,1,1
+access_pmk_po_quote_line_base_user,pmk.po.quote.line.base.user,model_pmk_po_quote_line,base.group_user,1,1,1,1
+access_pmk_metal_stock_purchase_user,pmk.metal.stock.purchase.user,model_pmk_metal_stock,purchase.group_purchase_user,1,1,1,1
+access_pmk_metal_stock_base_user,pmk.metal.stock.base.user,model_pmk_metal_stock,base.group_user,1,1,1,1

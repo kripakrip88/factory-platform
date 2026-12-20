@@ -5,11 +5,12 @@
 <templates xml:space="preserve">
   <t t-name="pmk_butik.KonstrGrid">
     <div class="o_pmk_butik o_pmk_konstr" t-ref="root" t-att-data-mode="view.mode">
-      <div class="o_pmk_konstr__mode btn-group btn-group-sm" role="group" aria-label="Вид состава">
-        <button type="button" class="btn" t-att-class="view.mode === 'table' ? 'btn-secondary active' : 'btn-light'"
+      <div t-if="view.mode !== 'table' or !specId or state.loading or !state.data"
+           class="o_pmk_konstr__mode pmk-seg-pill" role="group" aria-label="Вид состава">
+        <button type="button" class="pmk-seg-pill__btn" t-att-class="{ 'is-active': view.mode === 'table' }"
                 t-on-click="() => this.setMode('table')" title="Таблица как в Excel: короткая запись, стрелки, вставка из Excel">
           <i class="fa fa-table me-1" aria-hidden="true"/>Таблица</button>
-        <button type="button" class="btn" t-att-class="view.mode === 'detail' ? 'btn-secondary active' : 'btn-light'"
+        <button type="button" class="pmk-seg-pill__btn" t-att-class="{ 'is-active': view.mode === 'detail' }"
                 t-on-click="() => this.setMode('detail')" title="Прежний редактор: раскладка листа, позиции «на разнос», цена закупки строкой">
           <i class="fa fa-list me-1" aria-hidden="true"/>Подробно</button>
       </div>
@@ -22,14 +23,24 @@
       <p t-elif="state.loading or !state.data" class="o_pmk_butik__muted">Загружаю…</p>
       <t t-else="">
         <div class="o_pmk_butik__bar">
-          <button type="button" class="btn btn-secondary btn-sm" t-att-disabled="state.busy" t-on-click="() => this.addRow()">
-            <i class="fa fa-plus me-1" aria-hidden="true"/>Строка</button>
-          <button type="button" class="btn btn-secondary btn-sm" t-att-disabled="state.busy" t-on-click="() => this.addProduct()" title="Ctrl+Enter (на Mac — Cmd+Enter)">
-            <i class="fa fa-cube me-1" aria-hidden="true"/>Изделие</button>
-          <button type="button" class="btn btn-secondary btn-sm" t-att-disabled="state.busy" t-on-click="() => this.duplicate()">
-            <i class="fa fa-clone me-1" aria-hidden="true"/>Копия строки</button>
-          <button type="button" class="btn btn-link btn-sm text-muted" t-att-disabled="state.busy" t-on-click="() => this.remove()">
-            <i class="fa fa-trash-o me-1" aria-hidden="true"/>Удалить строку</button>
+          <div class="pmk-seg-pill" role="group" aria-label="Действия со строками">
+            <button type="button" class="pmk-seg-pill__btn" t-att-disabled="state.busy" t-on-click="() => this.addRow()">
+              <i class="fa fa-plus me-1" aria-hidden="true"/>Строка</button>
+            <button type="button" class="pmk-seg-pill__btn" t-att-disabled="state.busy" t-on-click="() => this.addProduct()" title="Ctrl+Enter (на Mac — Cmd+Enter)">
+              <i class="fa fa-cube me-1" aria-hidden="true"/>Изделие</button>
+            <button type="button" class="pmk-seg-pill__btn" t-att-disabled="state.busy" t-on-click="() => this.duplicate()">
+              <i class="fa fa-clone me-1" aria-hidden="true"/>Копия строки</button>
+            <button type="button" class="pmk-seg-pill__btn is-danger" t-att-disabled="state.busy" t-on-click="() => this.remove()">
+              <i class="fa fa-trash-o me-1" aria-hidden="true"/>Удалить строку</button>
+          </div>
+          <div class="o_pmk_konstr__mode pmk-seg-pill" role="group" aria-label="Вид состава">
+            <button type="button" class="pmk-seg-pill__btn" t-att-class="{ 'is-active': view.mode === 'table' }"
+                    t-on-click="() => this.setMode('table')" title="Таблица как в Excel: короткая запись, стрелки, вставка из Excel">
+              <i class="fa fa-table me-1" aria-hidden="true"/>Таблица</button>
+            <button type="button" class="pmk-seg-pill__btn" t-att-class="{ 'is-active': view.mode === 'detail' }"
+                    t-on-click="() => this.setMode('detail')" title="Прежний редактор: раскладка листа, позиции «на разнос», цена закупки строкой">
+              <i class="fa fa-list me-1" aria-hidden="true"/>Подробно</button>
+          </div>
           <!-- №314: ручные цены — только кнопкой (было → стало при уходе со страницы, js/price_pending.js). -->
           <t t-if="pendingCount">
             <button type="button" class="btn btn-primary btn-sm" t-att-disabled="state.busy" t-on-click="() => this.savePrices()">

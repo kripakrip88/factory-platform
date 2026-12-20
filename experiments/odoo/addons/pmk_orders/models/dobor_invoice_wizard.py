@@ -8,6 +8,7 @@
     завальцовки, расчёт полос из листа 1250 (compute_dobor), себестоимость металла и история продаж.
 """
 import json
+import math
 import re
 
 from odoo import Command, _, api, fields, models
@@ -69,6 +70,30 @@ def _find_dobor_sheet(env, text):
     )
 
 
+def _dobor_resolve_sheet(env, sheet, coating):
+    """Подобрать оцинкованный или окрашенный лист той же толщины в зависимости от цвета."""
+    if not sheet:
+        return sheet
+    Sheet = env["pmk.metal.sheet"]
+    thick = sheet.thickness_mm or 0.0
+    if not thick:
+        return sheet
+    want_painted = bool(coating and (coating.ral_code or "").strip())
+    if want_painted:
+        painted = Sheet.search(
+            [("sheet_type", "ilike", "Окрашен"), ("thickness_mm", "=", thick)], limit=1
+        )
+        if painted:
+            return painted
+    else:
+        zinc = Sheet.search(
+            [("sheet_type", "=", "Оцинкованный"), ("thickness_mm", "=", thick)], limit=1
+        )
+        if zinc:
+            return zinc
+    return sheet
+
+
 def _dobor_sheet_price_sqm(env, sheet, coating, day):
     """Цена листа за 1 м² (₽) на дату day (учитывает окрашенный лист, если задан RAL)."""
     if not sheet:
@@ -84,14 +109,17 @@ def _dobor_sheet_price_sqm(env, sheet, coating, day):
     tmpl = target.product_tmpl_id
     if not tmpl:
         return 0.0, mps
-    seller = tmpl._pmk_find_seller(day)
-    if not seller:
+    avg_p = tmpl._pmk_avg_price(day) if hasattr(tmpl, "_pmk_avg_price") else 0.0
+    if not avg_p:
+        seller = tmpl._pmk_find_seller(day)
+        avg_p = seller.price_discounted if seller else 0.0
+    if not avg_p:
         return 0.0, mps
     if tmpl._pmk_is_sqm():
-        return seller.price_discounted, mps
+        return avg_p, mps
     per_unit = target._pmk_mass_per_unit(tmpl)
     if per_unit:
-        return mps * (seller.price_discounted / per_unit), mps
+        return mps * (avg_p / per_unit), mps
     return 0.0, mps
 
 
@@ -198,8 +226,151 @@ def _parse_dobor_text(env, text):
     return vals, ""
 
 
+_STD_CUTS = [104, 125, 138, 156, 178, 208, 250, 312, 416, 625, 1250]
+
+
+def _round_to_std_cut(mm):
+    v = float(mm or 0)
+    if v <= 0:
+        return 0
+    for c in _STD_CUTS:
+        if c >= v:
+            return c
+    return 1250
+
+
+class PmkDoborBatch(models.Model):
+    _name = "pmk.dobor.batch"
+    _description = "Партия раскроя доборных элементов в счёте"
+    _order = "id asc"
+
+    name = fields.Char("Партия", required=True, default="Партия #1")
+    order_id = fields.Many2one("sale.order", "Счёт", required=True, ondelete="cascade", index=True)
+    calc_method = fields.Selection(
+        [
+            ("std", "1. Стандартная развёртка"),
+            ("stock_fact", "2. Факт. расход + обрезки"),
+            ("coil_fact", "3. Бухта + обрезки"),
+        ],
+        string="Методика расчёта",
+        default="stock_fact",
+        required=True,
+    )
+    markup_coef = fields.Float("Коэф.", digits=(6, 2), default=1.3)
+    bend_price = fields.Float("Цена за гиб, ₽", digits=(8, 2), default=70.0)
+    default_length = fields.Integer("Длина по умолч., мм", default=STANDARD_PLANK_LEN)
+    line_ids = fields.One2many("sale.order.line", "pmk_dobor_group_id", "Позиции партии")
+
+    def _line_to_row_dict(self, line):
+        row = {}
+        if line.pmk_dobor_row_json:
+            try:
+                row = json.loads(line.pmk_dobor_row_json) or {}
+            except Exception:
+                row = {}
+        if not row.get("dev_expr"):
+            dline = getattr(line, "pmk_dobor_line_id", False)
+            if dline:
+                row.setdefault("title", dline.title or "Доборный элемент")
+                row.setdefault("length", int(round(dline.plank_length or self.default_length or STANDARD_PLANK_LEN)))
+                row.setdefault("sheet_id", dline.sheet_id.id if dline.sheet_id else 0)
+                row.setdefault("coating_id", dline.coating_id.id if dline.coating_id else 0)
+                if getattr(dline, "developed_width", 0):
+                    row["dev_expr"] = str(int(round(dline.developed_width)))
+            elif line.name:
+                parsed, err = _parse_dobor_text(self.env, line.name)
+                if not err and parsed:
+                    for k in ("title", "dev_expr", "sheet_id", "coating_id"):
+                        if parsed.get(k):
+                            row.setdefault(k, parsed[k])
+                    if parsed.get("plank_length"):
+                        row.setdefault("length", parsed["plank_length"])
+        row["sol_id"] = line.id
+        row["uid"] = str(line.id)
+        row["qty"] = max(1, int(round(line.product_uom_qty or 1)))
+        row["length"] = int(row.get("length") or self.default_length or STANDARD_PLANK_LEN)
+        row["bends"] = int(line.pmk_dobor_bends or row.get("bends") or 0)
+        row["price_unit"] = float(line.price_unit or 0.0)
+        if not row.get("profile_snapshot_json") and line.pmk_dobor_snapshot_json:
+            row["profile_snapshot_json"] = line.pmk_dobor_snapshot_json
+        return row
+
+    def recalc_prices(self):
+        Wizard = self.env["pmk.dobor.invoice.wizard"]
+        for batch in self:
+            lines = batch.line_ids.filtered(lambda l: not l.display_type)
+            if not lines:
+                continue
+            rows = [batch._line_to_row_dict(l) for l in lines]
+            req = [r for r in rows if (r.get("dev_expr") or "").strip()]
+            if not req:
+                continue
+            res = Wizard.pmk_preview_cut(
+                req, 0, 0, batch.default_length or STANDARD_PLANK_LEN, batch.order_id.id
+            )
+            if not res or not res.get("ok"):
+                continue
+            row_costs = res.get("row_costs") or {}
+            cost_key = (
+                "coil_metal_cost" if batch.calc_method == "coil_fact"
+                else ("stock_metal_cost" if batch.calc_method == "stock_fact" else "std_metal_cost")
+            )
+            coef = float(batch.markup_coef or 0.0)
+            bend_p = float(batch.bend_price or 0.0)
+            for line, r in zip(lines, rows):
+                if r.get("price_manual"):
+                    continue
+                rc = row_costs.get(str(line.id)) or row_costs.get(line.id) or {}
+                metal_cost = float(rc.get(cost_key) or 0.0)
+                bends = max(0, int(r.get("bends") or 0))
+                has_metal = coef > 0 and metal_cost > 0
+                has_bend = bend_p > 0 and bends > 0
+                if has_metal or has_bend:
+                    raw = (metal_cost * coef if has_metal else 0.0) + (bend_p * bends if has_bend else 0.0)
+                    new_price = float(math.ceil(raw))
+                    if abs((line.price_unit or 0.0) - new_price) > 0.001:
+                        line.with_context(pmk_dobor_batch_sync=True).write({"price_unit": new_price})
+
+
+    def write(self, vals):
+        res = super().write(vals)
+        if not self.env.context.get("pmk_dobor_batch_sync") and any(
+            k in vals for k in ("calc_method", "markup_coef", "bend_price", "default_length")
+        ):
+            self.recalc_prices()
+        return res
+
+    def action_recalc_prices(self):
+        self.recalc_prices()
+        return {"type": "ir.actions.client", "tag": "soft_reload"}
+
+    def action_open_in_wizard(self):
+        self.ensure_one()
+        batch_rows = [self._line_to_row_dict(l) for l in self.line_ids.filtered(lambda x: not x.display_type)]
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Партия доборных элементов — %s") % self.name,
+            "res_model": "pmk.dobor.invoice.wizard",
+            "view_mode": "form",
+            "views": [[False, "form"]],
+            "target": "new",
+            "context": {
+                "default_order_id": self.order_id.id,
+                "default_mode": "batch",
+                "default_batch_group_id": self.id,
+                "default_calc_method": self.calc_method or "stock_fact",
+                "default_markup_coef": self.markup_coef or 1.3,
+                "default_bend_price": self.bend_price or 70.0,
+                "default_plank_length": self.default_length or STANDARD_PLANK_LEN,
+                "default_batch_json": json.dumps(batch_rows, ensure_ascii=False),
+            },
+        }
+
+
 class DoborInvoiceWizard(models.TransientModel):
     _name = "pmk.dobor.invoice.wizard"
+    _inherit = ["pmk.user.coef.mixin"]
+    _pmk_coef_fields = ("markup_coef", "bend_price")
     _description = "Подбор доборных элементов в счёт"
 
     order_id = fields.Many2one("sale.order", "Счёт", required=True, ondelete="cascade")
@@ -238,6 +409,16 @@ class DoborInvoiceWizard(models.TransientModel):
 
     # ── Режим «Партия (таблица)» (OWL-грид pmk_dobor_batch_grid) ─────────
     batch_json = fields.Text("Партия (JSON)", default="[]")
+    batch_group_id = fields.Many2one("pmk.dobor.batch", "Редактируемая партия")
+    calc_method = fields.Selection(
+        [
+            ("std", "1. Стандартная развёртка"),
+            ("stock_fact", "2. Факт. расход + обрезки"),
+            ("coil_fact", "3. Бухта + обрезки"),
+        ],
+        string="Методика расчёта",
+        default="std",
+    )
 
     # ── Режим «Один элемент (подробно)» ──────────────────────────────────
     quick_text = fields.Char(
@@ -259,6 +440,7 @@ class DoborInvoiceWizard(models.TransientModel):
         help="Подставляется сам при вводе полок («20+150+30» → 2 гиба + завальцовки), можно поправить руками.",
     )
     qty = fields.Integer("Количество, шт", default=1)
+    total_length_m = fields.Float("Общая длина, м", digits=(12, 2))
     price_unit = fields.Float(
         "Цена за шт, ₽", digits=(12, 2),
         compute="_compute_single_price", store=True, readonly=False,
@@ -293,6 +475,23 @@ class DoborInvoiceWizard(models.TransientModel):
         for key in ("title", "dev_expr", "plank_length", "sheet_id", "coating_id", "qty"):
             if vals.get(key):
                 setattr(self, key, vals[key])
+
+    @api.onchange("qty", "plank_length")
+    def _onchange_qty_total_length_m(self):
+        if (self.plank_length or 0) > 0 and (self.qty or 0) > 0:
+            self.total_length_m = round(self.qty * self.plank_length / 1000.0, 2)
+        else:
+            self.total_length_m = 0.0
+
+    @api.onchange("total_length_m")
+    def _onchange_total_length_m(self):
+        if (self.plank_length or 0) > 0 and (self.total_length_m or 0) > 0:
+            self.qty = max(1, math.ceil(self.total_length_m / (self.plank_length / 1000.0)))
+
+    @api.onchange("coating_id")
+    def _onchange_coating_resolve_sheet(self):
+        if self.sheet_id:
+            self.sheet_id = _dobor_resolve_sheet(self.env, self.sheet_id, self.coating_id)
 
     @api.onchange("dev_expr", "hems")
     def _onchange_dev_bends(self):
@@ -392,10 +591,36 @@ class DoborInvoiceWizard(models.TransientModel):
                 )
 
     @api.model
+    def pmk_dobor_sheets(self):
+        """Уникальные толщины листа для доборок (оцинковка/окрашенный выбираются по цвету)."""
+        sheets = self.env["pmk.metal.sheet"].search(
+            [("sheet_type", "in", ("Оцинкованный", "Окрашенный"))],
+            order="thickness_mm asc, id asc",
+        )
+        by_thick = {}
+        for s in sheets:
+            t = round(float(s.thickness_mm or 0.0), 2)
+            if t <= 0:
+                continue
+            if t not in by_thick or s.sheet_type == "Оцинкованный":
+                by_thick[t] = s
+        out = []
+        for t in sorted(by_thick):
+            s = by_thick[t]
+            lbl = ("%g мм" % t).replace(".", ",")
+            out.append({"id": s.id, "name": lbl, "thickness_mm": t})
+        return out
+
+    @api.model
     def pmk_dobor_coatings(self):
         """Список покрытий (Цинк / RAL) для выпадающего выбора в каждой строке партии."""
         return [
-            {"id": c.id, "name": c.name, "ral_code": c.ral_code or ""}
+            {
+                "id": c.id,
+                "name": c.name,
+                "ral_code": c.ral_code or "",
+                "color_hex": getattr(c, "color_hex", "") or getattr(c, "hex", "") or "",
+            }
             for c in self.env["pmk.dobor.coating"].search([], order="id asc")
         ]
 
@@ -412,12 +637,15 @@ class DoborInvoiceWizard(models.TransientModel):
         def_len = int(default_length or STANDARD_PLANK_LEN)
         price_cache = {}
 
-        def _get_price(row_coat_id):
+        def _get_price(row_sheet_id, row_coat_id):
+            sid = int(row_sheet_id or 0) or (sheet.id if sheet else 0)
             cid = int(row_coat_id or 0) or (default_coating.id if default_coating else 0)
-            if cid not in price_cache:
+            key = (sid, cid)
+            if key not in price_cache:
+                sh = self.env["pmk.metal.sheet"].browse(sid) if sid else self.env["pmk.metal.sheet"]
                 coat = self.env["pmk.dobor.coating"].browse(cid) if cid else self.env["pmk.dobor.coating"]
-                price_cache[cid] = _dobor_sheet_price_sqm(self.env, sheet, coat, day)
-            return price_cache[cid]
+                price_cache[key] = _dobor_sheet_price_sqm(self.env, sh, coat, day)
+            return price_cache[key]
 
         out = []
         for r in rows or []:
@@ -452,7 +680,7 @@ class DoborInvoiceWizard(models.TransientModel):
                     "error": _("длина > %d мм") % int(MAX_LEN),
                 })
                 continue
-            price_sqm, mps = _get_price(r.get("coating_id"))
+            price_sqm, mps = _get_price(r.get("sheet_id"), r.get("coating_id"))
             cut_mm = float(r.get("cut_mm") or 0.0)
             calc_mm = cut_mm if cut_mm > 0 else dev_mm
             area_one = (calc_mm / 1000.0) * (length / 1000.0)
@@ -473,17 +701,35 @@ class DoborInvoiceWizard(models.TransientModel):
         self.ensure_one()
         tmpl = self.env.ref("pmk_orders.product_dobor_typical", raise_if_not_found=False)
         product = tmpl.product_variant_id if tmpl else self.env["sale.order"]._pmk_extra_service_product()
+        DoborTmpl = self.env["pmk.dobor.template"].sudo() if "pmk.dobor.template" in self.env else False
+        tmpl_by_id = {}
+        tmpl_by_name = {}
+        if DoborTmpl:
+            for dt in DoborTmpl.search([("active", "=", True)]):
+                if dt.product_tmpl_id and dt.product_tmpl_id.product_variant_id:
+                    tmpl_by_id[dt.id] = dt.product_tmpl_id.product_variant_id
+                    tmpl_by_name[(dt.name or "").strip().lower()] = dt.product_tmpl_id.product_variant_id
+
+        def _resolve_dobor_product(title_str, template_id=0):
+            if template_id and int(template_id) in tmpl_by_id:
+                return tmpl_by_id[int(template_id)]
+            key = (title_str or "").strip().lower()
+            if key and key in tmpl_by_name:
+                return tmpl_by_name[key]
+            return product
 
         if self.mode == "single":
             if not self.name:
                 raise UserError(self.warning or _("Укажите развёртку и длину планки."))
             if (self.qty or 0) <= 0:
                 raise UserError(_("Количество должно быть больше нуля."))
+            single_prod = _resolve_dobor_product(self.title)
             vals = {
-                "product_id": product.id,
+                "product_id": single_prod.id,
                 "name": self.name,
                 "product_uom_qty": self.qty,
                 "price_unit": self.price_unit,
+                "pmk_dobor_bends": int(self.bends_count or 0),
             }
             if self.line_id:
                 dobor_vals = {
@@ -496,6 +742,14 @@ class DoborInvoiceWizard(models.TransientModel):
                     dobor_vals["sheet_id"] = self.sheet_id.id
                 if self.coating_id:
                     dobor_vals["coating_id"] = self.coating_id.id
+                _dev_mm, _bends, _nums = _parse_dev_expr(self.dev_expr)
+                dobor_vals["bends"] = int(self.bends_count or _bends or 0)
+                if _nums:
+                    segs = [{"len": float(v), "dir": (idx % 2) * 90} for idx, v in enumerate(_nums)]
+                    dobor_vals["profile_snapshot_json"] = json.dumps({
+                        "start": {"x": 180, "y": 300},
+                        "segs": segs,
+                    })
                 self.line_id._pmk_update_from_picker(vals, dobor_vals=dobor_vals)
             else:
                 self.order_id.write({"order_line": [Command.create(vals)]})
@@ -523,30 +777,231 @@ class DoborInvoiceWizard(models.TransientModel):
             if length <= 0 or length > MAX_LEN:
                 errors.append(_("Строка %d: длина %d мм (до %d мм).") % (idx, length, int(MAX_LEN)))
                 continue
+            row_sheet_id = int(r.get("sheet_id") or 0)
+            row_sheet = self.env["pmk.metal.sheet"].browse(row_sheet_id) if row_sheet_id else self.sheet_id
             row_coat_id = int(r.get("coating_id") or 0)
             row_coat = self.env["pmk.dobor.coating"].browse(row_coat_id) if row_coat_id else self.coating_id
+            row_prod = _resolve_dobor_product(r.get("title"), r.get("template_id") or 0)
             valid.append({
+                "product_id": row_prod.id,
                 "name": _dobor_invoice_name(
-                    r.get("title"), dev_mm, length, self.sheet_id, row_coat, dev_expr=dev_raw,
+                    r.get("title"), dev_mm, length, row_sheet, row_coat, dev_expr=dev_raw,
                 ),
                 "qty": max(1, int(r.get("qty") or 1)),
                 "price_unit": float(r.get("price_unit") or 0.0),
+                "bends": max(0, int(float(r.get("bends") if r.get("bends") not in (None, "") else _bends))),
+                "profile_snapshot_json": (r.get("profile_snapshot_json") or "").strip() or False,
+                "sol_id": int(r.get("sol_id") or 0),
+                "row_json": json.dumps({
+                    "title": (r.get("title") or "").strip(),
+                    "dev_expr": dev_raw,
+                    "cut_mm": float(r.get("cut_mm") or 0),
+                    "cut_mode": str(r.get("cut_mode") or ""),
+                    "bends": max(0, int(float(r.get("bends") if r.get("bends") not in (None, "") else _bends))),
+                    "length": length,
+                    "sheet_id": row_sheet.id if row_sheet else 0,
+                    "coating_id": row_coat.id if row_coat else 0,
+                    "template_id": int(r.get("template_id") or 0),
+                    "profile_snapshot_json": (r.get("profile_snapshot_json") or "").strip() or "",
+                    "price_manual": bool(r.get("price_manual")),
+                }, ensure_ascii=False),
             })
         if errors:
             raise UserError("\n".join(errors))
         if not valid:
             raise UserError(_("Введите хотя бы один доборный элемент (укажите развёртку)."))
-        cmds = [
-            Command.create({
-                "product_id": product.id,
-                "name": row["name"],
-                "product_uom_qty": row["qty"],
-                "price_unit": row["price_unit"],
+
+        method = self.calc_method or "std"
+        coef = float(self.markup_coef or 0.0)
+        bend_p = float(self.bend_price or 0.0)
+        if self.batch_group_id:
+            group = self.batch_group_id
+            group.write({
+                "calc_method": method,
+                "markup_coef": coef,
+                "bend_price": bend_p,
+                "default_length": def_len,
             })
-            for row in valid
-        ]
-        if cmds:
-            self.order_id.write({"order_line": cmds})
+            existing_by_id = {l.id: l for l in group.line_ids}
+            kept_ids = set()
+            sync_order = self.order_id.with_context(pmk_dobor_batch_sync=True)
+            cmds = []
+            for row in valid:
+                lvals = {
+                    "product_id": row["product_id"],
+                    "name": row["name"],
+                    "product_uom_qty": row["qty"],
+                    "price_unit": row["price_unit"],
+                    "pmk_dobor_bends": row["bends"],
+                    "pmk_dobor_snapshot_json": row["profile_snapshot_json"],
+                    "pmk_dobor_row_json": row["row_json"],
+                    "pmk_dobor_group_id": group.id,
+                }
+                sid = row["sol_id"]
+                if sid and sid in existing_by_id:
+                    kept_ids.add(sid)
+                    cmds.append(Command.update(sid, lvals))
+                else:
+                    cmds.append(Command.create(lvals))
+            for sid in existing_by_id:
+                if sid not in kept_ids:
+                    cmds.append(Command.unlink(sid))
+            if cmds:
+                sync_order.write({"order_line": cmds})
+            group.recalc_prices()
+        else:
+            existing_cnt = self.env["pmk.dobor.batch"].search_count([("order_id", "=", self.order_id.id)])
+            group = self.env["pmk.dobor.batch"].create({
+                "name": _("Партия #%d") % (existing_cnt + 1),
+                "order_id": self.order_id.id,
+                "calc_method": method,
+                "markup_coef": coef,
+                "bend_price": bend_p,
+                "default_length": def_len,
+            })
+            cmds = [
+                Command.create({
+                    "product_id": row["product_id"],
+                    "name": row["name"],
+                    "product_uom_qty": row["qty"],
+                    "price_unit": row["price_unit"],
+                    "pmk_dobor_bends": row["bends"],
+                    "pmk_dobor_snapshot_json": row["profile_snapshot_json"],
+                    "pmk_dobor_row_json": row["row_json"],
+                    "pmk_dobor_group_id": group.id,
+                })
+                for row in valid
+            ]
+            if cmds:
+                self.order_id.with_context(pmk_dobor_batch_sync=True).write({"order_line": cmds})
+                group.recalc_prices()
+
+    @api.model
+    def pmk_preview_cut(self, rows, sheet_id, coating_id, default_length=2500, order_id=False):
+        """Предварительный раскрой партии доборки + расчёт себестоимости металла
+        по 3 методикам:
+          1) std        — округление до стандартной развёртки;
+          2) stock_fact — фактический раскрой стандартного листа 1250×2500 с распределением обрезков;
+          3) coil_fact  — фактический раскрой с бухты 1250 с распределением обрезков.
+        Если в партии разные цвета (coating_id), раскрой и обрезки считаются отдельно по каждому цвету.
+        """
+        from odoo.addons.pmk_calc.tools import dobor_cut
+
+        sheet = self.env["pmk.metal.sheet"].browse(sheet_id) if sheet_id else self.env["pmk.metal.sheet"]
+        def_coating = self.env["pmk.dobor.coating"].browse(coating_id) if coating_id else self.env["pmk.dobor.coating"]
+        order = self.env["sale.order"].browse(order_id) if order_id else self.env["sale.order"]
+        day = (fields.Date.to_date(order.date_order)
+               if order and order.date_order
+               else fields.Date.context_today(self))
+        def_len = int(default_length or 2500)
+
+        # Группируем строки по металлу и цвету (sheet_id, coating_id), чтобы разные металлы/цвета не мешались
+        by_group = {}
+        for idx, r in enumerate(rows or [], 1):
+            dev_raw = (r.get("dev_expr") or "").strip()
+            dev_mm, _bends, _fl = _parse_dev_expr(dev_raw)
+            if dev_mm <= 0:
+                continue
+            length_mm = int(r.get("length") or def_len or 2500)
+            qty = max(1, int(r.get("qty") or 1))
+            sid = int(r.get("sheet_id") or 0) or (sheet.id if sheet else 0)
+            cid = int(r.get("coating_id") or 0) or (def_coating.id if def_coating else 0)
+            net_area_one = (dev_mm / 1000.0) * (length_mm / 1000.0)
+            by_group.setdefault((sid, cid), []).append({
+                "uid": r.get("uid") or idx,
+                "idx": idx,
+                "dev": float(dev_mm),
+                "length": float(length_mm),
+                "qty": qty,
+                "net_area_one": net_area_one,
+                "net_area_total": net_area_one * qty,
+            })
+
+        if not by_group:
+            return {"ok": False, "error": "Введите хотя бы одну позицию с развёрткой."}
+
+        tot_std = {"sheets": 0, "lengths": [], "length_m": 0.0, "m2": 0.0, "kg": 0.0, "cost_rub": 0, "svgs": [], "net_m2": 0.0}
+        tot_coil = {"sheets": 0, "lengths": [], "length_m": 0.0, "m2": 0.0, "kg": 0.0, "cost_rub": 0, "svgs": [], "net_m2": 0.0}
+        row_costs = {}  # uid -> {stock_metal_cost, coil_metal_cost, stock_k, coil_k}
+
+        for (sid, cid), items in by_group.items():
+            row_sheet = self.env["pmk.metal.sheet"].browse(sid) if sid else sheet
+            coat = self.env["pmk.dobor.coating"].browse(cid) if cid else def_coating
+            price_sqm, mps = _dobor_sheet_price_sqm(self.env, row_sheet, coat, day)
+            if not mps:
+                mps = (row_sheet.thickness_mm if row_sheet and row_sheet.thickness_mm else 0.5) * 7.85
+
+            strips = [(it["dev"], it["length"], "№%d" % it["idx"], it["qty"]) for it in items]
+            try:
+                res = dobor_cut.plan(strips, mps)
+            except Exception as e:
+                return {"ok": False, "error": str(e)}
+            if not res or not res.get("stock"):
+                return {"ok": False, "error": "Не удалось построить раскрой."}
+
+            net_sum = sum(it["net_area_total"] for it in items)
+            st = res["stock"]
+            cl = res["coil"]
+            st_m2 = float(st.get("m2") or 0.0)
+            cl_m2 = float(cl.get("m2") or 0.0)
+            k_st = (st_m2 / net_sum) if net_sum > 0 else 1.0
+            k_cl = (cl_m2 / net_sum) if net_sum > 0 else 1.0
+
+            for it in items:
+                std_area = (_round_to_std_cut(it["dev"]) / 1000.0) * (it["length"] / 1000.0)
+                row_costs[it["uid"]] = {
+                    "std_metal_cost": round(std_area * price_sqm, 2) if price_sqm > 0 else 0.0,
+                    "stock_metal_cost": round(it["net_area_one"] * k_st * price_sqm, 2) if price_sqm > 0 else 0.0,
+                    "coil_metal_cost": round(it["net_area_one"] * k_cl * price_sqm, 2) if price_sqm > 0 else 0.0,
+                    "stock_k": round(k_st, 3),
+                    "coil_k": round(k_cl, 3),
+                }
+
+            for acc, v in ((tot_std, st), (tot_coil, cl)):
+                vm2 = float(v.get("m2") or 0.0)
+                acc["sheets"] += int(v.get("sheets") or 0)
+                acc["length_m"] += float(v.get("length_m") or 0.0)
+                acc["m2"] += vm2
+                acc["kg"] += float(v.get("kg") or 0.0)
+                acc["net_m2"] += net_sum
+                acc["cost_rub"] += int(round(vm2 * price_sqm)) if price_sqm > 0 else 0
+                if v.get("lengths"):
+                    acc["lengths"].append(v["lengths"])
+                for card in (v.get("maps") or [])[:10]:
+                    if len(acc["svgs"]) < 12:
+                        title = dobor_cut.card_title(card)
+                        svg = dobor_cut.sheet_svg(card, title=title, width=420.0)
+                        acc["svgs"].append({"title": title, "count": card.get("count", 1), "svg": svg})
+
+        def _finalize(acc):
+            use_pct = round(100.0 * acc["net_m2"] / acc["m2"], 1) if acc["m2"] > 0 else 0.0
+            waste_pct = round(100.0 * (acc["m2"] - acc["net_m2"]) / acc["net_m2"], 1) if acc["net_m2"] > 0 else 0.0
+            return {
+                "sheets": acc["sheets"],
+                "lengths_text": " + ".join(acc["lengths"]),
+                "total_len_m": round(acc["length_m"], 2),
+                "mass_kg": round(acc["kg"], 1),
+                "use_pct": use_pct,
+                "waste_pct": max(0.0, waste_pct),
+                "area_m2": round(acc["m2"], 2),
+                "cost_rub": acc["cost_rub"],
+                "svgs": acc["svgs"],
+            }
+
+        std_v = _finalize(tot_std)
+        coil_v = _finalize(tot_coil)
+        save_kg = max(0.0, round(std_v["mass_kg"] - coil_v["mass_kg"], 1))
+        save_pct = max(0.0, round(100.0 * save_kg / std_v["mass_kg"], 1)) if std_v["mass_kg"] > 0 else 0.0
+        save_rub = max(0, std_v["cost_rub"] - coil_v["cost_rub"])
+        return {
+            "ok": True,
+            "std": std_v,
+            "coil": coil_v,
+            "save_kg": save_kg,
+            "save_pct": save_pct,
+            "save_rub": save_rub,
+            "row_costs": row_costs,
+        }
 
     def action_add_to_invoice(self):
         self._save_lines()
@@ -683,6 +1138,27 @@ class SaleOrderLineDoborPicker(models.Model):
 
     def action_pmk_open_line_picker(self):
         self.ensure_one()
+        if getattr(self, "pmk_dobor_group_id", False):
+            group = self.pmk_dobor_group_id
+            batch_rows = [group._line_to_row_dict(l) for l in group.line_ids.filtered(lambda x: not x.display_type)]
+            return {
+                "type": "ir.actions.act_window",
+                "name": _("Партия доборных элементов — %s") % group.name,
+                "res_model": "pmk.dobor.invoice.wizard",
+                "view_mode": "form",
+                "views": [[False, "form"]],
+                "target": "new",
+                "context": {
+                    "default_order_id": self.order_id.id,
+                    "default_mode": "batch",
+                    "default_batch_group_id": group.id,
+                    "default_calc_method": group.calc_method or "stock_fact",
+                    "default_markup_coef": group.markup_coef or 1.3,
+                    "default_bend_price": group.bend_price or 70.0,
+                    "default_plank_length": group.default_length or STANDARD_PLANK_LEN,
+                    "default_batch_json": json.dumps(batch_rows, ensure_ascii=False),
+                },
+            }
         dobor_tmpl = self.env.ref("pmk_orders.product_dobor_typical", raise_if_not_found=False)
         if dobor_tmpl and (self.product_template_id == dobor_tmpl
                            or self.product_id.product_tmpl_id == dobor_tmpl):
@@ -693,12 +1169,52 @@ class SaleOrderLineDoborPicker(models.Model):
                 "default_qty": max(1, int(round(self.product_uom_qty or 1))),
                 "default_price_unit": self.price_unit or 0.0,
             }
-            if self.name:
+            dline = getattr(self, "pmk_dobor_line_id", False)
+            if dline:
+                if dline.title:
+                    ctx["default_title"] = dline.title
+                if dline.plank_length:
+                    ctx["default_plank_length"] = int(round(dline.plank_length))
+                if dline.sheet_id:
+                    ctx["default_sheet_id"] = dline.sheet_id.id
+                if dline.coating_id:
+                    ctx["default_coating_id"] = dline.coating_id.id
+                dev_expr = ""
+                snap_raw = getattr(dline, "profile_snapshot_json", "") or ""
+                if snap_raw:
+                    try:
+                        snap = json.loads(snap_raw)
+                        segs = snap.get("segs") or []
+                        lens = [("%g" % float(s.get("len") or 0)).replace(".", ",") for s in segs if float(s.get("len") or 0) > 0]
+                        if lens:
+                            dev_expr = "+".join(lens)
+                    except Exception:
+                        dev_expr = ""
+                if not dev_expr and getattr(dline, "developed_width", 0):
+                    dev_expr = ("%g" % float(dline.developed_width)).replace(".", ",")
+                if dev_expr:
+                    ctx["default_dev_expr"] = dev_expr
+                _dev_mm, bends_from_expr, _nums = _parse_dev_expr(dev_expr)
+                hems_cnt = int(getattr(dline, "hems", 0) or 0)
+                if not hems_cnt:
+                    hems_cnt = int(bool(getattr(dline, "hem_start", False))) + int(bool(getattr(dline, "hem_end", False)))
+                if hems_cnt:
+                    ctx["default_hems"] = str(min(2, hems_cnt))
+                bends_val = int(getattr(self, "pmk_dobor_bends", 0) or getattr(dline, "bends", 0) or 0) or (bends_from_expr + hems_cnt)
+                if bends_val:
+                    ctx["default_bends_count"] = bends_val
+            elif self.name:
                 vals, err = _parse_dobor_text(self.env, self.name)
                 if not err and vals:
                     for key in ("title", "dev_expr", "plank_length", "sheet_id", "coating_id"):
                         if vals.get(key):
                             ctx["default_" + key] = vals[key]
+                    bends_from_expr = 0
+                    if vals.get("dev_expr"):
+                        _dev_mm, bends_from_expr, _nums = _parse_dev_expr(vals["dev_expr"])
+                    b_val = int(getattr(self, "pmk_dobor_bends", 0) or bends_from_expr)
+                    if b_val:
+                        ctx["default_bends_count"] = b_val
             return {
                 "type": "ir.actions.act_window",
                 "name": _("Параметры доборного элемента"),
@@ -709,3 +1225,35 @@ class SaleOrderLineDoborPicker(models.Model):
                 "context": ctx,
             }
         return super().action_pmk_open_line_picker()
+
+
+class SaleOrderDoborBatch(models.Model):
+    _inherit = "sale.order"
+
+    @api.model
+    def action_pmk_group_dobor_lines(self, order_id, line_ids):
+        order = self.browse(int(order_id)).exists()
+        if not order:
+            raise UserError(_("Счёт не найден."))
+        lines = self.env["sale.order.line"].browse([int(x) for x in (line_ids or [])]).exists().filtered(
+            lambda l: l.order_id.id == order.id and not l.display_type and l.pmk_prod_type == "dobor"
+        )
+        if len(lines) < 2:
+            raise UserError(_("Выберите минимум 2 позиции доборных элементов для объединения в партию."))
+        existing_cnt = self.env["pmk.dobor.batch"].search_count([("order_id", "=", order.id)])
+        group = self.env["pmk.dobor.batch"].create({
+            "name": _("Партия #%d") % (existing_cnt + 1),
+            "order_id": order.id,
+            "calc_method": "stock_fact",
+            "markup_coef": 1.3,
+            "bend_price": 70.0,
+            "default_length": STANDARD_PLANK_LEN,
+        })
+        for l in lines:
+            row = group._line_to_row_dict(l)
+            l.with_context(pmk_dobor_batch_sync=True).write({
+                "pmk_dobor_group_id": group.id,
+                "pmk_dobor_row_json": json.dumps(row, ensure_ascii=False),
+            })
+        group.recalc_prices()
+        return {"ok": True, "group_id": group.id, "group_name": group.name, "count": len(lines)}

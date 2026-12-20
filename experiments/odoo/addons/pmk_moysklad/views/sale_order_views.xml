@@ -121,7 +121,7 @@
         <attribute name="optional">hide</attribute>
       </xpath>
       <xpath expr="//field[@name='user_id']" position="after">
-        <field name="pmk_manager_name" optional="show"/>
+        <field name="pmk_manager_name" optional="show" width="155px"/>
       </xpath>
     </field>
   </record>

@@ -54,9 +54,7 @@
     # (_field / _optional_rel / _referrers), как поля pmk_orders.
     "depends": ["pmk_orders", "pmk_bridge", "pmk_purchase", "purchase", "purchase_stock"],
     "data": [
-        # Новых моделей нет — своего файла прав нет: расчёт — pmk.metal.spec
-        # (права pmk_calc, все сотрудники), заявка — штатный заказ поставщику
-        # (права «Закупки: пользователь»; у Игоря и Владимира есть).
+        "security/ir.model.access.csv",
         "data/partner.xml",
         # Шаг З-10: служебные товары «Позиция на разнос» для заявки на металл.
         "data/pending_products.xml",
@@ -65,6 +63,10 @@
         "views/project_task_views.xml",
         # Окно «Заявки на металл» — до меню: пункт ссылается на действие.
         "views/purchase_order_views.xml",
+        "views/supplier_rating_views.xml",
+        "views/metal_stock_views.xml",
+        "views/purchase_compare_views.xml",
+        "views/purchase_reorder_views.xml",
         # «Материал пришёл» (шаг З-5): наследники видов заявки, списка
         # «Заявки на металл» и планировщика — после них.
         "views/metal_arrival_views.xml",
@@ -75,6 +77,9 @@
         "web.assets_backend": [
             "pmk_tech/static/src/catalog_po.js",
             "pmk_tech/static/src/catalog_po.xml",
+            "pmk_tech/static/src/compare_po.js",
+            "pmk_tech/static/src/compare_po.xml",
+            "pmk_tech/static/src/compare_po.scss",
         ],
     },
     # Своих стилей нет: плашки — класс pmk-price-alert темы (светлая и

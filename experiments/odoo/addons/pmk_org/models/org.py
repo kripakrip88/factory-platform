@@ -13,6 +13,10 @@ res.company тот же partner_id — перенос без потерь.
 «с даты — режим», и документ спрашивает «режим на мою дату».
 """
 
+import base64
+import html as _html
+import re
+
 from odoo import _, api, fields, models
 from odoo.addons.pmk_dadata.tools.legal_name import ip_full_print_name, short_name
 from odoo.exceptions import ValidationError
@@ -79,6 +83,11 @@ class PmkOrg(models.Model):
     accountant_name = fields.Char(
         "Главный бухгалтер", help="Необязательно. Заполнено — в печати вторая подпись.")
     logo = fields.Image("Логотип", max_width=512, max_height=512)
+    requisites_file = fields.Binary(
+        "Файл реквизитов", attachment=True,
+        help="Готовый PDF/DOCX с карточкой реквизитов для отправки поставщикам. "
+             "Если не загружен — формируется автоматически PDF из данных карточки.")
+    requisites_filename = fields.Char("Имя файла реквизитов")
 
     regime_ids = fields.One2many("pmk.org.regime", "org_id", "Налоговый режим", copy=True)
     regime_today = fields.Char("Режим сегодня", compute="_compute_regime_today")
@@ -254,6 +263,78 @@ class PmkOrg(models.Model):
         if self.inn:
             self.org_type = seller.org_type_by_inn(self.inn)
         return result
+
+    def pmk_requisites_attachment(self):
+        """Вложение с карточкой реквизитов организации для писем поставщикам.
+
+        Если в карточке загружен файл реквизитов — прикрепляем его.
+        Иначе автоматически генерируем аккуратный PDF из данных организации.
+        """
+        self.ensure_one()
+        org = self.sudo()
+        safe_name = re.sub(r'[^\wА-Яа-яЁё .-]+', '', org.name or "Организация").strip().rstrip(".").replace(" ", "_")
+
+        if org.requisites_file:
+            fname = org.requisites_filename or f"Реквизиты_{safe_name}.pdf"
+            return self.env["ir.attachment"].sudo().create({
+                "name": fname,
+                "datas": org.requisites_file,
+                "res_model": "pmk.org",
+                "res_id": org.id,
+            })
+
+        info = org._pmk_print_info()
+        bank = info.get("bank") or {}
+        rows = [
+            ("Наименование", info.get("name") or org.name),
+            ("ИНН", info.get("inn")),
+            ("КПП", info.get("kpp") if org.org_type != "ip" else ""),
+            (info.get("reg_label") or ("ОГРНИП" if org.org_type == "ip" else "ОГРН"), info.get("reg_number")),
+            ("Юридический адрес", info.get("address")),
+            ("Телефон", info.get("phone")),
+            ("Электронная почта", info.get("email")),
+            ("Банк", bank.get("bank_name") or bank.get("name")),
+            ("БИК", bank.get("bic")),
+            ("Расчётный счёт", bank.get("acc_number")),
+            ("Корр. счёт", bank.get("corr_account") or bank.get("corr_acc")),
+            ("Подписант", " — ".join(p for p in (info.get("signer_position"), info.get("signer_name")) if p)),
+        ]
+        tr_html = "".join(
+            f"<tr><td class='lbl'>{_html.escape(str(lbl))}</td>"
+            f"<td class='val'>{_html.escape(str(val))}</td></tr>"
+            for lbl, val in rows if val
+        )
+        doc_html = f"""<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"/>
+<style>
+  body {{ font-family: DejaVu Sans, Arial, sans-serif; font-size: 11pt; color: #111827; margin: 28px 36px; }}
+  h1 {{ font-size: 16pt; margin: 0 0 6px 0; color: #111827; }}
+  .sub {{ font-size: 10pt; color: #6b7280; margin-bottom: 18px; }}
+  table {{ width: 100%; border-collapse: collapse; }}
+  td {{ padding: 8px 10px; border: 1px solid #d1d5db; vertical-align: top; }}
+  td.lbl {{ width: 32%; background: #f3f4f6; font-weight: 600; color: #374151; }}
+  td.val {{ color: #111827; }}
+</style></head><body>
+  <h1>Карточка реквизитов</h1>
+  <div class="sub">{_html.escape(info.get("name") or org.name or "")}</div>
+  <table>{tr_html}</table>
+</body></html>"""
+
+        pdf_bytes = self.env["ir.actions.report"].sudo()._run_wkhtmltopdf(
+            [doc_html],
+            specific_paperformat_args={
+                "data-report-margin-top": 12,
+                "data-report-header-spacing": 5,
+            },
+        )
+        fname = f"Реквизиты_{safe_name}.pdf"
+        return self.env["ir.attachment"].sudo().create({
+            "name": fname,
+            "datas": base64.b64encode(pdf_bytes),
+            "mimetype": "application/pdf",
+            "res_model": "pmk.org",
+            "res_id": org.id,
+        })
 
     def action_open_partner(self):
         """Карточка контрагента организации — банковские счета и контакты там."""

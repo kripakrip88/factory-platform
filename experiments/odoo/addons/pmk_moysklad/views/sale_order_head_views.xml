@@ -34,22 +34,22 @@
       <xpath expr="//field[@name='pmk_org_id']" position="attributes">
         <attribute name="nolabel">1</attribute>
       </xpath>
-      <xpath expr="//field[@name='pmk_payment_note']" position="attributes">
+      <xpath expr="//field[@name='pmk_payment_cond_id']" position="attributes">
         <attribute name="nolabel">1</attribute>
-        <attribute name="placeholder">100% предоплата</attribute>
+        <attribute name="placeholder">Выберите или добавьте условие оплаты...</attribute>
       </xpath>
       <!-- Доставка — одно поле адреса (Антон 14.10.2026): пусто — самовывоз,
            заполнено — доставка (признак ставит onchange адреса, pmk_orders).
            Переключатель самовывоз/доставка в шапке не показывается. -->
-      <xpath expr="//field[@name='pmk_delivery']" position="attributes">
+      <xpath expr="//field[@name='pmk_delivery_cond_id']" position="attributes">
         <attribute name="nolabel">1</attribute>
-        <attribute name="invisible">1</attribute>
+        <attribute name="invisible">0</attribute>
+        <attribute name="placeholder">Выберите или добавьте условие доставки...</attribute>
       </xpath>
       <xpath expr="//field[@name='pmk_delivery_address']" position="attributes">
         <attribute name="nolabel">1</attribute>
-        <attribute name="invisible">0</attribute>
-        <attribute name="widget">text</attribute>
-        <attribute name="placeholder">Пусто — самовывоз. Иначе — адрес доставки: город, улица, объект</attribute>
+        <attribute name="invisible">pmk_delivery != 'delivery'</attribute>
+        <attribute name="placeholder">Адрес доставки (необязательно)</attribute>
       </xpath>
 
       <!-- Срок изготовления одной строкой «20 рабочих дней» (Антон 14.10.2026):
@@ -81,67 +81,111 @@
            если xpath переноса — прямой потомок правки (вложенный в новый
            div перенос молча не срабатывает, поле остаётся на старом месте). -->
       <xpath expr="//div[@name='pmk_doc_top']/group[@name='sale_header']" position="before">
-        <div class="pmk-inv-head" name="pmk_inv_head">
-          <div class="pmk-inv-f pmk-inv-half" name="pmk_f_org">
-            <div class="pmk-inv-label">
-              <label for="pmk_org_id" string="Организация"/>
-              <span class="pmk-inv-vat" invisible="not pmk_org_inn">ИНН <field name="pmk_org_inn" nolabel="1"/></span>
+        <div class="pmk-inv-head pmk-inv-head--v1" name="pmk_inv_head">
+          <field name="pmk_org_partner_id" invisible="1"/>
+          <field name="pmk_deal_client_id" invisible="1"/>
+          <field name="pmk_spec_id" invisible="1"/>
+
+          <!-- Ряд 1: Организация + компактный р/с | Контрагент | Договор из реестра -->
+          <div class="pmk-inv-main-row" name="pmk_inv_main_row">
+            <div class="pmk-inv-f pmk-inv-f--org" name="pmk_f_org">
+              <div class="pmk-inv-label">
+                <label for="pmk_org_id" string="Организация · р/с"/>
+                <span class="pmk-inv-vat" invisible="not pmk_org_inn">ИНН <field name="pmk_org_inn" nolabel="1"/></span>
+              </div>
+              <div class="pmk-inv-org-combo">
+                <div class="pmk-inv-org-combo__org" name="pmk_f_org_slot"/>
+                <div class="pmk-inv-org-combo__bank" name="pmk_f_bank">
+                  <field name="pmk_bank_id" nolabel="1"
+                         options="{'no_create': True, 'no_open': True}"
+                         context="{'pmk_bank_short': True}"
+                         placeholder="р/с…"
+                         readonly="state in ('cancel', 'sale') or pmk_is_revision"/>
+                </div>
+              </div>
+            </div>
+
+            <div class="pmk-inv-f pmk-inv-f--partner" name="pmk_f_partner">
+              <div class="pmk-inv-label">
+                <label for="partner_id" string="Контрагент"/>
+                <span class="pmk-inv-vat" invisible="not pmk_partner_vat">ИНН <field name="pmk_partner_vat" nolabel="1"/></span>
+              </div>
+            </div>
+
+            <div class="pmk-inv-f pmk-inv-f--contract" name="pmk_f_contract">
+              <label for="pmk_contract_id" string="Договор"/>
+              <field name="pmk_contract_id" nolabel="1"
+                     placeholder="Без договора (по счёту)"
+                     domain="pmk_deal_client_id and [('partner_id', 'child_of', pmk_deal_client_id)] or []"
+                     context="{'default_partner_id': pmk_deal_client_id, 'default_org_id': pmk_org_id}"
+                     readonly="state in ('cancel', 'sale') or pmk_is_revision"/>
             </div>
           </div>
-          <div class="pmk-inv-f pmk-inv-half" name="pmk_f_bank">
-            <label for="pmk_bank_id"/>
-            <field name="pmk_org_partner_id" invisible="1"/>
-            <field name="pmk_bank_id" nolabel="1" options="{'no_create': True}"
-                   readonly="state in ('cancel', 'sale') or pmk_is_revision"/>
-          </div>
-          <div class="pmk-inv-f pmk-inv-half" name="pmk_f_partner">
-            <div class="pmk-inv-label">
-              <label for="partner_id" string="Контрагент"/>
-              <span class="pmk-inv-vat" invisible="not pmk_partner_vat">ИНН <field name="pmk_partner_vat" nolabel="1"/></span>
+
+          <!-- Ряд 2: Компактная 1-строчная сводка условий + разворачиваемая 4-колоночная панель -->
+          <div class="pmk-inv-cond-wrap" name="pmk_inv_cond_wrap">
+            <widget name="pmk_inv_cond_bar"/>
+            <div class="pmk-inv-cond-drawer" name="pmk_inv_cond_drawer">
+              <div class="pmk-inv-f" name="pmk_f_request">
+                <label for="client_order_ref" string="Заявка контрагента"/>
+              </div>
+              <div class="pmk-inv-f" name="pmk_f_object">
+                <label for="pmk_ms_object" string="Объект"/>
+              </div>
+              <div class="pmk-inv-f" name="pmk_f_lead"/>
+              <div class="pmk-inv-f" name="pmk_f_payment">
+                <label for="pmk_payment_cond_id" string="Условия оплаты"/>
+              </div>
+              <div class="pmk-inv-f pmk-inv-span-2" name="pmk_f_delivery">
+                <label for="pmk_delivery_cond_id" string="Условия доставки"/>
+                <div class="pmk-inv-delivery" name="pmk_inv_delivery"/>
+              </div>
+              <div class="pmk-inv-f" name="pmk_f_payterm">
+                <label for="payment_term_id" string="Срок оплаты счёта"/>
+              </div>
+              <div class="pmk-inv-f" name="pmk_f_deal" invisible="not partner_id">
+                <label for="opportunity_id" string="Сделка"/>
+              </div>
+              <div class="pmk-inv-f pmk-inv-span-4" name="pmk_f_note">
+                <label for="pmk_note_plain" string="Прочие условия"/>
+                <field name="pmk_note_plain" nolabel="1"
+                       placeholder="Гарантия, приёмка, особые договорённости — уйдёт в печать"
+                       readonly="state in ('cancel', 'sent') or pmk_is_revision"/>
+              </div>
             </div>
           </div>
-          <div class="pmk-inv-f pmk-inv-half" name="pmk_f_contract">
-            <label for="pmk_ms_contract" string="Договор"/>
-          </div>
-          <div class="pmk-inv-f pmk-inv-half" name="pmk_f_request">
-            <label for="client_order_ref" string="Заявка контрагента"/>
-          </div>
-          <div class="pmk-inv-f pmk-inv-half" name="pmk_f_object">
-            <label for="pmk_ms_object" string="Объект"/>
-          </div>
-          <div class="pmk-inv-f pmk-inv-third" name="pmk_f_lead"/>
-          <div class="pmk-inv-f pmk-inv-third" name="pmk_f_payment">
-            <label for="pmk_payment_note" string="Условия оплаты"/>
-          </div>
-          <div class="pmk-inv-f pmk-inv-third" name="pmk_f_delivery">
-            <label for="pmk_delivery" string="Условия доставки"/>
-            <div class="pmk-inv-delivery" name="pmk_inv_delivery"/>
-          </div>
-          <!-- Последняя строка сетки (19.11.2026): слева вес по расчёту, справа сделка —
-               обычные поля с подписью сверху, по колонкам соседей. Сделка правится:
-               только сделки этого клиента, новую из счёта не заводим. -->
-          <div class="pmk-inv-f pmk-inv-weight-bar" name="pmk_f_weight" invisible="not pmk_weight_text">
-            <div class="pmk-inv-weight">
-              <span class="pmk-inv-weight__label">Вес продукции:</span>
-              <field name="pmk_weight_text" nolabel="1" class="pmk-inv-weight__val"/>
-              <span class="pmk-inv-foot__muted">· по расчёту</span>
-              <field name="pmk_spec_id" nolabel="1" readonly="1" class="pmk-inv-foot__link"/>
+
+          <!-- Ряд 3: Общая KPI-полоса (видна на всех вкладках) -->
+          <div class="pmk-inv-f pmk-inv-weight-bar" name="pmk_f_weight" invisible="not pmk_spec_id and not pmk_weight_text and not pmk_client_price_text">
+            <div class="pmk-inv-weight pmk-inv-kpi-strip">
+              <span class="pmk-inv-kpi-item" invisible="not pmk_weight_text">
+                <span class="pmk-inv-weight__label">Вес продукции:</span>
+                <field name="pmk_weight_text" nolabel="1" class="pmk-inv-weight__val"/>
+              </span>
+              <span class="pmk-inv-kpi-sep" invisible="not pmk_weight_text or not pmk_metal_cost_text">·</span>
+              <span class="pmk-inv-kpi-item" invisible="not pmk_metal_cost_text">
+                <span class="pmk-inv-weight__label">Металл к закупке:</span>
+                <field name="pmk_metal_cost_text" nolabel="1" class="pmk-inv-weight__val"/>
+              </span>
+              <span class="pmk-inv-kpi-sep" invisible="not pmk_margin_text">·</span>
+              <span class="pmk-inv-kpi-item" invisible="not pmk_margin_text">
+                <span class="pmk-inv-weight__label">Маржа над металлом:</span>
+                <field name="pmk_margin_text" nolabel="1" class="pmk-inv-weight__val is-margin"/>
+              </span>
+              <span class="pmk-inv-kpi-sep" invisible="not pmk_client_price_text">·</span>
+              <span class="pmk-inv-kpi-item" invisible="not pmk_client_price_text">
+                <span class="pmk-inv-weight__label">Цена клиенту:</span>
+                <field name="pmk_client_price_text" nolabel="1" class="pmk-inv-weight__val"/>
+              </span>
             </div>
-          </div>
-          <div class="pmk-inv-f pmk-inv-half" name="pmk_f_deal" invisible="not partner_id">
-            <label for="opportunity_id" string="Сделка"/>
-            <field name="pmk_deal_client_id" invisible="1"/>
           </div>
         </div>
       </xpath>
-      <xpath expr="//div[@name='pmk_f_org']" position="inside">
+      <xpath expr="//div[@name='pmk_f_org_slot']" position="inside">
         <xpath expr="//field[@name='pmk_org_id']" position="move"/>
       </xpath>
       <xpath expr="//div[@name='pmk_f_partner']" position="inside">
         <xpath expr="//group[@name='partner_details']/field[@name='partner_id']" position="move"/>
-      </xpath>
-      <xpath expr="//div[@name='pmk_f_contract']" position="inside">
-        <xpath expr="//field[@name='pmk_ms_contract']" position="move"/>
       </xpath>
       <xpath expr="//div[@name='pmk_f_request']" position="inside">
         <xpath expr="//page[@name='other_information']//field[@name='client_order_ref']" position="move"/>
@@ -154,11 +198,20 @@
         <xpath expr="//div[@name='pmk_lead']" position="move"/>
       </xpath>
       <xpath expr="//div[@name='pmk_f_payment']" position="inside">
-        <xpath expr="//field[@name='pmk_payment_note']" position="move"/>
+        <xpath expr="//field[@name='pmk_payment_cond_id']" position="move"/>
       </xpath>
       <xpath expr="//div[@name='pmk_inv_delivery']" position="inside">
-        <xpath expr="//field[@name='pmk_delivery']" position="move"/>
+        <xpath expr="//field[@name='pmk_delivery_cond_id']" position="move"/>
         <xpath expr="//field[@name='pmk_delivery_address']" position="move"/>
+      </xpath>
+      <xpath expr="//div[@name='pmk_f_payterm']" position="inside">
+        <xpath expr="//group[@name='pmk_terms']/field[@name='payment_term_id']" position="move"/>
+      </xpath>
+      <xpath expr="//div[@name='pmk_f_payterm']/field[@name='payment_term_id']" position="attributes">
+        <attribute name="nolabel">1</attribute>
+      </xpath>
+      <xpath expr="//group[@name='pmk_terms']" position="attributes">
+        <attribute name="invisible">1</attribute>
       </xpath>
       <xpath expr="//div[@name='pmk_f_deal']" position="inside">
         <xpath expr="//group[@name='order_details']/field[@name='opportunity_id']" position="move"/>

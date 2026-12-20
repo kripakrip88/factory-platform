@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+  <t t-name="pmk_orders.InvoiceCalcTab">
+    <div t-ref="root" class="pmk-invoice-calc-tab">
+      <t t-if="!specId">
+        <div class="pmk-calc-empty">
+          <div class="pmk-calc-empty__icon">
+            <i class="fa fa-calculator" aria-hidden="true"/>
+          </div>
+          <div class="pmk-calc-empty__body">
+            <div class="pmk-calc-empty__title">Расчёт себестоимости ещё не заведён</div>
+            <div class="pmk-calc-empty__hint">
+              Позиции этого счёта перенесутся в отдельный документ расчёта <strong>СМ-…</strong>,
+              но работать с ним можно прямо здесь — на одном экране.
+            </div>
+          </div>
+          <button type="button"
+                  class="btn btn-primary btn-sm pmk-calc-empty__btn"
+                  t-att-disabled="state.busy or isReadonly or !orderId"
+                  t-on-click="onStartCalc">
+            <i t-if="state.busy" class="fa fa-spinner fa-spin me-1"/>
+            <t t-else=""><i class="fa fa-plus me-1"/></t>
+            Начать расчёт (перенести позиции из счёта)
+          </button>
+        </div>
+      </t>
+
+      <t t-elif="state.loading and !state.data">
+        <div class="pmk-calc-loading text-muted py-4 text-center">
+          <i class="fa fa-spinner fa-spin me-2"/>Загружаю расчёт <t t-esc="specName"/>…
+        </div>
+      </t>
+
+      <t t-elif="state.data">
+        <div class="pmk-calc-grid-flat">
+          <PmkUnifiedCalcButikGrid record="mockSpecRecord"
+                                   refreshing="state.refreshing"
+                                   reloadSeq="state.reloadSeq"
+                                   onRefreshPrices="() => this.onRefreshPrices()"
+                                   onChanged="() => this.onGridChanged()"/>
+        </div>
+      </t>
+    </div>
+  </t>
+
+</templates>

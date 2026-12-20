@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <record id="view_pmk_line_mod_wizard_form" model="ir.ui.view">
+    <field name="name">pmk.line.mod.wizard.form</field>
+    <field name="model">pmk.line.mod.wizard</field>
+    <field name="arch" type="xml">
+      <form string="Модификация позиций">
+        <sheet>
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="text-muted">
+              Отмечено позиций: <strong><field name="selected_count" class="oe_inline"/></strong>
+              · Стоимость включается в цену позиции, разбивка сметы сохраняется в строке.
+            </div>
+            <div class="d-flex gap-2">
+              <button name="action_open_paint_tariff" type="object" string="Тарифы покраски"
+                      class="btn btn-sm btn-link p-0"/>
+              <span class="text-muted">·</span>
+              <button name="action_open_bend_tariff" type="object" string="Тарифы гибки"
+                      class="btn btn-sm btn-link p-0"/>
+            </div>
+          </div>
+
+          <field name="order_id" invisible="1"/>
+          <field name="line_ids" invisible="1"/>
+          <field name="paint_tariff_id" invisible="1"/>
+          <field name="bend_tariff_id" invisible="1"/>
+
+          <group>
+            <group string="Покраска">
+              <field name="add_paint" widget="boolean_toggle"/>
+              <field name="paint_kind" invisible="not add_paint"/>
+              <field name="paint_tariff_line_id" invisible="not add_paint" options="{'no_create': True}"/>
+              <field name="paint_ral" invisible="not add_paint"/>
+              <field name="paint_mode" invisible="not add_paint" widget="radio"/>
+              <field name="paint_area_sqm" invisible="not add_paint or paint_mode != 'sqm'"/>
+              <field name="paint_price_sqm" invisible="not add_paint or paint_mode != 'sqm'"/>
+              <field name="paint_min_unit" invisible="not add_paint or paint_mode != 'sqm'"/>
+              <field name="paint_fixed_unit" invisible="not add_paint or paint_mode != 'fixed'"/>
+              <field name="paint_setup_fee" invisible="not add_paint"/>
+            </group>
+
+            <group string="Гибка (листы / лазер)">
+              <field name="add_bend" widget="boolean_toggle"/>
+              <field name="bend_thickness_mm" invisible="not add_bend"/>
+              <field name="bend_mode" invisible="not add_bend" widget="radio"/>
+              <field name="bend_qty" invisible="not add_bend or bend_mode == 'fixed'"/>
+              <field name="bend_length_m" invisible="not add_bend or bend_mode != 'per_m'"/>
+              <field name="bend_rate" invisible="not add_bend or bend_mode == 'fixed'"/>
+              <field name="bend_fixed_unit" invisible="not add_bend or bend_mode != 'fixed'"/>
+              <field name="bend_setup_fee" invisible="not add_bend"/>
+            </group>
+          </group>
+
+          <separator string="Предпросмотр расчёта (разбивка сметы)"/>
+          <field name="preview_html" nolabel="1"/>
+        </sheet>
+        <footer>
+          <button name="action_apply" type="object" string="Применить к выбранным" class="btn-primary"/>
+          <button name="action_reset" type="object" string="Сбросить модификации" class="btn-secondary"/>
+          <button string="Отмена" class="btn-link" special="cancel"/>
+        </footer>
+      </form>
+    </field>
+  </record>
+</odoo>

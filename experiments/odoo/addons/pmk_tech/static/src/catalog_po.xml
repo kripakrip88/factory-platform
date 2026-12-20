@@ -1,9 +1,280 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
   <t t-name="pmk_tech.CatalogPo">
-    <button type="button" class="btn btn-secondary btn-sm mb-2" t-on-click="open"
-            title="Найти позицию справочника глазами и добавить строкой заявки">
-      <i class="fa fa-book me-1"/>Каталог материалов
-    </button>
+    <div class="pmk-catbar" t-ref="root">
+      <!-- Верхняя строка кнопок на вкладке «Товары» -->
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+        <div class="d-flex align-items-center gap-2">
+          <button type="button" class="btn btn-secondary btn-sm" t-on-click="open"
+                  title="Найти позицию справочника глазами и добавить строкой заявки">
+            <i class="fa fa-book me-1"/>Каталог материалов
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" t-on-click="groupByCategory"
+                  title="Отсортировать позиции по категориям (Лист, Тонкий лист, Прокат, Метизы)">
+            <i class="fa fa-bars me-1"/>Разбить по разделам
+          </button>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" t-on-click="openDispatchModal"
+                t-att-disabled="!uniqueSupplierCount">
+          <i class="fa fa-paper-plane me-1"/>Сформировать запросы (<t t-esc="uniqueSupplierCount"/>)
+        </button>
+      </div>
+
+      <!-- Фолбэк-блок пилюль сверху, только если таблица ещё НЕ разбита на разделы -->
+      <t t-if="!state.loading and !state.hasSections and catRows.length">
+        <div class="pmk-catbar__box">
+          <t t-foreach="catRows" t-as="row" t-key="row.cat">
+            <div class="pmk-catbar__row">
+              <div class="pmk-catbar__cat">
+                <span class="pmk-catbar__cat-name" t-esc="row.cat"/>
+                <span class="pmk-catbar__cat-cnt"><t t-esc="row.count"/> поз.</span>
+              </div>
+              <div class="pmk-catbar__pills">
+                <t t-foreach="row.pills" t-as="p" t-key="p.id">
+                  <span class="pmk-catbar__pill" t-att-title="p.name">
+                    <span t-esc="p.short"/>
+                    <button type="button" class="pmk-catbar__pill-x"
+                            t-on-click="() => this.removeCatSupplier(row.cat, p.id)"
+                            title="Убрать поставщика из этой категории">×</button>
+                  </span>
+                </t>
+                <select class="pmk-catbar__add-sel" t-on-change="(ev) => this.onAddCatSupplier(row.cat, ev)">
+                  <option value="">+ Добавить…</option>
+                  <t t-foreach="row.availableToAdd" t-as="s" t-key="s.id">
+                    <option t-att-value="s.id" t-esc="s.name"/>
+                  </t>
+                </select>
+              </div>
+            </div>
+          </t>
+        </div>
+      </t>
+
+      <!-- Единое окно рассылки: переключение «Матрица» ↔ «Карточки» -->
+      <t t-if="state.dispatchModal">
+        <div class="pmk-cmp__backdrop" t-on-click="closeDispatchModal">
+          <div class="pmk-cmp__modal pmk-cmp__modal--xl" t-on-click.stop="">
+            <div class="pmk-cmp__modal-head">
+              <div class="d-flex align-items-center gap-3 flex-wrap">
+                <span>Рассылка запросов поставщикам (<t t-esc="state.dispatchModal.cards.length"/>)</span>
+                <div class="pmk-dispatch__seg">
+                  <button type="button"
+                          t-att-class="'pmk-dispatch__seg-btn' + (state.dispatchModal.view === 'matrix' ? ' is-on' : '')"
+                          t-on-click="() => this.setDispatchView('matrix')">
+                    Таблица (матрица)
+                  </button>
+                  <button type="button"
+                          t-att-class="'pmk-dispatch__seg-btn' + (state.dispatchModal.view === 'cards' ? ' is-on' : '')"
+                          t-on-click="() => this.setDispatchView('cards')">
+                    Карточки
+                  </button>
+                </div>
+              </div>
+              <button type="button" class="pmk-cmp__del-btn" t-on-click="closeDispatchModal">✕</button>
+            </div>
+
+            <div class="pmk-cmp__modal-body pmk-dispatch__body">
+              <!-- НОВЫЙ ВИД: Компактные блоки по категориям (только свои поставщики) + единая панель отправки -->
+              <t t-if="state.dispatchModal.view === 'matrix'">
+                <!-- Верхняя компактная панель отправки (1 поставщик = 1 объединённый запрос из Odoo) -->
+                <div class="pmk-dispatch__sendbar">
+                  <div class="pmk-dispatch__sendbar-lbl">Отправка из Odoo (объединено по поставщикам):</div>
+                  <div class="pmk-dispatch__sendbar-chips">
+                    <t t-foreach="state.dispatchModal.cards" t-as="card" t-key="card.sup.id">
+                      <div t-att-class="'pmk-dispatch__schip' + (card.sent ? ' is-sent' : '')">
+                        <span class="pmk-dispatch__schip-name" t-att-title="card.sup.name" t-esc="card.short"/>
+                        <select class="pmk-dispatch__schip-sel" t-model="card.channel">
+                          <option value="mail">✉ Почта</option>
+                          <option value="whatsapp">💬 WA</option>
+                          <option value="max">Max</option>
+                          <option value="telegram">TG</option>
+                        </select>
+                        <button type="button" class="pmk-dispatch__schip-eye"
+                                t-on-click="() => this.openPreview(card)"
+                                title="Посмотреть / отредактировать текст перед отправкой">👁</button>
+                        <button type="button"
+                                t-att-disabled="card.sending or !card.lineIds.length"
+                                t-att-class="'pmk-cmp__btn pmk-cmp__btn--xs ' + (card.sent ? 'pmk-cmp__btn--green' : 'pmk-cmp__btn--dark')"
+                                t-on-click="() => this.sendCard(card)">
+                          <t t-if="card.sending">…</t>
+                          <t t-elif="card.sent">✓ Отпр.</t>
+                          <t t-else="">Отпр. (<t t-esc="card.lineIds.length"/>)</t>
+                        </button>
+                      </div>
+                    </t>
+                  </div>
+                </div>
+
+                <!-- 4 компактных блока по категориям (без широкой прокрутки!) -->
+                <div class="pmk-dispatch__blocks">
+                  <t t-foreach="state.dispatchModal.groups" t-as="grp" t-key="grp.cat">
+                    <div class="pmk-dispatch__block">
+                      <div class="pmk-dispatch__block-head">
+                        <span class="pmk-dispatch__block-title" t-esc="grp.cat"/>
+                        <span class="pmk-dispatch__cat-cnt"><t t-esc="grp.lines.length"/> поз.</span>
+                      </div>
+                      <t t-if="grp.cards.length">
+                        <div class="pmk-dispatch__block-scroll">
+                          <table class="pmk-dispatch__matrix">
+                            <thead>
+                              <tr>
+                                <th class="pmk-dispatch__mat-th">Позиция</th>
+                                <t t-foreach="grp.cards" t-as="card" t-key="card.sup.id">
+                                  <th t-att-class="'pmk-dispatch__sup-th-sm' + (card.sent ? ' is-sent' : '')"
+                                      t-on-click="() => this.toggleCardCategory(card, grp)"
+                                      t-att-title="card.sup.name + ' — клик: выбрать/снять всю категорию'">
+                                    <div class="pmk-dispatch__sup-sm-inner">
+                                      <input type="checkbox"
+                                             t-att-checked="isCatAllChecked(card, grp)"
+                                             t-on-click.stop="() => this.toggleCardCategory(card, grp)"/>
+                                      <span t-esc="card.short"/>
+                                    </div>
+                                  </th>
+                                </t>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              <t t-foreach="grp.lines" t-as="l" t-key="l.id">
+                                <tr>
+                                  <td class="pmk-dispatch__mat-td">
+                                    <div class="pmk-dispatch__mat-name" t-esc="l.name"/>
+                                    <div class="pmk-dispatch__mat-sub">
+                                      <t t-if="l.format"><t t-esc="l.format"/> · </t>
+                                      <strong><t t-esc="fmtQty(l.buy_qty)"/> <t t-esc="l.uom"/></strong>
+                                    </div>
+                                  </td>
+                                  <t t-foreach="grp.cards" t-as="card" t-key="card.sup.id">
+                                    <t t-set="checked" t-value="isLineChecked(card, l.id)"/>
+                                    <td t-att-class="'pmk-dispatch__chk-td' + (checked ? ' is-on' : '')"
+                                        t-on-click="() => this.toggleCardLine(card, l.id)">
+                                      <input type="checkbox"
+                                             t-att-checked="checked"
+                                             t-on-click.stop="() => this.toggleCardLine(card, l.id)"/>
+                                    </td>
+                                  </t>
+                                </tr>
+                              </t>
+                            </tbody>
+                          </table>
+                        </div>
+                      </t>
+                      <t t-else="">
+                        <div class="pmk-dispatch__block-empty">Нет выбранных поставщиков для этой категории</div>
+                      </t>
+                    </div>
+                  </t>
+                </div>
+              </t>
+
+              <!-- СТАРЫЙ ВИД: Карточки поставщиков -->
+              <t t-else="">
+                <div class="pmk-dispatch__grid">
+                  <t t-foreach="state.dispatchModal.cards" t-as="card" t-key="card.sup.id">
+                    <div t-att-class="'pmk-dispatch__card' + (card.sent ? ' is-sent' : '')">
+                      <div class="pmk-dispatch__card-head">
+                        <div>
+                          <div class="pmk-dispatch__sup-name" t-esc="card.sup.name"/>
+                          <div class="d-flex flex-wrap gap-1 mt-1">
+                            <t t-foreach="card.cats" t-as="c" t-key="c">
+                              <span class="pmk-cmp__cat-pill" t-esc="c"/>
+                            </t>
+                          </div>
+                        </div>
+                        <span class="pmk-cmp__rate-btn" t-esc="card.sup.rating_label"/>
+                      </div>
+
+                      <div class="pmk-dispatch__items">
+                        <t t-foreach="getLinesByIds(card.initialLineIds)" t-as="l" t-key="l.id">
+                          <label class="pmk-dispatch__item">
+                            <input type="checkbox"
+                                   t-att-checked="isLineChecked(card, l.id)"
+                                   t-on-change="() => this.toggleCardLine(card, l.id)"/>
+                            <span>
+                              <span t-esc="l.name"/>
+                              <t t-if="l.format"> <span style="color:#6b7280;">(<t t-esc="l.format"/>)</span></t>
+                              — <strong><t t-esc="fmtQty(l.buy_qty)"/> <t t-esc="l.uom"/></strong>
+                            </span>
+                          </label>
+                        </t>
+                      </div>
+
+                      <div class="pmk-dispatch__card-foot">
+                        <select class="pmk-cmp__sel pmk-cmp__sel--xs" t-model="card.channel">
+                          <option value="mail">✉ Почта</option>
+                          <option value="whatsapp">💬 WhatsApp</option>
+                          <option value="max">Max (копир.)</option>
+                          <option value="telegram">Telegram (копир.)</option>
+                        </select>
+                        <button type="button"
+                                t-att-class="'pmk-cmp__btn pmk-cmp__btn--xs ' + (card.sent ? 'pmk-cmp__btn--green' : 'pmk-cmp__btn--dark')"
+                                t-on-click="() => this.sendCard(card)">
+                          <t t-if="card.sent">✓ Отправлено</t>
+                          <t t-else="">Отправить (<t t-esc="card.lineIds.length"/> поз.)</t>
+                        </button>
+                      </div>
+                    </div>
+                  </t>
+                </div>
+              </t>
+            </div>
+            <div class="pmk-cmp__modal-foot" style="justify-content:space-between;">
+              <button type="button" class="pmk-cmp__btn" t-on-click="closeDispatchModal">Закрыть</button>
+              <button type="button" class="pmk-cmp__btn pmk-cmp__btn--green" t-on-click="goToCompareTab">
+                Перейти к «Сравнению счетов» →
+              </button>
+            </div>
+
+            <!-- Предпросмотр и редактирование письма/сообщения перед отправкой -->
+            <t t-if="state.dispatchModal.previewCard">
+              <div class="pmk-cmp__backdrop" style="z-index:1070;" t-on-click="closePreview">
+                <div class="pmk-cmp__modal pmk-cmp__modal--wide" t-on-click.stop="">
+                  <div class="pmk-cmp__modal-head">
+                    <span>Запрос для «<t t-esc="state.dispatchModal.previewCard.card.short"/>»</span>
+                    <button type="button" class="pmk-cmp__del-btn" t-on-click="closePreview">✕</button>
+                  </div>
+                  <div class="pmk-cmp__modal-body">
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-2 flex-wrap">
+                      <button type="button"
+                              t-att-class="'pmk-cmp__pill' + (state.dispatchModal.previewCard.includeGost ? ' is-on' : '')"
+                              t-on-click="togglePreviewGost">
+                        <t t-if="state.dispatchModal.previewCard.includeGost">✓ Подставлять ГОСТ</t>
+                        <t t-else="">Без ГОСТ</t>
+                      </button>
+                      <button type="button" class="pmk-cmp__btn pmk-cmp__btn--xs" t-on-click="togglePreviewTemplate">
+                        <t t-if="state.dispatchModal.previewCard.editingTemplate">← К письму</t>
+                        <t t-else="">✎ Шаблон</t>
+                      </button>
+                    </div>
+                    <t t-if="state.dispatchModal.previewCard.editingTemplate">
+                      <label class="pmk-cmp__lbl">Шаблон запроса (переменные: {po_name}, {supplier}, {items})</label>
+                      <textarea class="pmk-cmp__textarea" rows="8" t-model="state.dispatchModal.previewCard.templateDraft"/>
+                      <div class="d-flex justify-content-end mt-2">
+                        <button type="button" class="pmk-cmp__btn pmk-cmp__btn--dark" t-on-click="savePreviewTemplate">
+                          Сохранить шаблон
+                        </button>
+                      </div>
+                    </t>
+                    <t t-else="">
+                      <t t-if="state.dispatchModal.previewCard.card.channel === 'mail'">
+                        <label class="pmk-cmp__lbl">Тема письма</label>
+                        <input type="text" class="pmk-cmp__input mb-2" t-model="state.dispatchModal.previewCard.subject"/>
+                      </t>
+                      <label class="pmk-cmp__lbl">Текст запроса</label>
+                      <textarea class="pmk-cmp__textarea" rows="10" t-model="state.dispatchModal.previewCard.text"/>
+                    </t>
+                  </div>
+                  <div class="pmk-cmp__modal-foot">
+                    <button type="button" class="pmk-cmp__btn" t-on-click="closePreview">Отмена</button>
+                    <button type="button" class="pmk-cmp__btn pmk-cmp__btn--dark" t-on-click="sendFromPreview">
+                      Отправить из Odoo
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </t>
+          </div>
+        </div>
+      </t>
+    </div>
   </t>
 </templates>

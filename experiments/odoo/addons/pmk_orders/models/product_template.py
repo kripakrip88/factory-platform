@@ -23,6 +23,7 @@ SALES_QUICK_CREATE = "pmk_sales_quick_create"
 PMK_PROD_TYPES = [
     ("bolt", "Фундаментные болты"),
     ("zk", "Закладные детали"),
+    ("rebar", "Арматурные каркасы"),
     ("dobor", "Доборные элементы"),
     ("vent", "Вентиляционные зонты"),
     ("ebk", "Элементы безопасности кровли (ЭБК)"),
@@ -37,6 +38,7 @@ PMK_PROD_TYPES = [
 ]
 
 _PROD_TYPE_RULES = (
+    ("rebar", re.compile(r"арматур|каркас\w*\s+(?:арм|кр|пк)|сетк\w*\s+арм", re.I)),
     ("pile", re.compile(r"сва[яийюе]|свс\b|оголовк", re.I)),
     ("bolt", re.compile(r"болт|шпильк|анкер", re.I)),
     ("zk", re.compile(r"закладн|\bмн[\s\-]?\d|\bзд[\s\-]?\d", re.I)),
@@ -166,24 +168,32 @@ class ProductTemplate(models.Model):
         help="Производственная категория изделия (болты, закладные, доборка, ЭБК, сваи…) — "
              "для группировки и последующей привязки этапов производства.",
     )
+    pmk_type_id = fields.Many2one(
+        "pmk.product.type",
+        "Категория изделий (справочник)",
+        index=True,
+        ondelete="set null",
+        help="Настраиваемая категория изделий с собственной иконкой и папкой в номенклатуре.",
+    )
 
     @api.depends("sale_ok", "purchase_ok", "categ_id", "categ_id.parent_path")
     def _compute_pmk_in_sales_catalog(self):
         sales_root = self.env.ref("pmk_orders.product_categ_sales_root", raise_if_not_found=False)
+        service_cat = self.env.ref("pmk_orders.product_categ_services", raise_if_not_found=False)
         mk_service = self.env.ref("pmk_orders.product_mk_service", raise_if_not_found=False)
-        root_id = sales_root.id if sales_root else None
+        root_ids = {r.id for r in (sales_root, service_cat) if r}
         mk_id = mk_service.id if mk_service else None
         for tmpl in self:
             if not tmpl.sale_ok or (mk_id and tmpl.id == mk_id):
                 tmpl.pmk_in_sales_catalog = False
                 continue
             in_sales_branch = False
-            if root_id and tmpl.categ_id:
-                if tmpl.categ_id.id == root_id:
+            if root_ids and tmpl.categ_id:
+                if tmpl.categ_id.id in root_ids:
                     in_sales_branch = True
                 elif tmpl.categ_id.parent_path:
                     path = f"/{tmpl.categ_id.parent_path}"
-                    in_sales_branch = f"/{root_id}/" in path
+                    in_sales_branch = any(f"/{rid}/" in path for rid in root_ids)
             tmpl.pmk_in_sales_catalog = bool(in_sales_branch or not tmpl.purchase_ok)
 
     @api.model

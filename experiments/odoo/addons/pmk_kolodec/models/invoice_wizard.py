@@ -95,6 +95,8 @@ def _kolodec_cost_and_parts(env, kind, mark, steel, day, price_cache=None):
 
 class KolodecInvoiceWizard(models.TransientModel):
     _name = "pmk.kolodec.invoice.wizard"
+    _inherit = ["pmk.user.coef.mixin"]
+    _pmk_coef_fields = ("markup_pct",)
     _description = "Подбор металлоизделий колодцев (ТПР) в счёт"
 
     order_id = fields.Many2one("sale.order", "Счёт", required=True, ondelete="cascade")

@@ -1,0 +1,318 @@
+/* Карточка сотрудника в точном стиле ПМК «Счёт покупателю»:
+   белая карточка-шапка (поля: название сверху, строка снизу + кнопки-пилюли),
+   под ней отдельная карточка с вкладками-пилюлями. */
+.o_pmk_employee_form {
+    .o_form_sheet_bg {
+        background: #f5f6f8 !important;
+        padding: 14px 20px 32px !important;
+    }
+
+    .o_form_sheet {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+
+    /* ── Верхняя карточка-шапка (как в Счёте покупателю) ── */
+    .pmk-emp-card {
+        background: #ffffff;
+        border: 1px solid #e4e7ec;
+        border-radius: 14px;
+        padding: 18px 22px 14px;
+        margin-bottom: 14px;
+        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03);
+    }
+
+    .pmk-emp-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid #f2f4f7;
+        margin-bottom: 14px;
+    }
+
+    .pmk-emp-head__left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+        flex: 1 1 280px;
+    }
+
+    .pmk-emp-avatar {
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        overflow: hidden;
+        flex: 0 0 44px;
+        border: 1px solid #e4e7ec;
+        background: #f9fafb;
+        .o_field_image {
+            margin: 0 !important;
+            width: 44px !important;
+            height: 44px !important;
+            img {
+                width: 44px !important;
+                height: 44px !important;
+                object-fit: cover !important;
+                border-radius: 10px !important;
+            }
+        }
+    }
+
+    .pmk-emp-title-wrap {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    .pmk-emp-kicker {
+        font-size: 11.5px;
+        color: #667085;
+        line-height: 1.2;
+        margin-bottom: 1px;
+    }
+
+    .pmk-emp-name {
+        font-size: 19px !important;
+        font-weight: 600 !important;
+        color: #101828 !important;
+        line-height: 1.25 !important;
+        input {
+            font-size: 19px !important;
+            font-weight: 600 !important;
+            color: #101828 !important;
+            border: 1px solid transparent !important;
+            background: transparent !important;
+            padding: 1px 4px !important;
+            margin-left: -4px !important;
+            border-radius: 6px !important;
+            &:hover,
+            &:focus {
+                border-color: #d0d5dd !important;
+                background: #ffffff !important;
+            }
+        }
+    }
+
+    /* ── Кнопки-пилюли справа в шапке (как в Счёте покупателю) ── */
+    .pmk-emp-head__right {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .pmk-pill-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 32px;
+        padding: 0 13px;
+        border-radius: 999px !important;
+        border: 1px solid #d0d5dd !important;
+        background: #ffffff !important;
+        color: #344054 !important;
+        font-size: 12.5px !important;
+        font-weight: 500 !important;
+        line-height: 1 !important;
+        cursor: pointer;
+        transition: background 0.12s, border-color 0.12s, color 0.12s;
+        &:hover {
+            background: #f9fafb !important;
+            border-color: #98a2b3 !important;
+            color: #101828 !important;
+        }
+        &--primary {
+            background: #101828 !important;
+            border-color: #101828 !important;
+            color: #ffffff !important;
+            &:hover {
+                background: #1d2939 !important;
+                border-color: #1d2939 !important;
+                color: #ffffff !important;
+            }
+        }
+        &--danger {
+            border-color: #fecdca !important;
+            background: #fef3f2 !important;
+            color: #b42318 !important;
+            &:hover {
+                background: #fee4e2 !important;
+                border-color: #fda29b !important;
+                color: #912018 !important;
+            }
+        }
+    }
+
+    .pmk-status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 32px;
+        padding: 0 12px;
+        border-radius: 999px;
+        font-size: 12.5px;
+        font-weight: 500;
+        border: 1px solid transparent;
+        .pmk-status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        &--ok {
+            background: #ecfdf3;
+            border-color: #abefc6;
+            color: #067647;
+            .pmk-status-dot { background: #17b26a; }
+        }
+        &--none {
+            background: #f2f4f7;
+            border-color: #e4e7ec;
+            color: #475467;
+            .pmk-status-dot { background: #98a2b3; }
+        }
+        &--blocked {
+            background: #fef3f2;
+            border-color: #fecdca;
+            color: #b42318;
+            .pmk-status-dot { background: #f04438; }
+        }
+    }
+
+    /* ── Сетка полей «название сверху — поле снизу» (как Организация / Контрагент / Договор) ── */
+    .pmk-emp-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px 16px;
+    }
+
+    .pmk-emp-access-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 20px;
+        max-width: 820px;
+    }
+
+    .pmk-emp-field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+
+        &--wide {
+            grid-column: 1 / -1;
+        }
+
+        > label {
+            font-size: 12px !important;
+            font-weight: 500 !important;
+            color: #475467 !important;
+            margin: 0 !important;
+            line-height: 1.2 !important;
+        }
+
+        .o_field_widget {
+            width: 100% !important;
+            margin: 0 !important;
+        }
+
+        input.o_input,
+        .o_field_many2one input {
+            height: 34px !important;
+            padding: 0 10px !important;
+            border: 1px solid #d0d5dd !important;
+            border-radius: 8px !important;
+            background: #ffffff !important;
+            font-size: 13px !important;
+            color: #101828 !important;
+            &:focus {
+                border-color: #101828 !important;
+                box-shadow: none !important;
+            }
+        }
+    }
+
+    /* ── Нижняя полоска ролей в шапке (как «Доставка: Самовывоз») ── */
+    .pmk-emp-footer-bar {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 14px;
+        padding-top: 12px;
+        border-top: 1px solid #f2f4f7;
+    }
+
+    .pmk-emp-footer-bar__lbl {
+        font-size: 12.5px;
+        font-weight: 500;
+        color: #667085;
+        white-space: nowrap;
+    }
+
+    .pmk-emp-footer-bar__tags {
+        flex: 1 1 auto;
+        margin: 0 !important;
+    }
+
+    /* ── Вкладки-пилюли в нижней карточке (как Изделия | Расчёт | Раскрой | Файлы) ── */
+    .o_notebook {
+        background: #ffffff !important;
+        border: 1px solid #e4e7ec !important;
+        border-radius: 14px !important;
+        padding: 14px 20px 20px !important;
+        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03) !important;
+
+        .o_notebook_headers {
+            margin: 0 0 14px !important;
+        }
+
+        .nav-tabs {
+            border-bottom: 0 !important;
+            gap: 4px !important;
+            background: #f2f4f7;
+            padding: 4px !important;
+            border-radius: 10px;
+            display: inline-flex !important;
+
+            .nav-item {
+                margin: 0 !important;
+            }
+
+            .nav-link {
+                border: 0 !important;
+                border-radius: 7px !important;
+                padding: 5px 14px !important;
+                font-size: 13px !important;
+                font-weight: 500 !important;
+                color: #475467 !important;
+                background: transparent !important;
+                &.active {
+                    background: #ffffff !important;
+                    color: #101828 !important;
+                    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08) !important;
+                }
+                &:hover:not(.active) {
+                    color: #101828 !important;
+                }
+            }
+        }
+
+        .tab-content {
+            border: 0 !important;
+            box-shadow: none !important;
+            padding: 4px 0 0 !important;
+            background: transparent !important;
+        }
+    }
+}

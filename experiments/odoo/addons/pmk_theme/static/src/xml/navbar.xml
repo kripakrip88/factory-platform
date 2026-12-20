@@ -87,6 +87,72 @@
           </t>
         </Dropdown>
       </nav>
+
+      <!-- Древовидное боковое меню с подпапками и сворачиванием (только в режиме pmk-nav-side) -->
+      <nav t-if="!this.ui.isSmall" class="pmk-side-tree" aria-label="Дерево разделов">
+        <t t-foreach="pmkMainApps" t-as="app" t-key="app.id">
+          <t t-set="isCurApp" t-value="menuService.getCurrentApp() === app"/>
+          <t t-set="isOpenApp" t-value="pmkIsSideOpenApp(app.id)"/>
+          <t t-set="secs" t-value="pmkSideSections(app)"/>
+          <div class="pmk-st-group" t-att-class="{ 'is-current': isCurApp, 'is-open': isOpenApp }">
+            <div class="pmk-st-app">
+              <button type="button" class="pmk-st-caret"
+                      t-att-class="{ 'is-empty': !secs.length }"
+                      t-on-click.stop="() => this.pmkToggleSideApp(app.id)"
+                      title="Свернуть / развернуть папку">
+                <i t-if="secs.length" t-att-class="isOpenApp ? 'fa fa-caret-down' : 'fa fa-caret-right'"/>
+              </button>
+              <a class="pmk-st-app-link"
+                 t-att-class="{ 'is-active': isCurApp }"
+                 t-att-href="getMenuItemHref(app)"
+                 t-att-data-menu-xmlid="app.xmlid"
+                 t-att-title="app.name"
+                 t-on-click.prevent="() => this.pmkSelectSideApp(app)">
+                <t t-set="appIco" t-value="pmkSideIcon(app, true)"/>
+                <i t-attf-class="fa {{ appIco[0] }} pmk-st-app-ico" t-attf-style="color: {{ appIco[1] }};" aria-hidden="true"/>
+                <span class="pmk-st-label" t-esc="app.name"/>
+              </a>
+            </div>
+            <div t-if="isOpenApp and secs.length" class="pmk-st-children">
+              <t t-foreach="secs" t-as="sec" t-key="sec.id">
+                <t t-set="sub" t-value="sec.childrenTree or []"/>
+                <t t-if="sub.length">
+                  <t t-set="isSubOpen" t-value="pmkIsSideOpenSec(sec.id)"/>
+                  <div class="pmk-st-subwrap">
+                    <button type="button" class="pmk-st-subhead"
+                            t-on-click.stop="() => this.pmkToggleSideSec(sec.id)">
+                      <i t-att-class="isSubOpen ? 'fa fa-caret-down' : 'fa fa-caret-right'"/>
+                      <t t-set="secIco" t-value="pmkSideIcon(sec, false)"/>
+                      <i t-attf-class="fa {{ secIco[0] }} pmk-st-sub-ico" t-attf-style="color: {{ secIco[1] }};" aria-hidden="true"/>
+                      <span t-esc="sec.name"/>
+                    </button>
+                    <div t-if="isSubOpen" class="pmk-st-sublist">
+                      <a t-foreach="sub" t-as="ch" t-key="ch.id"
+                         class="pmk-st-item pmk-st-item--sub"
+                         t-att-class="{ 'is-active': pmkIsSecActive(ch) }"
+                         t-att-href="getMenuItemHref(ch)"
+                         t-on-click.prevent="() => this.onNavBarDropdownItemSelection(ch)">
+                        <t t-set="chIco" t-value="pmkSideIcon(ch, false)"/>
+                        <i t-attf-class="fa {{ chIco[0] }} pmk-st-sub-ico" t-attf-style="color: {{ chIco[1] }};" aria-hidden="true"/>
+                        <span t-esc="ch.name"/>
+                      </a>
+                    </div>
+                  </div>
+                </t>
+                <a t-else=""
+                   class="pmk-st-item"
+                   t-att-class="{ 'is-active': pmkIsSecActive(sec) }"
+                   t-att-href="getMenuItemHref(sec)"
+                   t-on-click.prevent="() => this.onNavBarDropdownItemSelection(sec)">
+                  <t t-set="secIco" t-value="pmkSideIcon(sec, false)"/>
+                  <i t-attf-class="fa {{ secIco[0] }} pmk-st-sub-ico" t-attf-style="color: {{ secIco[1] }};" aria-hidden="true"/>
+                  <span t-esc="sec.name"/>
+                </a>
+              </t>
+            </div>
+          </div>
+        </t>
+      </nav>
     </xpath>
   </t>
 

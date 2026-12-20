@@ -362,11 +362,16 @@ def best_pack(items, lengths, trim):
     """Перебор порядков и длин листа; trim — обрезать лист по раскладке кратно 50 (бухта)."""
     best, err = None, None
     for L in lengths:
+        seen_sig = set()
         for oname, key in ORDERS.items():
             # равные детали (две крышки, две торцевые панели) — в порядке заказа и в обратном: какой порядок лучше,
             # заранее не знать, а «случайный» порядок по последнему знаку площади разный на разных машинах (12.10)
             for tie in (1, -1):
                 order = sorted(range(len(items)), key=lambda i: (key(items[i]), items[i]["hood"], items[i]["role"], tie * i))
+                sig = tuple((items[i]["hood"], items[i]["role"]) for i in order)
+                if sig in seen_sig:
+                    continue
+                seen_sig.add(sig)
                 try:
                     sheets = pack(items, L, order)
                 except ValueError as e:

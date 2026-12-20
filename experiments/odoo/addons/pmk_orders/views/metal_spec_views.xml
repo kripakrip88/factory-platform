@@ -61,4 +61,200 @@
       </xpath>
     </field>
   </record>
+
+  <!-- Единообразная шапка Summary и вкладки «Раскрой» + «Металл» в документе Расчёт (1-в-1 как в счёте). -->
+  <record id="view_metal_spec_form_unified_tabs" model="ir.ui.view">
+    <field name="name">pmk.metal.spec.form.unified.tabs</field>
+    <field name="model">pmk.metal.spec</field>
+    <field name="inherit_id" ref="pmk_calc.view_metal_spec_form"/>
+    <field name="priority">200</field>
+    <field name="active" eval="True"/>
+    <field name="arch" type="xml">
+      <!-- Скрываем старую 4-карточную шапку и старую плашку «Проверка» — ставим единую компактную KPI-полосу -->
+      <xpath expr="//div[@name='pmk_spec_aside']" position="attributes">
+        <attribute name="invisible">1</attribute>
+      </xpath>
+      <xpath expr="//div[@name='pmk_spec_aside']" position="after">
+        <div class="pmk-inv-f pmk-inv-weight-bar pmk-spec-kpi-bar" name="pmk_spec_kpi_bar">
+          <div class="pmk-inv-weight pmk-inv-kpi-strip">
+            <span class="pmk-inv-kpi-item" invisible="not pmk_hdr_weight_text">
+              <span class="pmk-inv-weight__label">Вес продукции:</span>
+              <field name="pmk_hdr_weight_text" nolabel="1" class="pmk-inv-weight__val"/>
+            </span>
+            <span class="pmk-inv-kpi-sep" invisible="not pmk_hdr_weight_text">·</span>
+            <span class="pmk-inv-kpi-item">
+              <span class="pmk-inv-weight__label">Металл к закупке:</span>
+              <field name="pmk_hdr_metal_cost_text" nolabel="1" class="pmk-inv-weight__val"/>
+            </span>
+            <span class="pmk-inv-kpi-sep">·</span>
+            <span class="pmk-inv-kpi-item">
+              <span class="pmk-inv-weight__label">Маржа над металлом:</span>
+              <field name="pmk_hdr_margin_text" nolabel="1" class="pmk-inv-weight__val is-margin"/>
+            </span>
+            <span class="pmk-inv-kpi-sep">·</span>
+            <span class="pmk-inv-kpi-item">
+              <span class="pmk-inv-weight__label">Цена клиенту:</span>
+              <field name="pmk_hdr_client_price_text" nolabel="1" class="pmk-inv-weight__val"/>
+            </span>
+            <span class="pmk-spec-warn-badge is-client" invisible="not pmk_hdr_unpriced_text">
+              <i class="fa fa-exclamation-circle me-1"/>
+              <field name="pmk_hdr_unpriced_text" nolabel="1"/>
+            </span>
+            <span class="pmk-spec-warn-badge is-metal" invisible="not pmk_hdr_no_metal_price_text">
+              <i class="fa fa-warning me-1"/>
+              <field name="pmk_hdr_no_metal_price_text" nolabel="1"/>
+            </span>
+          </div>
+        </div>
+      </xpath>
+
+      <!-- Скрываем старую вкладку «Металл» (layout с ручными кнопками) и ставим наши единые «Раскрой» и «Металл» -->
+      <xpath expr="//notebook/page[@name='layout']" position="attributes">
+        <attribute name="invisible">1</attribute>
+      </xpath>
+      <xpath expr="//notebook/page[@name='layout']" position="after">
+        <page string="Раскрой" name="pmk_spec_cutting_tab">
+          <widget name="pmk_invoice_cutting_tab"/>
+        </page>
+        <page string="Материал" name="pmk_spec_metal_tab">
+          <widget name="pmk_invoice_metal_tab"/>
+        </page>
+      </xpath>
+    </field>
+  </record>
+
+  <!-- Прямое редактирование Доборных элементов и Вентзонтов прямо внутри Расчёта (СМ-…),
+       физически обновляя связанные документы ДОБ-… / ВЗ-… и черновик счёта. -->
+  <record id="view_metal_spec_form_inline_categories" model="ir.ui.view">
+    <field name="name">pmk.metal.spec.form.inline.categories</field>
+    <field name="model">pmk.metal.spec</field>
+    <field name="inherit_id" ref="pmk_calc.view_metal_spec_form_categories"/>
+    <field name="priority">200</field>
+    <field name="active" eval="True"/>
+    <field name="arch" type="xml">
+      <xpath expr="//page[@name='pmk_cat_dobor']" position="replace">
+        <page string="Доборные элементы" name="pmk_cat_dobor" invisible="not cat_dobor and not dobor_order_ids">
+          <div class="pmk-cat-head">
+            <button name="action_open_dobor" type="object" class="btn-secondary btn-sm" icon="fa-external-link"
+                    string="Открыть документ доборки" invisible="not dobor_order_ids"/>
+            <span class="pmk-cat-muted" invisible="dobor_order_ids">Доборка заведётся при сохранении расчёта.</span>
+            <span class="pmk-cat-draft" invisible="cat_dobor">Черновик — в расчёт не входит</span>
+            <span class="pmk-cat-muted" invisible="not dobor_order_ids">
+              Клик по строке открывает построитель профиля. Правки сохраняются в документ доборки и обновляют черновик счёта.
+            </span>
+            <field name="dobor_order_ids" invisible="1"/>
+            <field name="dobor_primary_id" invisible="1"/>
+          </div>
+          <field name="dobor_line_ids" nolabel="1" context="{'default_order_id': dobor_primary_id, 'pmk_spec_id': id}">
+            <list delete="0">
+              <field name="sequence" widget="pmk_row_grip" string=" " width="28px"/>
+              <field name="pmk_pick" widget="pmk_pick_toggle" string=" " width="40px" options="{'autosave': false, 'pick_source': 'dobor'}"/>
+              <field name="order_id" column_invisible="1"/>
+              <field name="sketch" widget="pmk_svg" string="Профиль"/>
+              <field name="title"/>
+              <field name="coating_id"/>
+              <field name="sheet_id" options="{'no_create': True}" required="1"/>
+              <field name="plank_length" options="{'hide_trailing_zeros': True}"/>
+              <field name="qty" sum="Планок"/>
+              <field name="developed_width" readonly="1" options="{'hide_trailing_zeros': True}"/>
+              <field name="weight_total" readonly="1" digits="[12,1]" sum="Вес"/>
+              <field name="price_unit" string="Цена за шт, ₽"/>
+              <field name="price_total" readonly="1" sum="Сумма"/>
+              <field name="profile_snapshot_json" column_invisible="1"/>
+              <field name="coil_width" column_invisible="1"/>
+              <button name="action_pmk_copy" type="object" icon="fa-clone" class="pmk-row-copy"
+                      title="Копировать строку — встанет сразу под ней"/>
+              <button name="action_pmk_delete" type="object" icon="fa-trash-o" class="pmk-row-delete"
+                      title="Удалить строку" confirm="Удалить строку?"/>
+              <control>
+                <create string="Добавить позицию"/>
+              </control>
+            </list>
+            <form string="Доборка" class="pmk-dobor-form pmk-dialog-fullscreen">
+              <field name="order_id" invisible="1"/>
+              <div class="pmk-dobor-grid">
+                <div class="pmk-dobor-grid__main">
+                  <field name="profile_snapshot_json" widget="pmk_dobor_builder" nolabel="1"/>
+                </div>
+                <div class="pmk-dobor-grid__side">
+                  <group string="Позиция">
+                    <field name="title" placeholder="Если пусто — назовём «Доборка N»"/>
+                    <field name="coating_id"/>
+                    <field name="coating_hex" invisible="1"/>
+                    <field name="sheet_id" options="{'no_create': True}" required="1"/>
+                    <field name="plank_length"/>
+                    <field name="qty"/>
+                    <field name="price_unit" widget="pmk_dobor_price"/>
+                    <div class="pmk-dobor-result-note" colspan="2" invisible="price_unit">
+                      Цена не указана. Введите цену за одну планку вручную.
+                    </div>
+                    <field name="coil_width"/>
+                  </group>
+                  <group string="Результат">
+                    <field name="developed_width" readonly="1"/>
+                    <field name="bends" readonly="1"/>
+                    <field name="weight_one" readonly="1" digits="[12,1]" invisible="not sheet_id"/>
+                    <field name="weight_total" readonly="1" digits="[12,1]" invisible="not sheet_id"/>
+                    <div class="pmk-dobor-result-note" colspan="2" invisible="sheet_id">
+                      Для расчёта веса выберите металл.
+                    </div>
+                    <field name="price_total" string="Сумма позиции, ₽" readonly="1" invisible="not price_unit"/>
+                    <field name="strips" readonly="1"/>
+                    <field name="strip_waste" readonly="1"/>
+                  </group>
+                </div>
+              </div>
+              <field name="hem_left" invisible="1"/>
+              <field name="hem_right" invisible="1"/>
+              <field name="hem_len" invisible="1"/>
+              <field name="lock" invisible="1"/>
+            </form>
+          </field>
+        </page>
+      </xpath>
+
+      <xpath expr="//page[@name='pmk_cat_vent']" position="replace">
+        <page string="Вентзонты" name="pmk_cat_vent" invisible="not cat_vent and not vent_order_ids">
+          <div class="pmk-cat-head">
+            <button name="action_open_vent" type="object" class="btn-secondary btn-sm" icon="fa-external-link"
+                    string="Открыть документ вентзонтов" invisible="not vent_order_ids"/>
+            <span class="pmk-cat-muted" invisible="vent_order_ids">Заказ вентзонтов заведётся при сохранении расчёта.</span>
+            <span class="pmk-cat-draft" invisible="cat_vent">Черновик — в расчёт не входит</span>
+            <span class="pmk-cat-muted" invisible="not vent_order_ids">
+              Правки в таблице сразу сохраняются в документ вентзонтов и обновляют черновик счёта.
+            </span>
+            <field name="vent_order_ids" invisible="1"/>
+            <field name="vent_primary_id" invisible="1"/>
+          </div>
+          <field name="vent_line_ids" nolabel="1" context="{'default_order_id': vent_primary_id, 'pmk_spec_id': id}">
+            <list editable="bottom" delete="0" decoration-danger="spec_error" decoration-warning="sves != 150">
+              <field name="sequence" widget="pmk_row_grip" string=" " width="28px"/>
+              <field name="pmk_pick" widget="pmk_pick_toggle" string=" " width="36px" options="{'autosave': false, 'pick_source': 'vent'}"/>
+              <field name="order_id" column_invisible="1"/>
+              <field name="width" string="Ширина" width="74px"/>
+              <field name="length" string="Длина" width="74px"/>
+              <field name="coating_id" width="145px" required="1" placeholder="Выберите цвет"
+                     options="{'no_create': True, 'no_open': True}"/>
+              <field name="sheet_id" width="165px" options="{'no_create': True, 'no_open': True}"/>
+              <field name="sves" string="Свес" width="60px"/>
+              <field name="qty" string="Кол-во" width="68px" sum="Зонтов"/>
+              <field name="hood_label" string="Зонт" readonly="1" width="110px"/>
+              <field name="total_mass_net_kg" string="Вес, кг" readonly="1" width="76px" sum="Вес"/>
+              <field name="price_unit" string="Цена, ₽" width="90px"/>
+              <field name="price_total" string="Сумма, ₽" readonly="1" width="96px" sum="Сумма"/>
+              <field name="spec_error" column_invisible="1"/>
+              <field name="spec_json" column_invisible="1"/>
+              <field name="sides_swapped" column_invisible="1"/>
+              <field name="warnings_text" column_invisible="1"/>
+              <field name="material_name" column_invisible="1"/>
+              <button name="action_pmk_copy" type="object" icon="fa-clone" class="pmk-row-copy"
+                      title="Копировать строку — встанет сразу под ней"/>
+              <button name="action_pmk_delete" type="object" icon="fa-trash-o" class="pmk-row-delete"
+                      title="Удалить строку" confirm="Удалить строку?"/>
+            </list>
+          </field>
+        </page>
+      </xpath>
+    </field>
+  </record>
 </odoo>

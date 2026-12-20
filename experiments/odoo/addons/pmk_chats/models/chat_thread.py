@@ -2,6 +2,9 @@
 """Диалоги и сообщения единого окна мессенджеров + создание сделок с чертежами в 1 клик."""
 import base64
 import re
+import time
+import urllib.parse
+import uuid
 from datetime import datetime
 
 from markupsafe import Markup, escape
@@ -23,7 +26,7 @@ class PmkChatThread(models.Model):
     channel_id = fields.Many2one("pmk.chat.channel", "Рабочий номер", required=True, ondelete="cascade", index=True)
     channel_type = fields.Selection(related="channel_id.channel_type", store=True, index=True)
     source_type = fields.Selection(
-        [("whatsapp", "WhatsApp"), ("telegram", "Telegram"), ("max", "MAX"), ("matrix", "Внутренний чат")],
+        [("whatsapp", "WhatsApp"), ("telegram", "Telegram"), ("max", "MAX"), ("mail", "Почта"), ("matrix", "Внутренний чат")],
         "Источник", default="whatsapp", index=True,
     )
     user_id = fields.Many2one(related="channel_id.user_id", store=True, index=True, string="Менеджер")
@@ -241,8 +244,8 @@ class PmkChatThread(models.Model):
         domain = []
         if filter_type == "unread":
             domain.append(("unread_count", ">", 0))
-        if channel_type == "max":
-            domain.append(("source_type", "=", "max"))
+        if channel_type in ("max", "mail"):
+            domain.append(("source_type", "=", channel_type))
         elif channel_type in ("telegram", "whatsapp"):
             domain.append("|")
             domain.append(("source_type", "=", channel_type))
@@ -261,6 +264,12 @@ class PmkChatThread(models.Model):
             self.env.user.has_group("pmk_chats.group_chats_manager")
             or self.env.user.has_group("base.group_system")
         )
+        mail_emails = {}
+        if "pmk.mail.matrix.room" in self.env:
+            rids = [t.external_peer_id for t in threads if t.external_peer_id]
+            if rids:
+                for mr in self.env["pmk.mail.matrix.room"].sudo().search([("matrix_room_id", "in", rids)]):
+                    mail_emails[mr.matrix_room_id] = mr.sender_email or ""
         return {
             "is_manager": is_manager,
             "channels": [
@@ -283,7 +292,8 @@ class PmkChatThread(models.Model):
                     "channel_type": t.source_type or t.channel_type,
                     "manager_name": t.user_id.sudo().name,
                     "peer_name": t.peer_name,
-                    "peer_phone": t.peer_phone or "",
+                    "peer_phone": t.peer_phone or (t.partner_id.phone if t.partner_id else "") or "",
+                    "peer_email": mail_emails.get(t.external_peer_id, "") or (t.partner_id.email if t.partner_id else "") or "",
                     "peer_username": t.peer_username or "",
                     "partner_id": t.partner_id.id if t.partner_id else False,
                     "partner_name": t.partner_id.name if t.partner_id else "",
@@ -319,28 +329,66 @@ class PmkChatThread(models.Model):
 
         msgs = []
         all_files = []
+        last_dt = None
         for m in thread.message_ids.sorted(key=lambda r: (r.sent_at or fields.Datetime.now(), r.id)):
             atts = []
             for a in m.attachment_ids:
                 mime = a.mimetype or ""
+                fname = a.name or ""
                 item = {
                     "id": a.id,
-                    "name": a.name,
+                    "name": fname,
                     "mimetype": mime,
                     "is_image": mime.startswith("image/"),
+                    "is_pdf": mime == "application/pdf" or fname.lower().endswith(".pdf"),
                     "url": f"/web/content/{a.id}?download=false",
                     "download_url": f"/web/content/{a.id}?download=true",
                 }
                 atts.append(item)
                 all_files.append(item)
+            body_clean = (m.body or "").strip()
+            att_names = {a["name"].strip().lower() for a in atts if a["name"]}
+            is_file_only = bool(atts) and (not body_clean or body_clean.lower() in att_names)
+            cur_dt = m.sent_at
+
+            # Склеиваем файлы, пришедшие отдельными сообщениями следом за письмом (в пределах 3 минут, того же направления)
+            if (
+                is_file_only
+                and msgs
+                and msgs[-1]["direction"] == m.direction
+                and last_dt and cur_dt
+                and abs((cur_dt - last_dt).total_seconds()) <= 180
+            ):
+                msgs[-1]["attachments"].extend(atts)
+                # Убираем дублирующую текстовую строку "📎 ИмяФайла..." из тела, если файлы уже прикреплены карточками
+                prev_body = msgs[-1]["body"]
+                if prev_body and "📎" in prev_body:
+                    kept = [ln for ln in prev_body.splitlines() if not ln.strip().startswith("📎")]
+                    msgs[-1]["body"] = "\n".join(kept).strip()
+                continue
+
+            if is_file_only:
+                body_clean = ""
+
+            # Определяем пересланное сообщение ("Переслано: Имя" / "Forwarded from: Имя")
+            forwarded_info = None
+            if body_clean:
+                m_fwd = re.match(r"^(?:Переслано|Forwarded(?:\s+from)?)\s*:\s*([^\n]{1,120})(?:\n+)?", body_clean, re.I)
+                if m_fwd:
+                    fwd_name = m_fwd.group(1).strip().strip("*_")
+                    body_clean = body_clean[m_fwd.end():].strip()
+                    forwarded_info = self._resolve_forwarded_sender(fwd_name)
+
             msgs.append({
                 "id": m.id,
                 "direction": m.direction,
-                "body": m.body or "",
+                "body": body_clean,
                 "author_name": m.author_name or "",
                 "sent_at": fields.Datetime.to_string(m.sent_at) if m.sent_at else "",
                 "attachments": atts,
+                "forwarded": forwarded_info,
             })
+            last_dt = cur_dt
 
         partner_info = False
         leads_data = []
@@ -399,6 +447,16 @@ class PmkChatThread(models.Model):
             for u in thread.shared_user_ids.sudo()
         ]
         ch = thread.channel_id.sudo()
+        peer_email = ""
+        if "pmk.mail.matrix.room" in self.env and thread.external_peer_id:
+            mr = self.env["pmk.mail.matrix.room"].sudo().search(
+                [("matrix_room_id", "=", thread.external_peer_id)], limit=1
+            )
+            if mr:
+                peer_email = mr.sender_email or ""
+        if not peer_email and thread.partner_id:
+            peer_email = thread.partner_id.email or ""
+        resolved_phone = thread.peer_phone or (thread.partner_id.phone if thread.partner_id else "") or ""
         return {
             "id": thread.id,
             "channel_id": ch.id,
@@ -406,7 +464,8 @@ class PmkChatThread(models.Model):
             "channel_type": thread.source_type or thread.channel_type,
             "channel_state": ch.state,
             "peer_name": thread.peer_name,
-            "peer_phone": thread.peer_phone or "",
+            "peer_phone": resolved_phone,
+            "peer_email": peer_email,
             "peer_username": thread.peer_username or "",
             "avatar_url": av_url,
             "initials": av_init,
@@ -737,7 +796,7 @@ class PmkChatThread(models.Model):
         return {"ok": True, "files_copied": copied, "record_name": record.display_name}
 
     @api.model
-    def forward_message_to_thread(self, message_id, target_thread_id, attachment_id=False):
+    def forward_message_to_thread(self, message_id, target_thread_id, attachment_id=False, attachment_ids=False):
         """Переслать файл и/или текст сообщения в другой диалог."""
         msg = self.env["pmk.chat.message"].browse(int(message_id)).exists()
         if not msg:
@@ -746,9 +805,12 @@ class PmkChatThread(models.Model):
         if not target:
             raise UserError(_("Целевой диалог не найден."))
 
-        atts = msg.attachment_ids
         if attachment_id:
-            atts = atts.filtered(lambda a: a.id == int(attachment_id))
+            atts = self.env["ir.attachment"].sudo().browse([int(attachment_id)]).exists()
+        elif attachment_ids:
+            atts = self.env["ir.attachment"].sudo().browse([int(x) for x in attachment_ids if x]).exists()
+        else:
+            atts = msg.attachment_ids
 
         sent = 0
         text = (msg.body or "").strip()
@@ -768,6 +830,418 @@ class PmkChatThread(models.Model):
         else:
             raise UserError(_("В сообщении нет ни текста, ни файлов для пересылки."))
         return {"ok": True, "sent": sent, "target_name": target.peer_name}
+
+    @api.model
+    def _resolve_forwarded_sender(self, fwd_name):
+        """Найти автора пересланного сообщения среди чатов и контрагентов ERP (аватар, телефон, email, ссылка на чат)."""
+        name = (fwd_name or "").strip()
+        if not name:
+            return None
+        parts = [p for p in re.split(r"\s+", name) if p]
+        initials = "".join(p[0].upper() for p in parts[:2]) or "?"
+        palette = ["#2563eb", "#059669", "#7c3aed", "#d97706", "#0891b2", "#be123c"]
+        color = palette[sum(ord(c) for c in name) % len(palette)]
+        info = {
+            "name": name,
+            "thread_id": False,
+            "partner_id": False,
+            "partner_name": "",
+            "phone": "",
+            "email": "",
+            "avatar_url": "",
+            "initials": initials,
+            "avatar_color": color,
+        }
+        # 1. Ищем среди существующих чатов
+        t = self.sudo().search([("peer_name", "ilike", name)], limit=1)
+        if t:
+            av_url, av_init, av_col = t._avatar_meta()
+            info.update({
+                "thread_id": t.id,
+                "phone": t.peer_phone or "",
+                "avatar_url": av_url or "",
+                "initials": av_init or initials,
+                "avatar_color": av_col or color,
+            })
+            if t.partner_id:
+                p = t.partner_id
+                info.update({
+                    "partner_id": p.id,
+                    "partner_name": p.name or "",
+                    "phone": info["phone"] or p.phone or getattr(p, "mobile", "") or "",
+                    "email": p.email or "",
+                })
+        # 2. Если контрагент/телефон не нашлись — ищем в res.partner
+        if not info["partner_id"] and len(name) >= 3:
+            p = self.env["res.partner"].sudo().search([("name", "ilike", name)], limit=1)
+            if p:
+                info["partner_id"] = p.id
+                info["partner_name"] = p.name or ""
+                if not info["phone"]:
+                    info["phone"] = p.phone or getattr(p, "mobile", "") or ""
+                if not info["email"]:
+                    info["email"] = p.email or ""
+                if not info["avatar_url"] and p.image_128:
+                    info["avatar_url"] = f"/web/image/res.partner/{p.id}/image_128"
+        return info
+
+    @api.model
+    def _normalize_ru_phone(self, raw):
+        digits = re.sub(r"\D+", "", raw or "")
+        if len(digits) == 10 and digits.startswith("9"):
+            return "+7" + digits
+        if len(digits) == 11 and digits.startswith("8"):
+            return "+7" + digits[1:]
+        if len(digits) == 11 and digits.startswith("7"):
+            return "+" + digits
+        if len(digits) >= 10:
+            return "+" + digits
+        return ""
+
+    @api.model
+    def _find_bot_room(self, ch, bot_mxid):
+        """Найти незашифрованную комнату управления с указанным ботом (@maxbot / @whatsappbot)."""
+        try:
+            b_enc = urllib.parse.quote(bot_mxid, safe="")
+            jr = ch._matrix_call("GET", f"/_synapse/admin/v1/users/{b_enc}/joined_rooms", timeout=8)
+            rids = (jr or {}).get("joined_rooms") or []
+            my_mxid = (ch.matrix_user_id or "").strip()
+            for rid in rids:
+                r_enc = urllib.parse.quote(rid, safe="")
+                det = ch._matrix_call("GET", f"/_synapse/admin/v1/rooms/{r_enc}", timeout=8) or {}
+                if det.get("encryption"):
+                    continue
+                if det.get("joined_members", 0) != 2:
+                    continue
+                mem = ch._matrix_call("GET", f"/_synapse/admin/v1/rooms/{r_enc}/members", timeout=8) or {}
+                members = mem.get("members") or []
+                if bot_mxid in members and (not my_mxid or my_mxid in members):
+                    return rid
+        except Exception:
+            return None
+        return None
+
+    @api.model
+    def _ask_bot_and_wait(self, ch, room_id, bot_mxid, command_text, wait_sec=4.0, skip_substr=""):
+        """Отправить команду боту в Matrix и дождаться его ответа."""
+        r_enc = urllib.parse.quote(room_id, safe="")
+        before_ts = int(time.time() * 1000) - 500
+        ch._matrix_call(
+            "PUT",
+            f"/_matrix/client/v3/rooms/{r_enc}/send/m.room.message/{uuid.uuid4().hex}",
+            {"msgtype": "m.text", "body": command_text},
+            timeout=10,
+        )
+        deadline = time.time() + wait_sec
+        last_reply = ""
+        while time.time() < deadline:
+            time.sleep(0.7)
+            msgs = ch._matrix_call("GET", f"/_synapse/admin/v1/rooms/{r_enc}/messages?limit=6&dir=b", timeout=8) or {}
+            for ev in msgs.get("chunk") or []:
+                if ev.get("type") != "m.room.message":
+                    continue
+                if ev.get("sender") != bot_mxid:
+                    continue
+                if (ev.get("origin_server_ts") or 0) < before_ts:
+                    continue
+                body = ((ev.get("content") or {}).get("body") or "").strip()
+                if not body:
+                    continue
+                if skip_substr and skip_substr in body:
+                    continue
+                return body
+        return last_reply
+
+    @api.model
+    def lookup_contact_channels(self, query):
+        """Проверить номер телефона / email / имя и показать доступные мессенджеры (MAX, WhatsApp, Почта)."""
+        q = (query or "").strip()
+        if not q:
+            return {"error": "Введите номер телефона, email или имя контрагента."}
+
+        phone = self._normalize_ru_phone(q)
+        email = q.lower() if ("@" in q and "." in q) else ""
+
+        # 1. Ищем контрагента в Odoo
+        Partner = self.env["res.partner"].sudo()
+        partner = Partner.browse()
+        if phone:
+            partner = self._find_partner_by_phone(phone)
+        elif email:
+            partner = Partner.search([("email_normalized", "=", email)], limit=1)
+        else:
+            partner = Partner.search([("name", "ilike", q)], limit=1)
+
+        if partner:
+            if not phone:
+                phone = self._normalize_ru_phone(partner.phone or getattr(partner, "mobile", "") or "")
+            if not email and partner.email:
+                email = partner.email.strip().lower()
+
+        partner_info = False
+        if partner:
+            partner_info = {
+                "id": partner.id,
+                "name": partner.name,
+                "phone": phone,
+                "email": email,
+                "avatar_url": f"/web/image/res.partner/{partner.id}/image_128" if partner.image_128 else "",
+            }
+
+        # 2. Уже существующие диалоги в ERP
+        tail = _digits_tail(phone)
+        existing_by_type = {}
+        if tail or email or partner:
+            dom = []
+            if tail:
+                dom = [("peer_phone", "ilike", tail)]
+            elif email:
+                dom = [("peer_name", "ilike", email)]
+            elif partner:
+                dom = [("partner_id", "=", partner.id)]
+            for t in self.sudo().search(dom, limit=10):
+                st = t.source_type or t.channel_type
+                if st not in existing_by_type:
+                    existing_by_type[st] = t
+
+        is_neutralized = str(
+            self.env["ir.config_parameter"].sudo().get_param("database.is_neutralized") or ""
+        ).lower() in ("1", "true", "yes")
+
+        channels = []
+        ch = self.env["pmk.chat.channel"].sudo().search(
+            [("channel_type", "=", "matrix"), ("matrix_access_token", "!=", False)], limit=1
+        )
+
+        # --- MAX ---
+        max_entry = {
+            "type": "max",
+            "label": "MAX",
+            "status": "not_found",
+            "detail": "Укажите номер телефона для проверки в MAX",
+            "peer_name": (partner.name if partner else ""),
+            "avatar_url": "",
+            "target": phone,
+            "existing_thread_id": existing_by_type["max"].id if "max" in existing_by_type else False,
+        }
+        if "max" in existing_by_type:
+            t = existing_by_type["max"]
+            max_entry.update({
+                "status": "found",
+                "detail": f"Диалог уже есть: {t.peer_name}",
+                "peer_name": t.peer_name,
+                "avatar_url": t._avatar_meta()[0],
+            })
+        elif phone:
+            if is_neutralized:
+                max_entry.update({"status": "test", "detail": "Тестовая база — живая проверка MAX работает на боевом"})
+            elif ch:
+                max_rid = self._find_bot_room(ch, "@maxbot:chat.erppark.ru")
+                if max_rid:
+                    reply = self._ask_bot_and_wait(
+                        ch, max_rid, "@maxbot:chat.erppark.ru",
+                        f"поиск {phone}", wait_sec=5.0, skip_substr="Поиск пользователя",
+                    )
+                    # Отменяем интерактивный вопрос "Создать комнату? да / нет", чтобы не завис
+                    if "да / нет" in reply.lower():
+                        try:
+                            r_enc = urllib.parse.quote(max_rid, safe="")
+                            ch._matrix_call(
+                                "PUT",
+                                f"/_matrix/client/v3/rooms/{r_enc}/send/m.room.message/{uuid.uuid4().hex}",
+                                {"msgtype": "m.text", "body": "нет"},
+                                timeout=6,
+                            )
+                        except Exception:
+                            pass
+                    if "Найден пользователь" in reply:
+                        m_name = re.search(r"Имя:\s*(.+)", reply)
+                        m_av = re.search(r"(https?://\S+?)[\)\s]", reply)
+                        found_name = m_name.group(1).strip() if m_name else phone
+                        max_entry.update({
+                            "status": "found",
+                            "detail": f"Найден в MAX: {found_name}",
+                            "peer_name": found_name,
+                            "avatar_url": m_av.group(1).strip() if m_av else "",
+                        })
+                    elif reply:
+                        max_entry.update({"status": "not_found", "detail": "Номер не найден в MAX"})
+                    else:
+                        max_entry.update({"status": "offline", "detail": "MAX-бот не ответил вовремя"})
+                else:
+                    max_entry.update({"status": "offline", "detail": "Чат управления MAX-бота не найден"})
+        channels.append(max_entry)
+
+        # --- WhatsApp ---
+        wa_entry = {
+            "type": "whatsapp",
+            "label": "WhatsApp",
+            "status": "not_found",
+            "detail": "Укажите номер телефона для проверки в WhatsApp",
+            "peer_name": (partner.name if partner else ""),
+            "avatar_url": "",
+            "target": phone,
+            "existing_thread_id": existing_by_type["whatsapp"].id if "whatsapp" in existing_by_type else False,
+        }
+        if "whatsapp" in existing_by_type:
+            t = existing_by_type["whatsapp"]
+            wa_entry.update({
+                "status": "found",
+                "detail": f"Диалог уже есть: {t.peer_name}",
+                "peer_name": t.peer_name,
+                "avatar_url": t._avatar_meta()[0],
+            })
+        elif phone:
+            if is_neutralized:
+                wa_entry.update({"status": "test", "detail": "Тестовая база — живая проверка WhatsApp работает на боевом"})
+            elif ch:
+                wa_rid = self._find_bot_room(ch, "@whatsappbot:chat.erppark.ru")
+                if wa_rid:
+                    reply = self._ask_bot_and_wait(
+                        ch, wa_rid, "@whatsappbot:chat.erppark.ru",
+                        f"resolve-identifier {phone}", wait_sec=4.0,
+                    )
+                    rl = (reply or "").lower()
+                    if "not logged in" in rl:
+                        wa_entry.update({"status": "offline", "detail": "WhatsApp не авторизован на сервере"})
+                    elif "found" in rl and "not found" not in rl and "failed" not in rl:
+                        wa_entry.update({"status": "found", "detail": f"Найден в WhatsApp ({phone})"})
+                    elif reply:
+                        wa_entry.update({"status": "not_found", "detail": "Номер не зарегистрирован в WhatsApp"})
+                    else:
+                        wa_entry.update({"status": "offline", "detail": "WhatsApp-бот не ответил"})
+                else:
+                    wa_entry.update({"status": "offline", "detail": "WhatsApp-мост не подключён"})
+        channels.append(wa_entry)
+
+        # --- Почта ---
+        mail_entry = {
+            "type": "mail",
+            "label": "Почта",
+            "status": "found" if email else "not_found",
+            "detail": email if email else "Email не указан (введите email или выберите контрагента с почтой)",
+            "peer_name": (partner.name if partner else email),
+            "avatar_url": "",
+            "target": email,
+            "existing_thread_id": existing_by_type["mail"].id if "mail" in existing_by_type else False,
+        }
+        if email and not mail_entry["existing_thread_id"] and "pmk.mail.matrix.room" in self.env:
+            mr = self.env["pmk.mail.matrix.room"].sudo().search([("sender_email", "=", email)], limit=1)
+            if mr:
+                ex_t = self.sudo().search([("external_peer_id", "=", mr.matrix_room_id)], limit=1)
+                if ex_t:
+                    mail_entry["existing_thread_id"] = ex_t.id
+                    mail_entry["detail"] = f"Диалог уже есть ({email})"
+        channels.append(mail_entry)
+
+        return {
+            "phone": phone,
+            "email": email,
+            "partner": partner_info,
+            "channels": channels,
+            "is_neutralized": is_neutralized,
+        }
+
+    @api.model
+    def start_new_chat(self, channel_type, target, peer_name="", existing_thread_id=False):
+        """Открыть существующий или создать новый диалог в MAX / WhatsApp / Почте."""
+        if existing_thread_id:
+            t = self.browse(int(existing_thread_id)).exists()
+            if t:
+                return {"ok": True, "thread_id": t.id}
+
+        is_neutralized = str(
+            self.env["ir.config_parameter"].sudo().get_param("database.is_neutralized") or ""
+        ).lower() in ("1", "true", "yes")
+        if is_neutralized:
+            raise UserError(_("В тестовой базе создание новых чатов наружу отключено (работает на боевом erppark.ru)."))
+
+        ch = self.env["pmk.chat.channel"].sudo().search(
+            [("channel_type", "=", "matrix"), ("matrix_access_token", "!=", False)], limit=1
+        )
+        if not ch:
+            raise UserError(_("Не найден подключённый Matrix-канал."))
+
+        target = (target or "").strip()
+        if not target:
+            raise UserError(_("Не указан номер телефона или email."))
+
+        room_id = None
+        final_name = (peer_name or target).strip()
+        peer_phone = ""
+
+        if channel_type == "max":
+            phone = self._normalize_ru_phone(target)
+            if not phone:
+                raise UserError(_("Укажите корректный номер телефона для MAX."))
+            peer_phone = phone
+            max_rid = self._find_bot_room(ch, "@maxbot:chat.erppark.ru")
+            if not max_rid:
+                raise UserError(_("Чат управления @maxbot не найден."))
+            reply1 = self._ask_bot_and_wait(
+                ch, max_rid, "@maxbot:chat.erppark.ru",
+                f"поиск {phone}", wait_sec=5.0, skip_substr="Поиск пользователя",
+            )
+            if "Найден пользователь" not in reply1:
+                raise UserError(_("Пользователь %s не найден в MAX.") % phone)
+            m_name = re.search(r"Имя:\s*(.+)", reply1)
+            if m_name:
+                final_name = m_name.group(1).strip()
+            reply2 = self._ask_bot_and_wait(
+                ch, max_rid, "@maxbot:chat.erppark.ru",
+                "да", wait_sec=6.0,
+            )
+            m_rid = re.search(r"(![A-Za-z0-9_.:-]+)", reply2 or "")
+            if not m_rid:
+                raise UserError(_("MAX-бот не вернул ID комнаты: %s") % (reply2 or "таймаут"))
+            room_id = m_rid.group(1).rstrip(")")
+
+        elif channel_type == "whatsapp":
+            phone = self._normalize_ru_phone(target)
+            if not phone:
+                raise UserError(_("Укажите корректный номер телефона для WhatsApp."))
+            peer_phone = phone
+            wa_rid = self._find_bot_room(ch, "@whatsappbot:chat.erppark.ru")
+            if not wa_rid:
+                raise UserError(_("Чат управления @whatsappbot не найден."))
+            reply = self._ask_bot_and_wait(
+                ch, wa_rid, "@whatsappbot:chat.erppark.ru",
+                f"start-chat {phone}", wait_sec=6.0,
+            )
+            m_rid = re.search(r"(![A-Za-z0-9_.:-]+)", reply or "")
+            if not m_rid:
+                raise UserError(_("WhatsApp не смог открыть чат: %s") % (reply or "таймаут"))
+            room_id = m_rid.group(1).rstrip(")")
+
+        elif channel_type == "mail":
+            email = target.lower()
+            bridge = self.env["pmk.mail.matrix.bridge"].sudo().search([("active", "=", True)], limit=1)
+            if not bridge:
+                raise UserError(_("Почтовый мост не настроен."))
+            partner = self.env["res.partner"].sudo().search([("email_normalized", "=", email)], limit=1)
+            mr = bridge._get_or_create_sender_room(email, final_name, partner=partner)
+            room_id = mr.matrix_room_id
+            final_name = (partner.name if partner else "") or mr.display_name or email
+        else:
+            raise UserError(_("Неподдерживаемый канал: %s") % channel_type)
+
+        existing = self.sudo().search([("channel_id", "=", ch.id), ("external_peer_id", "=", room_id)], limit=1)
+        if existing:
+            return {"ok": True, "thread_id": existing.id}
+
+        partner = self._find_partner_by_phone(peer_phone) if peer_phone else self.env["res.partner"]
+        if not partner and channel_type == "mail":
+            partner = self.env["res.partner"].sudo().search([("email_normalized", "=", target.lower())], limit=1)
+        new_thread = self.sudo().create({
+            "channel_id": ch.id,
+            "source_type": channel_type,
+            "external_peer_id": room_id,
+            "peer_name": final_name,
+            "peer_phone": peer_phone,
+            "partner_id": partner.id if partner else False,
+            "last_message_at": fields.Datetime.now(),
+        })
+        return {"ok": True, "thread_id": new_thread.id}
 
 
 class PmkChatMessage(models.Model):

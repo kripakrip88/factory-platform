@@ -30,32 +30,33 @@
     <field name="active" eval="True"/>
     <field name="arch" type="xml">
       <xpath expr="//div[hasclass('oe_title')]/span[hasclass('o_form_label')][@invisible=&quot;state not in ('draft', 'sent')&quot;]" position="attributes">
-        <attribute name="invisible">state not in ('draft', 'sent') or pmk_tech_spec_id</attribute>
+        <attribute name="invisible">state not in ('draft', 'sent') or pmk_tech_spec_id or pmk_sale_order_id or pmk_is_supply</attribute>
       </xpath>
       <xpath expr="//div[hasclass('oe_title')]/span[hasclass('o_form_label')][1]" position="before">
-        <span class="o_form_label" invisible="state not in ('draft', 'sent') or not pmk_tech_spec_id">Заявка на металл </span>
+        <span class="o_form_label" invisible="state not in ('draft', 'sent') or (not pmk_tech_spec_id and not pmk_sale_order_id) or pmk_is_supply">Заявка на металл </span>
+        <span class="o_form_label" invisible="state not in ('draft', 'sent') or not pmk_is_supply">Заявка на снабжение </span>
       </xpath>
       <xpath expr="//header/button[@name='action_rfq_send'][@invisible=&quot;state != 'draft'&quot;]" position="attributes">
-        <attribute name="invisible">state != 'draft' or pmk_tech_spec_id</attribute>
+        <attribute name="invisible">state != 'draft' or pmk_tech_spec_id or pmk_sale_order_id or pmk_is_supply</attribute>
       </xpath>
-      <xpath expr="//header/button[@name='action_rfq_send'][@invisible=&quot;state != 'draft' or pmk_tech_spec_id&quot;]" position="after">
+      <xpath expr="//header/button[@name='action_rfq_send'][@invisible=&quot;state != 'draft' or pmk_tech_spec_id or pmk_sale_order_id or pmk_is_supply&quot;]" position="after">
         <button name="action_rfq_send" type="object" string="Отправить заявку поставщику"
                 class="oe_highlight" context="{'send_rfq': True}"
-                invisible="state != 'draft' or not pmk_tech_spec_id or pmk_no_supplier"
+                invisible="state != 'draft' or (not pmk_tech_spec_id and not pmk_sale_order_id and not pmk_is_supply) or pmk_no_supplier"
                 title="Откроется окно письма поставщику с заявкой — уйдёт только по «Отправить» в нём"/>
       </xpath>
       <xpath expr="//header/button[@name='action_rfq_send'][@invisible=&quot;state != 'sent'&quot;]" position="attributes">
-        <attribute name="invisible">state != 'sent' or pmk_tech_spec_id</attribute>
+        <attribute name="invisible">state != 'sent' or pmk_tech_spec_id or pmk_sale_order_id or pmk_is_supply</attribute>
       </xpath>
-      <xpath expr="//header/button[@name='action_rfq_send'][@invisible=&quot;state != 'sent' or pmk_tech_spec_id&quot;]" position="after">
+      <xpath expr="//header/button[@name='action_rfq_send'][@invisible=&quot;state != 'sent' or pmk_tech_spec_id or pmk_sale_order_id or pmk_is_supply&quot;]" position="after">
         <button name="action_rfq_send" type="object" string="Отправить заявку поставщику"
                 context="{'send_rfq': True}"
-                invisible="state != 'sent' or not pmk_tech_spec_id or pmk_no_supplier"
+                invisible="state != 'sent' or (not pmk_tech_spec_id and not pmk_sale_order_id and not pmk_is_supply) or pmk_no_supplier"
                 title="Ещё раз — окно письма поставщику с заявкой"/>
       </xpath>
       <xpath expr="//div[hasclass('oe_title')]" position="before">
         <div class="alert pmk-price-alert mb-3" role="status" name="pmk_no_supplier"
-             invisible="not pmk_no_supplier or state == 'cancel'">
+             invisible="not pmk_no_supplier or state == 'cancel' or pmk_tech_spec_id or pmk_sale_order_id or pmk_is_supply">
           <i class="fa fa-exclamation-triangle me-1" title="Внимание" aria-hidden="true"/>
           <strong class="me-1">Поставщик не выбран:</strong>
           этих позиций нет в прайсах (в городе нет) — выберите поставщика в поле
@@ -75,23 +76,69 @@
           техническом расчёте — строка встанет настоящим товаром.
         </div>
       </xpath>
-      <!-- Каталог материалов (26.10.2026): позиция справочника новой строкой заявки. -->
+      <!-- Каталог материалов и плашки поставщиков (как в Заявке на металл) -->
       <xpath expr="//field[@name='order_line']" position="before">
-        <widget name="pmk_catalog_po" invisible="not pmk_tech_spec_id or state not in ('draft', 'sent')"/>
+        <widget name="pmk_catalog_po" invisible="(not pmk_tech_spec_id and not pmk_sale_order_id and not pmk_is_supply) or state not in ('draft', 'sent')"/>
       </xpath>
-      <!-- Метка строки «на разнос» — колонка только у заявки с такими строками. -->
+      <!-- Метка строки «на разнос» и чистая таблица «Заявки на металл» (14.12.2026) -->
+      <xpath expr="//field[@name='order_line']/list/field[@name='product_id']" position="attributes">
+        <attribute name="string">Материал</attribute>
+        <attribute name="options">{'no_open': True}</attribute>
+        <attribute name="context">{'display_default_code': False}</attribute>
+      </xpath>
       <xpath expr="//field[@name='order_line']/list/field[@name='product_id']" position="after">
+        <field name="pmk_gost" string="ГОСТ" optional="show" readonly="1"
+               column_invisible="parent.pmk_is_supply"/>
         <field name="pmk_pending" column_invisible="1"/>
         <field name="pmk_pending_label" string="Разнос" widget="badge"
                decoration-warning="pmk_pending" readonly="1"
                column_invisible="not parent.pmk_pending_line_count"/>
+        <field name="pmk_format" string="Формат / раскрой" optional="show"
+               column_invisible="parent.pmk_is_supply"/>
+      </xpath>
+      <xpath expr="//field[@name='order_line']/list/field[@name='product_qty']" position="attributes">
+        <attribute name="string">Кол-во</attribute>
+        <attribute name="widget">pmk_qty</attribute>
+      </xpath>
+      <xpath expr="//field[@name='order_line']/list/field[@name='product_uom_id']" position="attributes">
+        <attribute name="string">Ед.</attribute>
+        <attribute name="groups"/>
+        <attribute name="optional">show</attribute>
+      </xpath>
+      <xpath expr="//field[@name='order_line']/list/field[@name='product_uom_id']" position="after">
+        <field name="pmk_weight_kg" string="Вес, кг" optional="show"
+               column_invisible="parent.pmk_is_supply"/>
+      </xpath>
+      <xpath expr="//field[@name='order_line']/list/field[@name='price_unit']" position="attributes">
+        <attribute name="string">Цена</attribute>
+      </xpath>
+      <xpath expr="//field[@name='order_line']/list/field[@name='tax_ids']" position="attributes">
+        <attribute name="optional">hide</attribute>
+      </xpath>
+      <xpath expr="//field[@name='order_line']/list/field[@name='price_subtotal']" position="replace">
+        <field name="price_subtotal" column_invisible="1"/>
+        <field name="price_total" string="Сумма" widget="monetary"/>
+      </xpath>
+      <xpath expr="//field[@name='partner_id']" position="attributes">
+        <attribute name="invisible">((pmk_tech_spec_id or pmk_sale_order_id) and not pmk_is_supply and state in ('draft', 'sent')) or (pmk_is_supply and pmk_no_supplier and state == 'draft')</attribute>
+      </xpath>
+      <xpath expr="//field[@name='partner_ref']" position="attributes">
+        <attribute name="invisible">(pmk_tech_spec_id or pmk_sale_order_id or pmk_is_supply) and state in ('draft', 'sent')</attribute>
+      </xpath>
+      <xpath expr="//field[@name='currency_id']" position="attributes">
+        <attribute name="invisible">pmk_tech_spec_id or pmk_sale_order_id or pmk_is_supply</attribute>
       </xpath>
       <xpath expr="//field[@name='partner_ref']" position="after">
-        <field name="pmk_deal_id" readonly="1" invisible="not pmk_deal_id"/>
+        <field name="pmk_is_supply" invisible="1"/>
+        <field name="pmk_org_id" string="Наша организация"
+               options="{'no_create': True, 'no_open': True}"/>
+        <field name="pmk_supply_author" string="Заявитель" readonly="1" invisible="not pmk_is_supply"/>
+        <field name="pmk_supply_urgency" string="Срочность" readonly="1" invisible="1"/>
+        <field name="pmk_deal_id" readonly="1" invisible="not pmk_deal_id or pmk_tech_spec_id"/>
         <field name="pmk_sale_order_id" readonly="1" invisible="not pmk_sale_order_id"/>
         <field name="pmk_tech_spec_id" string="Технический расчёт" readonly="1"
                invisible="not pmk_tech_spec_id"/>
-        <field name="pmk_task_id" readonly="1" invisible="not pmk_task_id"/>
+        <field name="pmk_task_id" readonly="1" invisible="not pmk_task_id or pmk_tech_spec_id"/>
       </xpath>
     </field>
   </record>
@@ -131,7 +178,7 @@
     <field name="arch" type="xml">
       <xpath expr="//filter[@name='my_purchases']" position="before">
         <filter name="pmk_metal_requests" string="Заявки на металл"
-                domain="[('pmk_tech_spec_id', '!=', False)]"/>
+                domain="['|', ('pmk_tech_spec_id', '!=', False), ('pmk_sale_order_id', '!=', False)]"/>
         <separator/>
       </xpath>
     </field>
@@ -154,6 +201,7 @@
       <list string="Заявки на металл" create="0" default_order="id desc" sample="1"
             decoration-muted="state == 'cancel'">
         <field name="state" column_invisible="1"/>
+        <field name="pmk_is_supply" column_invisible="1"/>
         <field name="currency_id" column_invisible="1"/>
         <field name="name" string="Заявка" width="105px"/>
         <field name="partner_id" string="Поставщик" decoration-warning="pmk_no_supplier"/>
@@ -164,8 +212,9 @@
         <field name="pmk_tech_spec_id" string="Технический расчёт" optional="show" width="120px"/>
         <field name="amount_total" string="Сумма" sum="Итого" widget="monetary" optional="show"/>
         <field name="date_planned" string="Ожидаемое прибытие" widget="date" optional="show"/>
-        <field name="pmk_request_state_label" string="Состояние" widget="badge" optional="show"
-               decoration-muted="state == 'draft'"
+        <field name="pmk_request_state_label" string="Состояние" widget="badge" optional="show" width="125px"
+               decoration-primary="pmk_is_supply and state == 'draft'"
+               decoration-muted="not pmk_is_supply and state == 'draft'"
                decoration-info="state == 'sent'"
                decoration-warning="state == 'to approve'"
                decoration-success="state in ('purchase', 'done')"/>
@@ -191,6 +240,9 @@
         <field name="product_id" string="Позиция"/>
         <filter name="pmk_open" string="Не отменены" domain="[('state', '!=', 'cancel')]"/>
         <separator/>
+        <filter name="pmk_supply" string="Снабжение" domain="[('pmk_is_supply', '=', True)]"/>
+        <filter name="pmk_metal_only" string="Металл" domain="['|', ('pmk_tech_spec_id', '!=', False), ('pmk_sale_order_id', '!=', False), ('pmk_is_supply', '=', False)]"/>
+        <separator/>
         <filter name="pmk_draft" string="Черновики" domain="[('state', '=', 'draft')]"/>
         <filter name="pmk_sent" string="Отправлены" domain="[('state', '=', 'sent')]"/>
         <filter name="pmk_to_approve" string="На согласовании" domain="[('state', '=', 'to approve')]"/>
@@ -211,7 +263,7 @@
     <field name="res_model">purchase.order</field>
     <field name="path">metal-requests</field>
     <field name="view_mode">list,form</field>
-    <field name="domain">[('pmk_tech_spec_id', '!=', False)]</field>
+    <field name="domain">['|', '|', ('pmk_tech_spec_id', '!=', False), ('pmk_sale_order_id', '!=', False), ('pmk_is_supply', '=', True)]</field>
     <field name="context">{'create': False, 'search_default_pmk_open': 1}</field>
     <field name="search_view_id" ref="view_metal_request_search"/>
     <field name="help" type="html">

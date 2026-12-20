@@ -145,6 +145,11 @@ def model(series, mark, length=0.0):
     _s, rec, pogon = found
     if series == "15":
         M, why = g.build_15(rec, {rec["Изделие"]: length} if pogon else None)
+    elif isinstance(rec, tuple) and rec and isinstance(rec[0], dict) and rec[0].get("family") == "angle":
+        it = rec[0]
+        M = {"_angle_rec": it, "series": "1.400-6/76", "mark": it.get("mark") or mark, "warn": [], "unc": []}
+        ms = {"all": float(it.get("mass_total") or 0.0)}
+        return M, ms, None
     else:
         M, why = g.build_676(*rec)
     if not M:
@@ -159,6 +164,54 @@ def model(series, mark, length=0.0):
 
 def composition(M, ms):
     """Состав на 1 шт — как спецификация листа 1: [{pos, name, qty, mass, material}]."""
+    if M.get("_angle_rec"):
+        it = M["_angle_rec"]
+        rows = []
+        for idx, sp in enumerate(it.get("spec") or [], 1):
+            sec = str(sp.get("section") or "").strip()
+            qty = int(sp.get("qty") or 1)
+            length = float(sp.get("length") or 0.0)
+            mall = float(sp.get("mall") or 0.0)
+            m1 = float(sp.get("m1") or (mall / qty if qty else 0.0))
+            if sec.upper().startswith("L"):
+                nums = re.findall(r"\d+(?:[.,]\d+)?", sec)
+                ptype = "Уголок неравнополочный" if len(nums) >= 3 else "Уголок равнополочный"
+                nums_c = [n.replace(",", ".") for n in nums]
+                size_lbl = "%sx%sx%s" % (nums_c[0], nums_c[0], nums_c[1]) if len(nums_c) == 2 else "x".join(nums_c)
+                rows.append(dict(
+                    pos=int(sp["pos"]) if str(sp.get("pos") or "").isdigit() else idx,
+                    name="Уголок %s, L = %g" % (sec, length),
+                    qty=qty,
+                    mass=m1,
+                    material="Ст3пс",
+                    kind="angle",
+                    profile_type=ptype,
+                    size=size_lbl,
+                    length=length,
+                ))
+            elif "Ø" in sec or "d" in sec.lower():
+                md = re.search(r"(\d+(?:[.,]\d+)?)", sec)
+                d_val = int(float(md.group(1))) if md else 0
+                rows.append(dict(
+                    pos=int(sp["pos"]) if str(sp.get("pos") or "").isdigit() else idx,
+                    name="Стержень %s, L = %g" % (sec, length),
+                    qty=qty,
+                    mass=m1,
+                    material=sec,
+                    kind="rebar",
+                    d=d_val,
+                    length=length,
+                ))
+            else:
+                rows.append(dict(
+                    pos=int(sp["pos"]) if str(sp.get("pos") or "").isdigit() else idx,
+                    name="%s %s, L = %g" % (sec, sp.get("pos") or "", length),
+                    qty=qty,
+                    mass=m1,
+                    material=sec,
+                    kind="other",
+                ))
+        return rows
     g = gen()
     rods, wpos = g.positions(M)
     A, B, t = M["A"], M["B"], M["t"]
@@ -186,6 +239,23 @@ def composition(M, ms):
 
 def summary(M, ms):
     """Пластина, анкеры, шов — для строки таблицы."""
+    if M.get("_angle_rec"):
+        it = M["_angle_rec"]
+        angles = [sp for sp in (it.get("spec") or []) if str(sp.get("section") or "").upper().startswith("L")]
+        rebars = [sp for sp in (it.get("spec") or []) if sp not in angles]
+        plate_str = "; ".join("%s×%s L%s" % (sp.get("qty"), sp.get("section"), sp.get("length")) for sp in angles) or "Уголок"
+        anc_str = "; ".join("%s×%s L%s" % (sp.get("qty"), sp.get("section"), sp.get("length")) for sp in rebars)
+        return {
+            "plate": plate_str,
+            "anchors": anc_str,
+            "weld": "По серии 1.400-6/76",
+            "mass": float(it.get("mass_total") or ms.get("all") or 0.0),
+            "site_mass": it.get("mass_total"),
+            "warn": [],
+            "unc": [],
+            "series_name": M["series"],
+            "full_mark": M["mark"],
+        }
     g = gen()
     plate = "%s×%s×%s" % (g.fmt(M["A"]), g.fmt(M["B"]), g.fmt(M["t"]))
     if g.holed(M):

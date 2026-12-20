@@ -8,26 +8,18 @@
       <form string="Доборные элементы">
         <field name="order_id" invisible="1"/>
         <field name="line_id" invisible="1"/>
+        <field name="batch_group_id" invisible="1"/>
+        <field name="calc_method" invisible="1"/>
         <field name="currency_id" invisible="1"/>
 
         <!-- Переключатель режимов в заголовке модалки (при редактировании одной строки скрыт) -->
-        <field name="mode" widget="pmk_modal_mode_switch" nolabel="1" invisible="line_id"/>
+        <field name="mode" widget="pmk_modal_mode_switch" nolabel="1" invisible="line_id or batch_group_id"/>
 
         <!-- ── РЕЖИМ 1: ПАРТИЯ (БЫСТРАЯ ТАБЛИЦА) ── -->
         <div invisible="mode != 'batch'">
           <div class="pmk-vent-head">
-            <div class="pmk-vent-head__item pmk-vent-head__item--sheet">
-              <label for="sheet_id" string="Металл"/>
-              <field name="sheet_id" options="{'no_create': True, 'no_open': True}"/>
-            </div>
-            <div class="pmk-vent-head__item pmk-vent-head__item--coat">
-              <label for="coating_id" string="Цвет / покрытие"/>
-              <field name="coating_id"
-                     options="{'no_create': True, 'no_open': True}"
-                     placeholder="Цинк или RAL (на всю партию)"/>
-            </div>
             <div class="pmk-vent-head__item pmk-vent-head__item--sves">
-              <label for="plank_length" string="Длина, мм"/>
+              <label for="plank_length" string="Длина по умолч., мм"/>
               <field name="plank_length"/>
             </div>
             <div class="pmk-vent-head__item pmk-vent-head__item--coef">
@@ -61,6 +53,7 @@
               <field name="sheet_id" options="{'no_create': True, 'no_open': True}"/>
               <field name="coating_id" options="{'no_create': True, 'no_open': True}"/>
               <field name="qty"/>
+              <field name="total_length_m"/>
             </group>
             <group string="Расчёт и цена">
               <field name="developed_mm" readonly="1"/>
@@ -88,13 +81,73 @@
 
         <footer>
           <button name="action_add_to_invoice" string="Добавить в счёт"
-                  type="object" class="btn-primary" invisible="line_id"/>
+                  type="object" class="btn-primary" invisible="line_id or batch_group_id"/>
           <button name="action_add_to_invoice" string="Обновить строку"
                   type="object" class="btn-primary" invisible="not line_id"/>
+          <button name="action_add_to_invoice" string="Обновить партию"
+                  type="object" class="btn-primary" invisible="not batch_group_id"/>
           <button name="action_add_and_next" string="Добавить и ещё элемент"
                   type="object" class="btn-secondary" invisible="line_id or mode != 'single'"/>
           <button string="Отмена" class="btn-secondary" special="cancel"/>
         </footer>
+      </form>
+    </field>
+  </record>
+
+  <!-- Карточка партии раскроя доборных элементов (единый каркас pmk_theme) -->
+  <record id="view_pmk_dobor_batch_form" model="ir.ui.view">
+    <field name="name">pmk.dobor.batch.form</field>
+    <field name="model">pmk.dobor.batch</field>
+    <field name="arch" type="xml">
+      <form string="Партия доборных элементов" class="o_pmk_header_up o_pmk_head_a o_pmk_inline_head">
+        <header>
+          <button name="action_open_in_wizard" string="Открыть в калькуляторе"
+                  type="object" class="btn-primary o_pmk_keep"/>
+          <button name="action_recalc_prices" string="Пересчитать цены"
+                  type="object" class="btn-secondary o_pmk_keep"/>
+        </header>
+        <sheet>
+          <div class="pmk-doc-top">
+            <div class="oe_title pmk-inv-title">
+              <h1>
+                <field name="name" class="oe_inline" placeholder="Партия #1"/>
+                <span class="text-muted mx-2" style="font-size: 0.7em;">по счёту</span>
+                <field name="order_id" readonly="1" class="oe_inline"/>
+              </h1>
+            </div>
+            <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 14px; margin-top: 10px; align-items: end;">
+              <div style="display: flex; flex-direction: column; gap: 2px;">
+                <label for="calc_method" string="Методика расчёта" style="font-size: 12px; color: #667085; margin: 0;"/>
+                <field name="calc_method"/>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 2px;">
+                <label for="markup_coef" string="Коэф." style="font-size: 12px; color: #667085; margin: 0;"/>
+                <field name="markup_coef"/>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 2px;">
+                <label for="bend_price" string="Цена за гиб, ₽" style="font-size: 12px; color: #667085; margin: 0;"/>
+                <field name="bend_price"/>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 2px;">
+                <label for="default_length" string="Длина по умолч., мм" style="font-size: 12px; color: #667085; margin: 0;"/>
+                <field name="default_length"/>
+              </div>
+            </div>
+          </div>
+          <notebook>
+            <page string="Позиции партии" name="lines">
+              <field name="line_ids" readonly="1" nolabel="1">
+                <list string="Позиции партии">
+                  <field name="name" string="Наименование"/>
+                  <field name="product_uom_qty" string="Кол-во" digits="[16,0]"/>
+                  <field name="pmk_dobor_bends" string="Гибы"/>
+                  <field name="price_unit" string="Цена, ₽" digits="[16,0]"/>
+                  <field name="price_subtotal" string="Сумма, ₽" digits="[16,0]"/>
+                </list>
+              </field>
+            </page>
+          </notebook>
+        </sheet>
       </form>
     </field>
   </record>

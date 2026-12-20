@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <!--
+    Модальное окно калькулятора одной позиции расчёта (pmk.metal.spec.product) —
+    открывается по клику на 🧮 в строке счёта поверх документа.
+    priority="99" чтобы не заменять inline-форму внутри pmk.metal.spec.
+  -->
+  <record id="view_pmk_spec_product_modal_form" model="ir.ui.view">
+    <field name="name">pmk.metal.spec.product.modal.form</field>
+    <field name="model">pmk.metal.spec.product</field>
+    <field name="priority">99</field>
+    <field name="arch" type="xml">
+      <form string="Расчёт позиции" class="pmk-product-form pmk-spec-product-modal pmk-dialog-fullscreen pmk-dialog-own-title">
+        <sheet>
+          <field name="currency_id" invisible="1"/>
+          <field name="next_type_id" invisible="1"/>
+          <field name="pmk_has_pending" invisible="1"/>
+          <field name="no_price_count" invisible="1"/>
+
+          <div class="pmk-product-head" name="pmk_product_head">
+            <div class="pmk-product-head__row" name="pmk_product_row_main">
+              <div class="pmk-product-head__field pmk-product-head__field--wide" name="pmk_pf_name">
+                <label for="name" string="Название"/>
+                <field name="name" nolabel="1" placeholder="Например: Каркас арматурный К-1"/>
+              </div>
+              <div class="pmk-product-head__field pmk-product-head__field--narrow" name="pmk_pf_qty">
+                <label for="qty"/>
+                <field name="qty" nolabel="1"/>
+              </div>
+              <div class="pmk-product-head__field pmk-product-head__field--note" name="pmk_pf_note">
+                <label for="note" string="Заметка (в КП не идёт)"/>
+                <field name="note" nolabel="1" widget="text"
+                       options="{'line_breaks': False}"
+                       placeholder="Как считали, что уточнить у технолога"/>
+              </div>
+            </div>
+            <div class="pmk-product-head__row pmk-product-head__row--nums" name="pmk_product_row_numbers">
+              <div class="pmk-product-head__field" name="pmk_pf_weight_one">
+                <label for="weight_one" string="Вес 1 шт, кг"/>
+                <field name="weight_one" nolabel="1" readonly="1" digits="[12,1]"/>
+              </div>
+              <div class="pmk-product-head__field" name="pmk_pf_weight_total" invisible="qty &lt;= 1">
+                <label for="weight_total" string="Вес всего, кг"/>
+                <field name="weight_total" nolabel="1" readonly="1" digits="[12,1]"/>
+              </div>
+              <div class="pmk-product-head__field" name="pmk_pf_metal_one">
+                <label for="metal_one_label" string="Металл 1 шт"/>
+                <field name="metal_one_label" nolabel="1" readonly="1"/>
+              </div>
+              <div class="pmk-product-head__field" name="pmk_pf_price_ton">
+                <label for="pmk_price_ton" string="Цена за т"/>
+                <field name="pmk_price_ton" nolabel="1" widget="monetary"
+                       options="{'currency_field': 'currency_id'}"/>
+              </div>
+              <div class="pmk-product-head__field" name="pmk_pf_price_unit">
+                <label for="price_customer_unit" string="Цена клиенту / шт"/>
+                <field name="price_customer_unit" nolabel="1" widget="monetary"
+                       options="{'currency_field': 'currency_id'}"/>
+              </div>
+              <div class="pmk-product-head__field" name="pmk_pf_price_total" invisible="qty &lt;= 1">
+                <label for="price_customer_total" string="Сумма"/>
+                <field name="price_customer_total" nolabel="1" readonly="1" widget="monetary"
+                       options="{'currency_field': 'currency_id'}"/>
+              </div>
+            </div>
+          </div>
+
+          <notebook>
+            <page string="Прокат" name="linear">
+              <field name="line_linear_ids"
+                     context="{'default_calc_mode': 'linear', 'default_type_id': next_type_id}">
+                <list editable="bottom">
+                  <field name="sequence" widget="handle"/>
+                  <field name="calc_mode" column_invisible="1"/>
+                  <field name="detail_name"/>
+                  <field name="profile_id" options="{'no_quick_create': True}"
+                         context="{'pmk_prefer_type_id': type_id, 'pmk_pending_create': True}"
+                         placeholder="арм 12, уг 50х5, двут 20ш, тр 57х3,5"/>
+                  <field name="pmk_item_note" string="Разнос" widget="badge"
+                         decoration-warning="pmk_item_note" readonly="1"
+                         column_invisible="not parent.pmk_has_pending"/>
+                  <field name="type_id" options="{'no_create': True}" optional="hide"/>
+                  <field name="length_mm" options="{'hide_trailing_zeros': True}"/>
+                  <field name="qty"/>
+                  <field name="grade_id" string="Марка" options="{'no_create': True}"
+                         optional="show" placeholder="любая"/>
+                  <field name="weight_one" readonly="1" digits="[12,1]"/>
+                  <field name="weight_total" readonly="1" digits="[12,1]" sum="Итого, кг"/>
+                </list>
+              </field>
+            </page>
+
+            <page string="Лист" name="sheet">
+              <field name="line_sheet_ids" context="{'default_calc_mode': 'sheet'}">
+                <list editable="bottom">
+                  <field name="sequence" widget="handle"/>
+                  <field name="calc_mode" column_invisible="1"/>
+                  <field name="detail_name"/>
+                  <field name="sheet_id" options="{'no_quick_create': True}"
+                         context="{'pmk_pending_create': True}"
+                         placeholder="лист 4, оц 0,5, риф 5"/>
+                  <field name="pmk_item_note" string="Разнос" widget="badge"
+                         decoration-warning="pmk_item_note" readonly="1"
+                         column_invisible="not parent.pmk_has_pending"/>
+                  <field name="a_mm" options="{'hide_trailing_zeros': True}"/>
+                  <field name="b_mm" options="{'hide_trailing_zeros': True}"/>
+                  <field name="qty"/>
+                  <field name="grade_id" string="Марка" options="{'no_create': True}"
+                         optional="show" placeholder="любая"/>
+                  <field name="weight_one" readonly="1" digits="[12,1]"/>
+                  <field name="weight_total" readonly="1" digits="[12,1]" sum="Итого, кг"/>
+                </list>
+              </field>
+            </page>
+
+            <page string="Метизы" name="fastener">
+              <field name="line_fastener_ids" context="{'default_calc_mode': 'fastener'}">
+                <list editable="bottom">
+                  <field name="sequence" widget="handle"/>
+                  <field name="calc_mode" column_invisible="1"/>
+                  <field name="detail_name"/>
+                  <field name="fastener_id" options="{'no_quick_create': True}"
+                         context="{'pmk_pending_create': True}"/>
+                  <field name="pmk_item_note" string="Разнос" widget="badge"
+                         decoration-warning="pmk_item_note" readonly="1"
+                         column_invisible="not parent.pmk_has_pending"/>
+                  <field name="qty"/>
+                  <field name="weight_one" readonly="1" digits="[12,3]"/>
+                  <field name="weight_total" readonly="1" digits="[12,1]" sum="Итого, кг"/>
+                </list>
+              </field>
+            </page>
+
+            <page string="Покрытие" name="paint">
+              <field name="line_paint_ids" context="{'default_calc_mode': 'paint'}">
+                <list editable="bottom">
+                  <field name="sequence" widget="handle"/>
+                  <field name="calc_mode" column_invisible="1"/>
+                  <field name="detail_name"/>
+                  <field name="paint_id" options="{'no_quick_create': True}"/>
+                  <field name="area_m2"/>
+                  <field name="paint_thickness_um"/>
+                  <field name="qty"/>
+                  <field name="weight_one" readonly="1" digits="[12,2]"/>
+                  <field name="weight_total" readonly="1" digits="[12,1]" sum="Итого, кг"/>
+                </list>
+              </field>
+            </page>
+          </notebook>
+        </sheet>
+        <footer>
+          <button string="Сохранить и закрыть" special="save" class="btn-primary"/>
+          <button string="Отмена" special="cancel" class="btn-secondary"/>
+        </footer>
+      </form>
+    </field>
+  </record>
+</odoo>

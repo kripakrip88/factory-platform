@@ -13,7 +13,8 @@ import json
 import logging
 from datetime import datetime
 
-from odoo import api, fields, models
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError
 
 from ..tools import match
 from ..tools.message import payment_text
@@ -52,11 +53,97 @@ class PmkBankPayment(models.Model):
     # найденные счета, первый — sale_order_id.
     sale_order_ids = fields.Many2many("sale.order", string="Счета в платеже")
     state = fields.Selection(STATES, "Состояние", default="new", required=True)
+    pmk_applied = fields.Boolean("Привязано к счёту", default=False, copy=False)
+    pmk_ignored = fields.Boolean("Не заказ", default=False, copy=False)
+    pmk_match_state = fields.Selection(
+        [
+            ("unmatched", "Не распознан"),
+            ("applied", "Привязан"),
+            ("ignored", "Не заказ"),
+            ("internal", "Свой перевод"),
+        ],
+        string="Разнесение",
+        compute="_compute_pmk_match_state",
+        store=True,
+    )
     notified_at = fields.Datetime("Отправлено")
     note = fields.Char("Заметка")
     raw = fields.Text("Ответ банка")
 
     _ext_uniq = models.Constraint("UNIQUE(account_id, ext_id)", "Операция уже записана.")
+
+    @api.depends("state", "pmk_applied", "pmk_ignored", "sale_order_id", "sale_order_ids")
+    def _compute_pmk_match_state(self):
+        for pay in self:
+            if pay.state == "internal":
+                pay.pmk_match_state = "internal"
+            elif pay.pmk_ignored:
+                pay.pmk_match_state = "ignored"
+            elif pay.pmk_applied or (pay.state in ("baseline", "notified") and (pay.sale_order_id or pay.sale_order_ids)):
+                pay.pmk_match_state = "applied"
+            elif pay.state == "baseline":
+                pay.pmk_match_state = "ignored"
+            else:
+                pay.pmk_match_state = "unmatched"
+
+    @api.onchange("sale_order_id")
+    def _onchange_sale_order_id(self):
+        for pay in self:
+            if pay.sale_order_id:
+                if not pay.partner_id:
+                    pay.partner_id = pay.sale_order_id.partner_id.commercial_partner_id
+                if pay.sale_order_id not in pay.sale_order_ids:
+                    pay.sale_order_ids = [(4, pay.sale_order_id.id)]
+
+    def action_pmk_apply(self):
+        """Вручную привязать банковское поступление к выбранному счёту (или счетам) и отметить оплату."""
+        for pay in self:
+            if pay.pmk_applied:
+                raise UserError(_("Этот платёж уже привязан к счёту."))
+            orders = pay.sale_order_ids
+            if pay.sale_order_id and pay.sale_order_id not in orders:
+                orders = pay.sale_order_id | orders
+            if not orders:
+                raise UserError(_("Сначала выберите счёт покупателю в поле «Счёт покупателю»."))
+            pay.sudo().write({
+                "sale_order_id": orders[:1].id,
+                "sale_order_ids": [(6, 0, orders.ids)],
+                "partner_id": pay.partner_id.id or orders[:1].partner_id.commercial_partner_id.id,
+            })
+            if len(orders) == 1:
+                shares = [(orders, pay.amount)]
+            elif pay.amount + 1 >= sum(orders.mapped("amount_total")):
+                shares = [(o, o.amount_total) for o in orders]
+            else:
+                raise UserError(_(
+                    "Сумма платежа (%(pay).2f) меньше суммы выбранных счетов (%(tot).2f). "
+                    "Выберите один счёт или проверьте сумму.",
+                    pay=pay.amount, tot=sum(orders.mapped("amount_total")),
+                ))
+            for order, amount in shares:
+                order.sudo()._pmk_bank_paid(amount, pay.executed, pay._pmk_label())
+            pay.sudo().write({
+                "pmk_applied": True,
+                "pmk_ignored": False,
+                "note": _("Привязано вручную (%s)", self.env.user.name),
+            })
+        return True
+
+    def action_pmk_ignore(self):
+        """Пометить поступление как «Не заказ» (возврат, налоги, прочий приход)."""
+        self.sudo().write({
+            "pmk_ignored": True,
+            "note": _("Отмечено как не заказ (%s)", self.env.user.name),
+        })
+        return True
+
+    def action_pmk_unignore(self):
+        """Вернуть поступление в список нераспознанных."""
+        self.filtered(lambda p: not p.pmk_applied).sudo().write({
+            "pmk_ignored": False,
+            "note": False,
+        })
+        return True
 
     # ── из банка ─────────────────────────────────────────────────────────
 
@@ -87,10 +174,10 @@ class PmkBankPayment(models.Model):
         return "%s, п/п %s" % (bank, self.doc_number) if self.doc_number else bank
 
     def _pmk_apply_to_orders(self):
-        """Счёт, сделанный в Odoo, — оплачен этим поступлением (pmk_orders: _pmk_bank_paid). Один
-        счёт в платёжке — вся сумма ему; несколько — каждому его сумма, если платёж их покрывает,
-        иначе — заметка: разнести руками. Сбой не мешает записать поступление."""
-        for pay in self.filtered(lambda p: p.state == "new" and p.sale_order_ids):
+        """Любой распознанный счёт (Odoo или МойСклад) — оплачен этим поступлением (pmk_orders: _pmk_bank_paid).
+        Один счёт в платёжке — вся сумма ему; несколько — каждому его сумма, если платёж их покрывает,
+        иначе — остаётся в нераспознанных для ручной привязки в разделе «Финансы»."""
+        for pay in self.filtered(lambda p: p.state == "new" and not p.pmk_applied and p.sale_order_ids):
             orders = pay.sale_order_ids.sudo()
             if not hasattr(orders, "_pmk_bank_paid"):
                 continue
@@ -102,15 +189,16 @@ class PmkBankPayment(models.Model):
             elif pay.amount + 1 >= sum(pay.sale_order_ids.mapped("amount_total")):
                 shares = [(order, order.amount_total) for order in orders]
             else:
-                pay.note = "несколько счетов, сумма меньше их итога — оплату отметьте руками"
+                pay.note = "несколько счетов, сумма меньше их итога — привяжите в разделе «Финансы»"
                 continue
             try:
                 with self.env.cr.savepoint():
                     for order, amount in shares:
                         order._pmk_bank_paid(amount, pay.executed, pay._pmk_label())
+                pay.pmk_applied = True
             except Exception:  # noqa: BLE001 — поступление важнее отметки
                 _logger.exception("Поступление %s: отметка оплаты счёта не вышла", pay.id)
-                pay.note = "оплату в счёте отметить не вышло — отметьте руками"
+                pay.note = "оплату в счёте отметить не вышло — привяжите в разделе «Финансы»"
 
     # ── сопоставление ────────────────────────────────────────────────────
 

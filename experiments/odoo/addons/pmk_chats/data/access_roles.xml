@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo noupdate="1">
+  <record id="role_sales_manager" model="pmk.access.role">
+    <field name="name">Менеджер продаж</field>
+    <field name="code">sales</field>
+    <field name="sequence">10</field>
+    <field name="description">Сделки, расчёты, счета покупателям, заказы в работе, маржа и себестоимость.</field>
+    <field name="perm_sales">all</field>
+    <field name="perm_purchase">none</field>
+    <field name="perm_projects">user</field>
+    <field name="perm_stock">none</field>
+    <field name="perm_money" eval="True"/>
+    <field name="perm_production" eval="False"/>
+    <field name="perm_stock_menu" eval="False"/>
+    <field name="perm_approve_invoices" eval="False"/>
+    <field name="perm_chats_manager" eval="False"/>
+    <field name="perm_admin" eval="False"/>
+  </record>
+
+  <record id="role_purchaser" model="pmk.access.role">
+    <field name="name">Снабженец</field>
+    <field name="code">purchase</field>
+    <field name="sequence">20</field>
+    <field name="description">Заявки на металл, заказы поставщикам, сравнение счетов, прайсы и склад.</field>
+    <field name="perm_sales">none</field>
+    <field name="perm_purchase">manager</field>
+    <field name="perm_projects">none</field>
+    <field name="perm_stock">user</field>
+    <field name="perm_money" eval="True"/>
+    <field name="perm_production" eval="False"/>
+    <field name="perm_stock_menu" eval="True"/>
+    <field name="perm_approve_invoices" eval="False"/>
+    <field name="perm_chats_manager" eval="False"/>
+    <field name="perm_admin" eval="False"/>
+  </record>
+
+  <record id="role_engineer" model="pmk.access.role">
+    <field name="name">Инженер / ПТО</field>
+    <field name="code">engineer</field>
+    <field name="sequence">30</field>
+    <field name="description">Технические расчёты, раскрой, чертежи, заказы в работе и производство.</field>
+    <field name="perm_sales">all</field>
+    <field name="perm_purchase">none</field>
+    <field name="perm_projects">user</field>
+    <field name="perm_stock">none</field>
+    <field name="perm_money" eval="False"/>
+    <field name="perm_production" eval="True"/>
+    <field name="perm_stock_menu" eval="False"/>
+    <field name="perm_approve_invoices" eval="False"/>
+    <field name="perm_chats_manager" eval="False"/>
+    <field name="perm_admin" eval="False"/>
+  </record>
+
+  <record id="role_production" model="pmk.access.role">
+    <field name="name">Производство</field>
+    <field name="code">production</field>
+    <field name="sequence">40</field>
+    <field name="description">Цеха, лазер, задания, отгрузки и заказы в работе без финансовых данных.</field>
+    <field name="perm_sales">none</field>
+    <field name="perm_purchase">none</field>
+    <field name="perm_projects">user</field>
+    <field name="perm_stock">user</field>
+    <field name="perm_money" eval="False"/>
+    <field name="perm_production" eval="True"/>
+    <field name="perm_stock_menu" eval="False"/>
+    <field name="perm_approve_invoices" eval="False"/>
+    <field name="perm_chats_manager" eval="False"/>
+    <field name="perm_admin" eval="False"/>
+  </record>
+
+  <record id="role_director" model="pmk.access.role">
+    <field name="name">Руководитель</field>
+    <field name="code">director</field>
+    <field name="sequence">50</field>
+    <field name="description">Полный доступ ко всем разделам, согласование счетов и просмотр всех рабочих чатов.</field>
+    <field name="perm_sales">manager</field>
+    <field name="perm_purchase">manager</field>
+    <field name="perm_projects">manager</field>
+    <field name="perm_stock">manager</field>
+    <field name="perm_money" eval="True"/>
+    <field name="perm_production" eval="True"/>
+    <field name="perm_stock_menu" eval="True"/>
+    <field name="perm_approve_invoices" eval="True"/>
+    <field name="perm_chats_manager" eval="True"/>
+    <field name="perm_admin" eval="False"/>
+  </record>
+</odoo>

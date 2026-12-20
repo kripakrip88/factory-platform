@@ -8,11 +8,49 @@
  *   • цвет покрытия можно переопределить в каждой строке отдельно;
  *   • формула цены: цена металла × коэф. + цена за гиб × кол-во гибов.
  */
-import { Component, onMounted, onWillRender, onWillUpdateProps, useRef, useState } from "@odoo/owl";
+import { Component, markup, onMounted, onWillRender, onWillUpdateProps, useRef, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
+import { user } from "@web/core/user";
+import { DoborSketchDialog } from "./dobor_sketch_dialog";
 
-const EDIT_COLS = ["title", "dev_expr", "bends", "length", "qty", "price_unit"];
+const COLS_ORDER_KEY = `pmk_dobor_cols_order_u${user.userId || 0}_v1`;
+const DEFAULT_COLS = [
+    { key: "title", label: "Наименование", cls: "pmk-dg__title" },
+    { key: "dev_expr", label: "Развёртка, мм", cls: "pmk-dg__dev" },
+    { key: "cut_mode", label: "Раскрой, мм", cls: "pmk-dg__cut" },
+    { key: "bends", label: "Гибов", cls: "pmk-dg__bends" },
+    { key: "length", label: "Длина, мм", cls: "pmk-dg__len" },
+    { key: "sheet_id", label: "Металл", cls: "pmk-dg__sheet" },
+    { key: "coating_id", label: "Цвет", cls: "pmk-dg__coat" },
+    { key: "qty", label: "Кол-во", cls: "pmk-vg__qty" },
+    { key: "total_m", label: "Метраж, м", cls: "pmk-dg__total-m" },
+    { key: "metal_cost", label: "Металл, ₽", cls: "pmk-vg__calc" },
+    { key: "price_unit", label: "Цена, ₽", cls: "pmk-vg__price" },
+    { key: "total", label: "Сумма, ₽", cls: "pmk-vg__calc" },
+];
+function loadColsOrder() {
+    try {
+        const raw = window.localStorage.getItem(COLS_ORDER_KEY);
+        const keys = raw ? JSON.parse(raw) : null;
+        if (Array.isArray(keys) && keys.length) {
+            const byKey = new Map(DEFAULT_COLS.map((c) => [c.key, c]));
+            const ordered = keys.map((k) => byKey.get(k)).filter(Boolean);
+            for (const c of DEFAULT_COLS) {
+                if (!ordered.some((x) => x.key === c.key)) ordered.push(c);
+            }
+            return ordered;
+        }
+    } catch {}
+    return DEFAULT_COLS.map((c) => ({ ...c }));
+}
+function saveColsOrder(cols) {
+    try {
+        window.localStorage.setItem(COLS_ORDER_KEY, JSON.stringify(cols.map((c) => c.key)));
+    } catch {}
+}
+
+const EDIT_COLS = ["title", "dev_expr", "bends", "length", "qty", "total_m", "price_unit"];
 
 // Стандартная сетка раскроя листа 1250 мм (кратно числу заготовок с листа)
 const STD_CUTS = [
@@ -51,8 +89,43 @@ const TITLE_SUGGESTIONS = [
 ];
 
 let _cachedCoatings = null;
+let _cachedSheets = null;
 
-function emptyRow(id, defLen = 2500, defCoatId = 0) {
+function _prefsKey() {
+    const uid = user.userId || 0;
+    return `pmk_dobor_last_prefs_u${uid}`;
+}
+
+function loadLastPrefs() {
+    try {
+        const raw = window.localStorage.getItem(_prefsKey());
+        if (!raw) return null;
+        const obj = JSON.parse(raw);
+        return obj && typeof obj === "object" ? obj : null;
+    } catch {
+        return null;
+    }
+}
+
+function saveLastPrefs(prefs) {
+    try {
+        window.localStorage.setItem(_prefsKey(), JSON.stringify(prefs || {}));
+    } catch {
+        // ignore
+    }
+}
+
+function calcTotalM(qtyVal, lenVal) {
+    const q = Math.max(0, Math.round(parseNum(qtyVal) || 0));
+    const l = Math.round(parseNum(lenVal) || 0);
+    if (q > 0 && l > 0) {
+        return String(Number(((q * l) / 1000).toFixed(2)));
+    }
+    return "";
+}
+
+function emptyRow(id, defLen = 2500, defCoatId = 0, defSheetId = 0) {
+    const lenStr = defLen ? String(defLen) : "2500";
     return {
         uid: id,
         title: "",
@@ -62,17 +135,22 @@ function emptyRow(id, defLen = 2500, defCoatId = 0) {
         cut_mm: 0,
         bends: "",
         bends_manual: false,
-        length: defLen ? String(defLen) : "2500",
+        length: lenStr,
         length_manual: false,
+        sheet_id: defSheetId ? String(defSheetId) : "",
+        sheet_manual: false,
         coating_id: defCoatId ? String(defCoatId) : "",
         coating_manual: false,
         qty: "1",
+        total_m: calcTotalM(1, lenStr),
         price_unit: "",
         price_manual: false,
         developed: 0,
         area_one: 0,
         mass_one: 0,
         metal_cost: 0,
+        profile_snapshot_json: "",
+        template_id: 0,
         error: "",
     };
 }
@@ -120,14 +198,27 @@ export class DoborBatchGridField extends Component {
         this._timer = null;
         this._lastHeaderKey = "";
 
-        const defLen = Math.round(parseNum(this.props.record.data.plank_length) || 2500);
-        const defCoatId = m2oId(this.props.record.data.coating_id);
-        const initial = this._loadFromProp(this.props.record.data[this.props.name], defLen, defCoatId);
+        const prefs = loadLastPrefs();
+        const defLen = Math.round(parseNum(prefs?.length) || parseNum(this.props.record.data.plank_length) || 2500);
+        const defCoatId = prefs?.coating_id !== undefined ? Number(prefs.coating_id || 0) : m2oId(this.props.record.data.coating_id);
+        const defSheetId = prefs?.sheet_id !== undefined ? Number(prefs.sheet_id || 0) : m2oId(this.props.record.data.sheet_id);
+        const initial = this._loadFromProp(this.props.record.data[this.props.name], defLen, defCoatId, defSheetId);
         this.state = useState({
+            sheets: _cachedSheets || [],
             coatings: _cachedCoatings || [],
+            columns: loadColsOrder(),
+            dragColKey: null,
+            calcMethod: this.props.record.data.calc_method || "std",
+            cutOpen: false,
+            cutLoading: false,
+            cutTab: "std",
+            cutData: null,
             rows: initial.length
                 ? initial
-                : [emptyRow(this._nextUid++, defLen, defCoatId), emptyRow(this._nextUid++, defLen, defCoatId)],
+                : [
+                    emptyRow(this._nextUid++, defLen, defCoatId, defSheetId),
+                    emptyRow(this._nextUid++, defLen, defCoatId, defSheetId),
+                ],
         });
 
         onMounted(async () => {
@@ -135,6 +226,19 @@ export class DoborBatchGridField extends Component {
             this._syncToRecord();
             this._schedulePreview(50);
             setTimeout(() => this.focusCell(0, "title"), 40);
+            if (!_cachedSheets) {
+                try {
+                    const sList = await this.env.services.orm.call(
+                        "pmk.dobor.invoice.wizard",
+                        "pmk_dobor_sheets",
+                        []
+                    );
+                    _cachedSheets = sList || [];
+                    this.state.sheets = _cachedSheets;
+                } catch {
+                    // ignore
+                }
+            }
             if (!_cachedCoatings) {
                 try {
                     const list = await this.env.services.orm.call(
@@ -156,6 +260,10 @@ export class DoborBatchGridField extends Component {
 
         onWillUpdateProps((nextProps) => {
             this._checkHeaderChange(nextProps.record.data);
+            const nextVal = nextProps.record.data[this.props.name];
+            if ((!nextVal || nextVal === "[]") && this._buildBatchPayload().length > 0) {
+                queueMicrotask(() => this._syncToRecord());
+            }
         });
     }
 
@@ -203,6 +311,100 @@ export class DoborBatchGridField extends Component {
         return m2oId(this.props.record.data.coating_id);
     }
 
+    _defaultSheetId() {
+        return m2oId(this.props.record.data.sheet_id);
+    }
+
+    _saveFirstRowPrefs() {
+        const first = this.state.rows[0];
+        if (!first) return;
+        saveLastPrefs({
+            sheet_id: Number(first.sheet_id || 0) || 0,
+            coating_id: Number(first.coating_id || 0) || 0,
+            length: Math.round(parseNum(first.length) || this._defaultLen()),
+        });
+    }
+
+    _newInheritedRow() {
+        const prev = this.state.rows[this.state.rows.length - 1];
+        const len = prev ? (Math.round(parseNum(prev.length) || this._defaultLen())) : this._defaultLen();
+        const coatId = prev ? Number(prev.coating_id || 0) : this._defaultCoatId();
+        const sheetId = prev ? Number(prev.sheet_id || 0) : this._defaultSheetId();
+        const row = emptyRow(this._nextUid++, len, coatId, sheetId);
+        if (prev) {
+            row.sheet_manual = Boolean(prev.sheet_id);
+            row.coating_manual = Boolean(prev.coating_id);
+            row.length_manual = Boolean(prev.length);
+        }
+        return row;
+    }
+
+    openSketch(rowIdx) {
+        const row = this.state.rows[rowIdx];
+        if (!row) return;
+        const sheetVal = this.props.record.data.sheet_id;
+        const sheetName = Array.isArray(sheetVal) ? (sheetVal[1] || "") : (sheetVal?.display_name || "");
+        const defLen = this._defaultLen();
+        const defCoatId = this._defaultCoatId();
+        this.env.services.dialog.add(DoborSketchDialog, {
+            dialogTitle: row.title ? `Эскиз: ${row.title}` : `Эскиз профиля (строка ${rowIdx + 1})`,
+            initialSnapshot: row.profile_snapshot_json || "",
+            initialDevExpr: row.dev_expr || "",
+            title: row.title || "",
+            coatingId: row.coating_id || (defCoatId ? String(defCoatId) : ""),
+            coatings: this.state.coatings || [],
+            sheetName,
+            length: row.length || String(defLen),
+            qty: row.qty || "1",
+            priceUnit: row.price_unit || "",
+            onApply: ({ snapshotJson, developed, bends, devExpr, templateId, title, coatingId, length, qty, priceUnit }) => {
+                row.profile_snapshot_json = snapshotJson || "";
+                if (templateId) {
+                    row.template_id = templateId;
+                }
+                if (title) {
+                    row.title = title;
+                }
+                if (coatingId !== undefined) {
+                    const prevCoat = row.coating_id || "";
+                    if (coatingId !== prevCoat) {
+                        row.coating_id = coatingId;
+                        row.coating_manual = Boolean(coatingId && Number(coatingId) !== defCoatId);
+                    }
+                }
+                if (length) {
+                    const lenNum = Math.round(parseNum(length));
+                    if (lenNum > 0) {
+                        row.length = String(lenNum);
+                        row.length_manual = lenNum !== defLen;
+                    }
+                }
+                if (qty) {
+                    const qNum = Math.max(1, Math.round(parseNum(qty)));
+                    row.qty = String(qNum);
+                }
+                if (priceUnit !== undefined && priceUnit !== (row.price_unit || "")) {
+                    row.price_unit = priceUnit;
+                    row.price_manual = Boolean(parseNum(priceUnit) > 0);
+                }
+                if (developed > 0) {
+                    row.dev_expr = devExpr || String(Math.round(developed));
+                    row.developed = developed;
+                    row.bends = String(bends);
+                    row.bends_manual = true;
+                    if (!row.cut_manual) {
+                        const std = roundToStdCut(developed);
+                        row.cut_mm = std;
+                        row.cut_mode = std ? String(std) : "";
+                    }
+                }
+                this._syncToRecord();
+                this._applyAutoPrices();
+                this._schedulePreview(20);
+            },
+        });
+    }
+
     _applyAutoPrices(rawCoef, rawBendPrice) {
         const coef = parseNum(rawCoef ?? this.props.record.data.markup_coef);
         const bendPrice = parseNum(rawBendPrice ?? this.props.record.data.bend_price);
@@ -228,7 +430,7 @@ export class DoborBatchGridField extends Component {
         }
     }
 
-    _loadFromProp(raw, defLen, defCoatId) {
+    _loadFromProp(raw, defLen, defCoatId, defSheetId = 0) {
         if (!raw) {
             return [];
         }
@@ -240,8 +442,11 @@ export class DoborBatchGridField extends Component {
             return arr.map((r) => {
                 const parsed = parseDevLocal(r.dev_expr);
                 const stdMm = r.cut_mm ? Number(r.cut_mm) : roundToStdCut(parsed.dev);
+                const lenStr = r.length ? String(r.length) : String(defLen);
+                const qtyStr = r.qty ? String(r.qty) : "1";
                 return {
-                    uid: this._nextUid++,
+                    uid: r.uid || this._nextUid++,
+                    sol_id: r.sol_id || 0,
                     title: r.title || "",
                     dev_expr: r.dev_expr || "",
                     cut_mode: r.cut_mode || (stdMm ? String(stdMm) : ""),
@@ -249,17 +454,22 @@ export class DoborBatchGridField extends Component {
                     cut_mm: stdMm || parsed.dev || 0,
                     bends: r.bends !== undefined && r.bends !== "" ? String(r.bends) : (parsed.bends ? String(parsed.bends) : ""),
                     bends_manual: r.bends !== undefined && r.bends !== "",
-                    length: r.length ? String(r.length) : String(defLen),
+                    length: lenStr,
                     length_manual: Boolean(r.length && Number(r.length) !== defLen),
+                    sheet_id: r.sheet_id ? String(r.sheet_id) : (defSheetId ? String(defSheetId) : ""),
+                    sheet_manual: Boolean(r.sheet_id && Number(r.sheet_id) !== defSheetId),
                     coating_id: r.coating_id ? String(r.coating_id) : (defCoatId ? String(defCoatId) : ""),
                     coating_manual: Boolean(r.coating_id && Number(r.coating_id) !== defCoatId),
-                    qty: r.qty ? String(r.qty) : "1",
+                    qty: qtyStr,
+                    total_m: r.total_m ? String(r.total_m) : calcTotalM(qtyStr, lenStr),
                     price_unit: r.price_unit ? String(r.price_unit) : "",
                     price_manual: Boolean(r.price_unit),
                     developed: parsed.dev,
                     area_one: 0,
                     mass_one: 0,
                     metal_cost: 0,
+                    profile_snapshot_json: r.profile_snapshot_json || "",
+                    template_id: Number(r.template_id || 0) || 0,
                     error: "",
                 };
             });
@@ -268,26 +478,43 @@ export class DoborBatchGridField extends Component {
         }
     }
 
-    _syncToRecord() {
+    _buildBatchPayload() {
         const defLen = this._defaultLen();
         const defCoatId = this._defaultCoatId();
-        const payload = this.state.rows
+        const defSheetId = this._defaultSheetId();
+        return this.state.rows
             .map((r) => ({
+                sol_id: Number(r.sol_id || 0),
                 title: String(r.title || "").trim(),
                 dev_expr: String(r.dev_expr || "").trim(),
                 cut_mm: Number(r.cut_mm || 0),
                 cut_mode: String(r.cut_mode || ""),
                 bends: Math.max(0, Math.round(parseNum(r.bends) || 0)),
                 length: Math.round(parseNum(r.length) || defLen),
+                sheet_id: Number(r.sheet_id || 0) || defSheetId || 0,
                 coating_id: Number(r.coating_id || 0) || defCoatId || 0,
                 qty: Math.max(1, Math.round(parseNum(r.qty) || 1)),
                 price_unit: parseNum(r.price_unit),
+                profile_snapshot_json: String(r.profile_snapshot_json || ""),
+                template_id: Number(r.template_id || 0) || 0,
             }))
             .filter((r) => r.dev_expr.length > 0 || r.cut_mm > 0);
-        const json = JSON.stringify(payload);
+    }
+
+    _syncToRecord(extraFields = null) {
+        const json = JSON.stringify(this._buildBatchPayload());
+        const updates = extraFields ? { ...extraFields } : {};
         if (this.props.record.data[this.props.name] !== json) {
-            this.props.record.update({ [this.props.name]: json });
+            updates[this.props.name] = json;
         }
+        if (Object.keys(updates).length) {
+            return this.props.record.update(updates);
+        }
+        return Promise.resolve();
+    }
+
+    onGridFocusOut() {
+        this._syncToRecord();
     }
 
     _recalcLocal(overrideLen) {
@@ -301,9 +528,14 @@ export class DoborBatchGridField extends Component {
             if (dev > 0 && len > 0) {
                 r.developed = dev;
                 if (!r.cut_manual) {
-                    const std = roundToStdCut(dev);
-                    r.cut_mm = std;
-                    r.cut_mode = std ? String(std) : "";
+                    if (this.state.calcMethod !== "std") {
+                        r.cut_mm = dev;
+                        r.cut_mode = "fact";
+                    } else {
+                        const std = roundToStdCut(dev);
+                        r.cut_mm = std;
+                        r.cut_mode = std ? String(std) : "";
+                    }
                 } else if (r.cut_mode === "fact") {
                     r.cut_mm = dev;
                 } else {
@@ -344,6 +576,7 @@ export class DoborBatchGridField extends Component {
             dev_expr: String(r.dev_expr || "").trim(),
             cut_mm: Number(r.cut_mm || 0),
             length: Math.round(parseNum(r.length) || defLen),
+            sheet_id: Number(r.sheet_id || 0) || 0,
             coating_id: Number(r.coating_id || 0) || 0,
         }));
         if (!req.some((r) => r.dev_expr.length > 0)) {
@@ -408,6 +641,110 @@ export class DoborBatchGridField extends Component {
         });
     }
 
+    async setCalcMethod(method) {
+        if (this.state.calcMethod === method) return;
+        this.state.calcMethod = method;
+        for (const r of this.state.rows) {
+            r.cut_manual = false;
+            r.price_manual = false;
+            if (method === "std") {
+                const std = roundToStdCut(r.developed);
+                r.cut_mode = std ? String(std) : "";
+                r.cut_mm = std;
+            } else {
+                r.cut_mode = "fact";
+                r.cut_mm = r.developed || 0;
+            }
+        }
+        this._recalcLocal();
+        await this._syncToRecord({ calc_method: method });
+        if (method === "std") {
+            this._schedulePreview(50);
+        } else {
+            this.state.cutTab = method === "coil_fact" ? "coil" : "std";
+            await this.refreshCutPreview();
+        }
+    }
+
+    async toggleCutPreview() {
+        if (this.state.cutOpen) {
+            this.state.cutOpen = false;
+            return;
+        }
+        this.state.cutOpen = true;
+        await this.refreshCutPreview();
+    }
+
+    _applyCutRowCosts(res) {
+        if (!res || !res.ok || !res.row_costs || this.state.calcMethod === "std") {
+            return;
+        }
+        const key = this.state.calcMethod === "coil_fact" ? "coil_metal_cost" : "stock_metal_cost";
+        let changed = false;
+        for (const r of this.state.rows) {
+            const rc = res.row_costs[r.uid] || res.row_costs[String(r.uid)];
+            if (rc && rc[key] !== undefined) {
+                r.metal_cost = rc[key];
+                changed = true;
+            }
+        }
+        if (changed) {
+            this._applyAutoPrices();
+            this._syncToRecord();
+            if (this.state.calcMethod !== "std") {
+                this.refreshCutPreview();
+            }
+        }
+    }
+
+    async refreshCutPreview() {
+        const d = this.props.record.data;
+        const sheetId = Array.isArray(d.sheet_id) ? d.sheet_id[0] : (d.sheet_id?.id || d.sheet_id || 0);
+        const coatingId = Array.isArray(d.coating_id) ? d.coating_id[0] : (d.coating_id?.id || d.coating_id || 0);
+        const defLen = Math.round(parseNum(d.plank_length) || 2500);
+        const orderId = Array.isArray(d.order_id) ? d.order_id[0] : (d.order_id?.id || d.order_id || false);
+        const req = this.state.rows
+            .filter((r) => String(r.dev_expr || "").trim())
+            .map((r) => ({
+                uid: r.uid,
+                title: r.title || "",
+                dev_expr: r.dev_expr || "",
+                length: Math.round(parseNum(r.length) || defLen),
+                sheet_id: Number(r.sheet_id || 0) || sheetId || 0,
+                coating_id: Number(r.coating_id || 0) || coatingId || 0,
+                qty: Math.max(1, Math.round(parseNum(r.qty) || 1)),
+            }));
+        if (!req.length) {
+            this.state.cutData = { ok: false, error: "Введите хотя бы одну позицию с развёрткой." };
+            return;
+        }
+        this.state.cutLoading = true;
+        try {
+            const res = await this.env.services.orm.call(
+                "pmk.dobor.invoice.wizard",
+                "pmk_preview_cut",
+                [req, sheetId, coatingId, defLen, orderId]
+            );
+            if (res && res.ok) {
+                for (const key of ["std", "coil"]) {
+                    if (res[key] && res[key].svgs) {
+                        res[key].svgs = res[key].svgs.map((s) => ({ ...s, html: markup(s.svg) }));
+                    }
+                }
+            }
+            this.state.cutData = res || { ok: false, error: "Нет данных раскроя" };
+            this._applyCutRowCosts(res);
+        } catch (e) {
+            this.state.cutData = { ok: false, error: "Ошибка расчёта раскроя" };
+        } finally {
+            this.state.cutLoading = false;
+        }
+    }
+
+    setCutTab(tab) {
+        this.state.cutTab = tab;
+    }
+
     onCutChange(index, ev) {
         const r = this.state.rows[index];
         const val = ev.target.value;
@@ -466,8 +803,26 @@ export class DoborBatchGridField extends Component {
             this._applyAutoPrices();
         } else if (col === "length") {
             r.length_manual = ev.target.value.trim() !== "";
+            r.total_m = calcTotalM(r.qty, r.length);
+            if (index === 0) {
+                this._saveFirstRowPrefs();
+            }
             this._recalcLocal();
             this._schedulePreview(240);
+        } else if (col === "qty") {
+            r.total_m = calcTotalM(r.qty, r.length);
+            if (this.state.calcMethod !== "std") {
+                this._schedulePreview(240);
+            }
+        } else if (col === "total_m") {
+            const tm = parseNum(ev.target.value);
+            const len = Math.round(parseNum(r.length) || this._defaultLen());
+            if (tm > 0 && len > 0) {
+                r.qty = String(Math.max(1, Math.ceil(tm / (len / 1000))));
+            }
+            if (this.state.calcMethod !== "std") {
+                this._schedulePreview(240);
+            }
         } else if (col === "dev_expr") {
             this._recalcLocal();
             this._applyAutoPrices();
@@ -476,10 +831,24 @@ export class DoborBatchGridField extends Component {
         this._syncToRecord();
     }
 
+    onSheetChange(index, ev) {
+        const r = this.state.rows[index];
+        r.sheet_id = ev.target.value;
+        r.sheet_manual = ev.target.value !== "";
+        if (index === 0) {
+            this._saveFirstRowPrefs();
+        }
+        this._syncToRecord();
+        this._schedulePreview(80);
+    }
+
     onCoatingChange(index, ev) {
         const r = this.state.rows[index];
         r.coating_id = ev.target.value;
         r.coating_manual = ev.target.value !== "";
+        if (index === 0) {
+            this._saveFirstRowPrefs();
+        }
         this._syncToRecord();
         this._schedulePreview(80);
     }
@@ -493,7 +862,8 @@ export class DoborBatchGridField extends Component {
         const defLen = this._defaultLen();
         const defCoatId = this._defaultCoatId();
         const lines = text.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-        const startCol = EDIT_COLS.indexOf(col);
+        const editCols = this._orderedEditCols();
+        const startCol = editCols.indexOf(col);
         lines.forEach((line, offset) => {
             const parts = line.split(/\t/).map((s) => s.trim()).filter(Boolean);
             const idx = index + offset;
@@ -501,7 +871,7 @@ export class DoborBatchGridField extends Component {
                 this.state.rows.push(emptyRow(this._nextUid++, defLen, defCoatId));
             }
             parts.forEach((val, ci) => {
-                const targetCol = EDIT_COLS[startCol + ci];
+                const targetCol = editCols[startCol + ci];
                 if (targetCol) {
                     this.state.rows[idx][targetCol] = val;
                     if (targetCol === "length") {
@@ -521,8 +891,15 @@ export class DoborBatchGridField extends Component {
         this._schedulePreview(100);
     }
 
+    _orderedEditCols() {
+        const editSet = new Set(EDIT_COLS);
+        const ordered = (this.state.columns || []).map((c) => c.key).filter((k) => editSet.has(k));
+        return ordered.length ? ordered : EDIT_COLS;
+    }
+
     onKeydown(index, col, ev) {
-        const colIdx = EDIT_COLS.indexOf(col);
+        const editCols = this._orderedEditCols();
+        const colIdx = editCols.indexOf(col);
         const input = ev.target;
         const defLen = this._defaultLen();
         const defCoatId = this._defaultCoatId();
@@ -530,7 +907,7 @@ export class DoborBatchGridField extends Component {
         if (ev.key === "ArrowDown") {
             ev.preventDefault();
             if (index + 1 >= this.state.rows.length) {
-                this.state.rows.push(emptyRow(this._nextUid++, defLen, defCoatId));
+                this.state.rows.push(this._newInheritedRow());
             }
             this.focusCell(index + 1, col);
         } else if (ev.key === "ArrowUp") {
@@ -541,39 +918,67 @@ export class DoborBatchGridField extends Component {
         } else if (ev.key === "ArrowRight") {
             if (input.selectionStart === input.value.length && input.selectionEnd === input.value.length) {
                 ev.preventDefault();
-                if (colIdx + 1 < EDIT_COLS.length) {
-                    this.focusCell(index, EDIT_COLS[colIdx + 1]);
+                if (colIdx + 1 < editCols.length) {
+                    this.focusCell(index, editCols[colIdx + 1]);
                 } else if (index + 1 < this.state.rows.length) {
-                    this.focusCell(index + 1, EDIT_COLS[0]);
+                    this.focusCell(index + 1, editCols[0]);
                 }
             }
         } else if (ev.key === "ArrowLeft") {
             if (input.selectionStart === 0 && input.selectionEnd === 0) {
                 ev.preventDefault();
                 if (colIdx > 0) {
-                    this.focusCell(index, EDIT_COLS[colIdx - 1]);
+                    this.focusCell(index, editCols[colIdx - 1]);
                 } else if (index > 0) {
-                    this.focusCell(index - 1, EDIT_COLS[EDIT_COLS.length - 1]);
+                    this.focusCell(index - 1, editCols[editCols.length - 1]);
                 }
             }
         } else if (ev.key === "Enter") {
             ev.preventDefault();
             if (index + 1 >= this.state.rows.length) {
-                this.state.rows.push(emptyRow(this._nextUid++, defLen, defCoatId));
+                this.state.rows.push(this._newInheritedRow());
             }
             this.focusCell(index + 1, "title");
-        } else if (ev.key === "Tab" && !ev.shiftKey && colIdx === EDIT_COLS.length - 1) {
+        } else if (ev.key === "Tab" && !ev.shiftKey && colIdx === editCols.length - 1) {
             if (index + 1 >= this.state.rows.length) {
                 ev.preventDefault();
-                this.state.rows.push(emptyRow(this._nextUid++, defLen, defCoatId));
-                this.focusCell(index + 1, EDIT_COLS[0]);
+                this.state.rows.push(this._newInheritedRow());
+                this.focusCell(index + 1, editCols[0]);
             }
         }
     }
 
     addRow() {
-        this.state.rows.push(emptyRow(this._nextUid++, this._defaultLen(), this._defaultCoatId()));
+        this.state.rows.push(this._newInheritedRow());
         this.focusCell(this.state.rows.length - 1, "title");
+    }
+
+    onColDragStart(key, ev) {
+        this.state.dragColKey = key;
+        if (ev?.dataTransfer) {
+            ev.dataTransfer.effectAllowed = "move";
+            ev.dataTransfer.setData("text/plain", key);
+        }
+    }
+
+    onColDrop(targetKey, ev) {
+        const fromKey = this.state.dragColKey || ev?.dataTransfer?.getData("text/plain");
+        this.state.dragColKey = null;
+        if (!fromKey || fromKey === targetKey) return;
+        const cols = [...this.state.columns];
+        const fromIdx = cols.findIndex((c) => c.key === fromKey);
+        const toIdx = cols.findIndex((c) => c.key === targetKey);
+        if (fromIdx < 0 || toIdx < 0) return;
+        const [moved] = cols.splice(fromIdx, 1);
+        cols.splice(toIdx, 0, moved);
+        this.state.columns = cols;
+        saveColsOrder(cols);
+    }
+
+    resetColsOrder() {
+        const def = DEFAULT_COLS.map((c) => ({ ...c }));
+        this.state.columns = def;
+        saveColsOrder(def);
     }
 
     removeRow(index) {
