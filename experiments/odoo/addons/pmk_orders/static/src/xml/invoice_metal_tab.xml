@@ -25,6 +25,7 @@
       </t>
 
       <t t-elif="state.data">
+        <t t-set="summary" t-value="visibleSummary"/>
         <div class="pmk-calc-canvas">
           <!-- Подсказка об автообъединении совпавших позиций (лазер + гильотина) в заявке поставщику -->
           <div t-if="state.data.merged_notes and state.data.merged_notes.length" class="pmk-metal-merged-box">
@@ -46,15 +47,16 @@
               <div class="pmk-metal-unified-head__left">
                 <span class="pmk-calc-section__title">Металл к закупке</span>
                 <span class="pmk-metal-unified-head__sep">·</span>
-                <strong t-esc="state.data.total_items + ' поз.'"/>
+                <strong t-esc="summary.total_items + ' поз.'"/>
                 <span class="pmk-metal-unified-head__sep">·</span>
-                <span t-att-title="fmtNum(state.data.total_weight_kg, 1) + ' кг'">
-                  <strong t-esc="fmtNum(state.data.total_weight_t, 3)"/> т
+                <span t-att-title="fmtNum(summary.total_weight_kg, 1) + ' кг'">
+                  <t t-if="state.filterGroup === 'all'"><strong t-esc="fmtNum(summary.total_weight_t, 3)"/> т</t>
+                  <t t-else=""><strong t-esc="fmtNum(summary.total_weight_kg, 1)"/> кг</t>
                 </span>
                 <span class="pmk-metal-unified-head__sep">·</span>
-                <strong t-esc="fmtMoney(state.data.total_cost)"/>
-                <span t-if="state.data.no_price_count" class="pmk-calc-metal__badge-warn">
-                  нет цены: <t t-esc="state.data.no_price_count"/>
+                <strong t-esc="fmtMoney(summary.total_cost)"/>
+                <span t-if="summary.no_price_count" class="pmk-calc-metal__badge-warn">
+                  нет цены: <t t-esc="summary.no_price_count"/>
                 </span>
               </div>
 

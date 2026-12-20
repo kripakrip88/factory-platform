@@ -1019,8 +1019,9 @@ class MetalSpecInvoice(models.Model):
                 if item and not b["_product_rec"]:
                     b["_product_rec"] = item
 
-                w_kg = float(line.weight_total or 0.0)
-                c_rub = float((line["cost_fact_total"] if "cost_fact_total" in line._fields else 0.0) or 0.0)
+                # Вес и стоимость строки заданы на одно изделие, как и её количество.
+                w_kg = float(line.weight_total or 0.0) * p_qty
+                c_rub = float(line.cost_fact_total or 0.0) * p_qty
                 b["weight_kg"] += w_kg
                 b["cost"] += c_rub
 

@@ -130,6 +130,19 @@ export class PmkInvoiceMetalTab extends Component {
         return this.items.filter((it) => it.group === this.state.filterGroup);
     }
 
+    get visibleSummary() {
+        if (this.state.filterGroup === "all") {
+            return this.state.data;
+        }
+        const items = this.filteredItems;
+        return {
+            total_items: items.length,
+            total_weight_kg: items.reduce((total, it) => total + (it.buy_weight_kg || it.weight_kg), 0),
+            total_cost: items.reduce((total, it) => total + it.cost, 0),
+            no_price_count: items.filter((it) => it.no_price).length,
+        };
+    }
+
     get activeMenuItem() {
         if (!this.state.openMenuKey) {
             return null;

@@ -5619,16 +5619,20 @@ body.o_nexus_dark {
 
 // Компактная выпадашка ₽/т | ₽/кг прямо в заголовке столбца веса
 .o_form_view .o_field_widget[name="order_line"] .o_list_table thead th .pmk-hdr-weight-sel {
-  border: 1px solid #d0d5dd;
-  border-radius: 6px;
-  background: #ffffff;
-  color: #344054;
+  border: 0;
+  background: transparent;
+  color: inherit;
   font-size: 11.5px;
   font-weight: 600;
   height: 22px;
-  padding: 0 4px;
+  padding: 0;
   cursor: pointer;
   line-height: 1;
+
+  &:focus-visible {
+    outline: 1px solid currentColor;
+    outline-offset: 2px;
+  }
 }
 
 // На узких экранах (ноутбуки <= 1520px) сокращаем «Количество» до «Кол-во»
