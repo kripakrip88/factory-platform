@@ -163,7 +163,11 @@ export function applyAppearance(prefs) {
 
     body.classList.toggle("pmk-glass-frames", Boolean(prefs.glassFrames));
     body.classList.toggle("pmk-nav-side", prefs.nav === "side");
-    body.classList.toggle("pmk-nav-side-collapsed", prefs.nav === "side" && Boolean(prefs.sideCollapsed));
+    const wasCompact = body.classList.contains("pmk-nav-side-collapsed");
+    const compact = body.classList.toggle("pmk-nav-side-collapsed", prefs.nav === "side" && Boolean(prefs.sideCollapsed));
+    if (wasCompact !== compact) {
+        window.dispatchEvent(new CustomEvent("pmk:side-layout-changed", { detail: compact }));
+    }
     body.classList.toggle("pmk-mono-hybrid", Boolean(prefs.monoHybrid));
 
     if (prefs.nav === "side") {

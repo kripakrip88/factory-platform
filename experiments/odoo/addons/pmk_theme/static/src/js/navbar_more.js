@@ -1,7 +1,7 @@
 /** @odoo-module **/
 // Строка разделов + древовидное боковое меню с подпапками и сворачиванием.
 
-import { useState } from "@odoo/owl";
+import { useExternalListener, useState } from "@odoo/owl";
 import { patch } from "@web/core/utils/patch";
 import { NavBar } from "@web/webclient/navbar/navbar";
 
@@ -47,12 +47,13 @@ patch(NavBar.prototype, {
         const savedApps = loadSet(OPEN_APPS_KEY);
         const savedSecs = loadSet(OPEN_SECS_KEY);
         const cur = this.menuService.getCurrentApp();
-        if (savedApps) {
-            if (cur) savedApps.add(cur.id);
-        }
         this.pmkSideState = useState({
+            compact: document.body.classList.contains("pmk-nav-side-collapsed"),
             openApps: savedApps ? [...savedApps] : (cur ? [cur.id] : []),
             openSecs: savedSecs ? [...savedSecs] : [],
+        });
+        useExternalListener(window, "pmk:side-layout-changed", (ev) => {
+            this.pmkSideState.compact = ev.detail;
         });
     },
 
@@ -77,11 +78,6 @@ patch(NavBar.prototype, {
     },
 
     pmkIsSideOpenApp(appId) {
-        if (!this.pmkSideState) return false;
-        const cur = this.menuService.getCurrentApp();
-        if (cur && cur.id === appId && !this.pmkSideState.openApps.includes(appId)) {
-            this.pmkSideState.openApps.push(appId);
-        }
         return this.pmkSideState.openApps.includes(appId);
     },
 

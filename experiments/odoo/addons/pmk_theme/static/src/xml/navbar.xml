@@ -94,32 +94,63 @@
           <t t-set="isCurApp" t-value="menuService.getCurrentApp() === app"/>
           <t t-set="isOpenApp" t-value="pmkIsSideOpenApp(app.id)"/>
           <t t-set="secs" t-value="pmkSideSections(app)"/>
+          <t t-set="appIco" t-value="pmkSideIcon(app, true)"/>
           <div class="pmk-st-group" t-att-class="{ 'is-current': isCurApp, 'is-open': isOpenApp }">
             <div class="pmk-st-app">
-              <button type="button" class="pmk-st-caret"
-                      t-att-class="{ 'is-empty': !secs.length }"
-                      t-on-click.stop="() => this.pmkToggleSideApp(app.id)"
-                      title="Свернуть / развернуть папку">
-                <i t-if="secs.length" t-att-class="isOpenApp ? 'fa fa-caret-down' : 'fa fa-caret-right'"/>
-              </button>
-              <a class="pmk-st-app-link"
+              <Dropdown t-if="pmkSideState.compact and secs.length"
+                        position="'right-start'" menuClass="'pmk-st-flyout'" noClasses="true">
+                <button type="button" class="pmk-st-flyout-toggle"
+                        t-att-title="app.name" t-att-aria-label="app.name">
+                  <i t-attf-class="fa {{ appIco[0] }} pmk-st-app-ico" t-attf-style="color: {{ appIco[1] }};" aria-hidden="true"/>
+                </button>
+                <t t-set-slot="content">
+                  <div class="pmk-st-flyout-title" t-esc="app.name"/>
+                  <DropdownItem class="'pmk-st-flyout-item'"
+                                onSelected="() => this.pmkSelectSideApp(app)"
+                                attrs="{ href: getMenuItemHref(app) }">Обзор</DropdownItem>
+                  <t t-foreach="secs" t-as="sec" t-key="sec.id">
+                    <t t-set="sub" t-value="sec.childrenTree or []"/>
+                    <div t-if="sub.length" class="pmk-st-flyout-group" t-esc="sec.name"/>
+                    <DropdownItem t-foreach="sub.length ? sub : [sec]" t-as="item" t-key="item.id"
+                                  class="{ 'pmk-st-flyout-item': true, 'is-active': pmkIsSecActive(item) }"
+                                  onSelected="() => this.onNavBarDropdownItemSelection(item)"
+                                  attrs="{ href: getMenuItemHref(item), 'aria-current': pmkIsSecActive(item) ? 'page' : undefined }">
+                      <t t-set="itemIco" t-value="pmkSideIcon(item, false)"/>
+                      <i t-attf-class="fa {{ itemIco[0] }} pmk-st-sub-ico" t-attf-style="color: {{ itemIco[1] }};" aria-hidden="true"/>
+                      <span t-esc="item.name"/>
+                    </DropdownItem>
+                  </t>
+                </t>
+              </Dropdown>
+              <t t-else="">
+                <t t-if="!pmkSideState.compact">
+                  <button t-if="secs.length" type="button" class="pmk-st-caret"
+                          t-on-click.stop="() => this.pmkToggleSideApp(app.id)"
+                          t-att-title="(isOpenApp ? 'Свернуть: ' : 'Развернуть: ') + app.name"
+                          t-att-aria-expanded="isOpenApp ? 'true' : 'false'">
+                    <i t-att-class="isOpenApp ? 'fa fa-caret-down' : 'fa fa-caret-right'" aria-hidden="true"/>
+                  </button>
+                  <span t-else="" class="pmk-st-caret is-empty" aria-hidden="true"/>
+                </t>
+                <a class="pmk-st-app-link"
                  t-att-class="{ 'is-active': isCurApp }"
                  t-att-href="getMenuItemHref(app)"
                  t-att-data-menu-xmlid="app.xmlid"
                  t-att-title="app.name"
                  t-on-click.prevent="() => this.pmkSelectSideApp(app)">
-                <t t-set="appIco" t-value="pmkSideIcon(app, true)"/>
-                <i t-attf-class="fa {{ appIco[0] }} pmk-st-app-ico" t-attf-style="color: {{ appIco[1] }};" aria-hidden="true"/>
-                <span class="pmk-st-label" t-esc="app.name"/>
-              </a>
+                  <i t-attf-class="fa {{ appIco[0] }} pmk-st-app-ico" t-attf-style="color: {{ appIco[1] }};" aria-hidden="true"/>
+                  <span class="pmk-st-label" t-esc="app.name"/>
+                </a>
+              </t>
             </div>
-            <div t-if="isOpenApp and secs.length" class="pmk-st-children">
+            <div t-if="!pmkSideState.compact and isOpenApp and secs.length" class="pmk-st-children">
               <t t-foreach="secs" t-as="sec" t-key="sec.id">
                 <t t-set="sub" t-value="sec.childrenTree or []"/>
                 <t t-if="sub.length">
                   <t t-set="isSubOpen" t-value="pmkIsSideOpenSec(sec.id)"/>
                   <div class="pmk-st-subwrap">
                     <button type="button" class="pmk-st-subhead"
+                            t-att-aria-expanded="isSubOpen ? 'true' : 'false'"
                             t-on-click.stop="() => this.pmkToggleSideSec(sec.id)">
                       <i t-att-class="isSubOpen ? 'fa fa-caret-down' : 'fa fa-caret-right'"/>
                       <t t-set="secIco" t-value="pmkSideIcon(sec, false)"/>
